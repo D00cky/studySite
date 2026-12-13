@@ -1,0 +1,127 @@
+- id: auth-triage-lab
+  title: Laboratório de triagem de autenticação
+  status: authored
+  cumulative: false
+  topics: [auth-log-sources, alert-triage, incident-response-basics]
+  question: A partir de um log de autenticação, como transformar linhas de texto em eventos, detectar muitas falhas seguidas de um mesmo IP e escrever um relatório de triagem que outra pessoa consiga revisar?
+  prerequisites: [auth-log-sources]
+  minimalVersion: |
+    Um programa em Python, só com a biblioteca padrão, que lê o log **sintético** fornecido no marco m1
+    (nunca um log real de terceiros), transforma cada linha do sshd em um registro (horário em UTC, conta,
+    IP, porta, tipo de evento) sem quebrar com linhas desconhecidas, e aplica a regra "N ou mais falhas
+    do mesmo IP dentro de W segundos", com N e W na linha de comando. A saída lista os alertas, indica
+    quando houve sucesso do mesmo IP depois das falhas e vem acompanhada de um relatório de triagem
+    escrito à mão para cada alerta. O foco é ler, detectar e reportar: o projeto não gera tráfego, não
+    tenta logins e não acessa rede nenhuma.
+  extensions:
+    - Ler também a saída de `journalctl -o json` da sua própria máquina (um objeto JSON por linha) e usar os campos `_COMM` e `_SYSTEMD_UNIT` para descartar linhas forjadas com logger.
+    - "Detectar password spraying: muitas contas diferentes falhando a partir do mesmo IP numa janela, com limite próprio."
+    - Lista de exceções (IPs de jump host, contas de serviço) lida de um arquivo, com cada exceção justificada num comentário.
+    - Saída dos alertas em JSON Lines com nomes de evento do vocabulário do OWASP (`authn_login_fail_max`, `authn_login_successafterfail`).
+    - Ler um export de eventos 4625 e 4624 em XML (gerado a partir do exemplo da documentação da Microsoft) e aplicar a mesma regra.
+  constraints:
+    - Python 3 com a biblioteca padrão apenas; testes com `unittest`.
+    - O programa só lê arquivos locais passados como argumento; nada de sockets, requisições HTTP ou execução de comandos externos.
+    - Todo IP em dados de teste e relatórios vem dos blocos de documentação da RFC 5737 (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24).
+    - Horários são convertidos para UTC com `datetime` ciente de fuso antes de qualquer comparação de janela.
+    - Linha que o parser não reconhece é contada e reportada no final, nunca derruba o programa nem some em silêncio.
+    - Relatórios e rascunhos de notificação são marcados como treino e nunca enviados a ninguém.
+  milestones:
+    - id: m0-redigitar
+      title: Redigitar a referência
+      description: "Redigitar à mão o exemplo \"Writing a tokenizer\" da documentação do módulo `re` e as receitas `tail()` e `moving_average()` da seção \"deque Recipes\" de `collections`. Evidência: commits incrementais, um comentário \"o que faz / por quê\" em cada bloco (grupos nomeados, `lastgroup`, `deque(maxlen=...)`) e um erro provocado registrado com a saída real (por exemplo, tirar o padrão `MISMATCH` do tokenizer e ver o que acontece com um caractere inesperado)."
+      minutes: 45
+    - id: m1-ler-log
+      title: Ler o log sintético à mão
+      description: |
+        Salve o trecho abaixo como `auth-sintetico.log`. Ele é **sintético**: os IPs são de documentação (RFC 5737) e as contas são fictícias. Antes de escrever código, anote cada linha numa tabela (horário em UTC, programa, tipo de evento, conta, IP, porta) e preveja quais IPs vão disparar a regra "5 falhas em 60 s" e qual caso parece mais grave.
+
+        ```
+        2026-12-10T02:58:41-03:00 web01 sshd[2190]: Accepted publickey for deploy from 192.0.2.10 port 50122 ssh2: ED25519 SHA256:EXEMPLO
+        2026-12-10T03:14:02-03:00 web01 sshd[2211]: Invalid user admin from 203.0.113.45 port 41022
+        2026-12-10T03:14:04-03:00 web01 sshd[2211]: Failed password for invalid user admin from 203.0.113.45 port 41022 ssh2
+        2026-12-10T03:14:09-03:00 web01 sshd[2214]: Failed password for root from 203.0.113.45 port 41030 ssh2
+        2026-12-10T03:14:13-03:00 web01 sshd[2214]: Failed password for root from 203.0.113.45 port 41030 ssh2
+        2026-12-10T03:14:18-03:00 web01 sshd[2219]: Failed password for root from 203.0.113.45 port 41044 ssh2
+        2026-12-10T03:14:22-03:00 web01 sshd[2219]: Failed password for alice from 203.0.113.45 port 41044 ssh2
+        2026-12-10T03:14:27-03:00 web01 sshd[2223]: Failed password for alice from 203.0.113.45 port 41051 ssh2
+        2026-12-10T03:14:31-03:00 web01 sshd[2223]: Failed password for alice from 203.0.113.45 port 41051 ssh2
+        2026-12-10T03:15:40-03:00 web01 sshd[2230]: Failed password for bob from 198.51.100.7 port 60311 ssh2
+        2026-12-10T03:15:52-03:00 web01 sshd[2230]: Accepted password for bob from 198.51.100.7 port 60311 ssh2
+        2026-12-10T03:16:05-03:00 web01 sshd[2235]: Accepted password for alice from 203.0.113.45 port 41060 ssh2
+        2026-12-10T03:16:06-03:00 web01 sshd[2235]: pam_unix(sshd:session): session opened for user alice(uid=1001) by (uid=0)
+        2026-12-10T03:20:00-03:00 web01 CRON[2250]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+        2026-12-10T06:40:12+00:00 web01 sshd[2301]: Failed password for root from 192.0.2.200 port 33000 ssh2
+        2026-12-10T03:52:47-03:00 web01 sshd[2235]: pam_unix(sshd:session): session closed for user alice
+        linha truncada sem horário
+        ```
+
+        Repare que uma linha está em outro fuso e que a última não segue o formato: as duas são de propósito.
+      minutes: 40
+    - id: m2-parser
+      title: Parser de linhas em registros
+      description: Transformar cada linha em um registro (horário em UTC, host, programa, pid, tipo de evento, conta, usuário inválido sim/não, IP, porta) com regex de grupos nomeados, como no tokenizer redigitado; linhas fora do formato são contadas e listadas no final. Testes com unittest cobrindo cada variante de mensagem do log do m1, a linha em outro fuso e a linha truncada.
+      minutes: 60
+    - id: m3-detector
+      title: Detector de muitas falhas do mesmo IP
+      description: "Janela deslizante por IP com `collections.deque`: depois de ordenar por horário, para cada falha descartar da janela as anteriores a `t - W` e alertar quando a janela tiver N ou mais falhas, um alerta por rajada. Marcar no alerta se houve sucesso do mesmo IP depois das falhas e listar as contas tentadas. N e W vêm de `argparse`; testes conferem o resultado previsto no m1."
+      minutes: 60
+    - id: m4-relatorio
+      title: Relatório de triagem
+      description: "Para cada alerta, um relatório de no máximo uma página, marcado como treino: linha do tempo em UTC com as linhas brutas citadas, contexto verificado, classificação (verdadeiro positivo, positivo benigno ou falso positivo), severidade, recomendação de contenção e próximo passo. Para o caso mais grave, acrescente o rascunho (não enviado) de notificação no formato do CERT.br."
+      minutes: 50
+    - id: m5-ajuste
+      title: Ajuste da regra e robustez
+      description: "Rodar o detector com várias combinações de N e W, montar a matriz de confusão contra o gabarito feito à mão no m1, rodar com as linhas embaralhadas (`shuf`) e com linhas malformadas extras, e registrar no README a combinação escolhida e por quê."
+      minutes: 45
+  edgeCases:
+    - Linhas fora de ordem cronológica ou com fusos diferentes na mesma entrada.
+    - "\"Failed password for invalid user admin\" e \"Failed password for root\": a conta fica em posições diferentes da mensagem."
+    - Falhas exatamente no limite da janela (t - W) e duas rajadas do mesmo IP separadas por mais que W.
+    - Linha truncada, vazia, sem horário ou de outro programa (CRON, sudo) no meio do log.
+    - IP repetido com portas diferentes; mesmo IP falhando para várias contas.
+    - Sucesso do mesmo IP depois de terminada a janela das falhas.
+  failureExperiments:
+    - Comparar horários como texto em vez de datetime em UTC e mostrar a linha em +00:00 caindo no lugar errado da linha do tempo.
+    - Remover a ordenação por horário e rodar com `shuf` para ver alertas sumirem ou duplicarem.
+    - Trocar a regex por `line.split()` com posições fixas e ver a mensagem de "invalid user" quebrar o campo conta.
+    - Deixar o parser lançar exceção na linha truncada e ver o relatório perder todos os eventos seguintes.
+    - Usar N = 1 e mostrar quantos alertas viram ruído no log sintético.
+  tools: [python3, unittest, argparse, grep, sort, uniq, shuf, journalctl, sha256sum]
+  acceptanceCriteria:
+    - O parser reconhece todas as linhas do sshd do log sintético, converte os horários para UTC e reporta as linhas não reconhecidas sem parar.
+    - Com N = 5 e W = 60 s, o detector alerta o IP 203.0.113.45 uma única vez, marca o sucesso posterior para alice e não alerta os demais IPs.
+    - O resultado do detector é o mesmo com as linhas embaralhadas.
+    - Cada alerta tem um relatório de triagem com linhas brutas citadas, classificação e próximo passo.
+    - A suíte de unittest roda sem rede e só com a biblioteca padrão.
+  evidence:
+    - Link do repositório com README explicando uso, formato de entrada, parâmetros N e W e limitações do parser.
+    - Saída dos testes e do detector sobre o log sintético, original e embaralhado.
+    - Relatórios de triagem e o rascunho de notificação, marcados como treino.
+    - Tabela de N e W contra verdadeiros positivos, falsos positivos e falsos negativos.
+    - "Tokenizer de grupos nomeados e janela com `deque` reescritos de memória, com o diff contra a documentação comentado."
+  reviewQuestions:
+    - Onde o seu parser decide que uma linha é do sshd, e o que acontece se alguém gravar uma linha forjada com logger -t sshd?
+    - Por que a janela precisa dos eventos em ordem, e o que acontece se dois servidores tiverem relógios defasados?
+    - Que combinação de N e W você escolheu, e que ataque ela deixaria passar?
+    - Que informação o relatório precisaria ter para outra pessoa decidir conter sem refazer a análise?
+  practice:
+    guidance: >-
+      Antes do marco 1, redigite à mão (sem colar), num diretório novo, o exemplo "Writing a tokenizer"
+      da documentação do módulo `re` e as receitas `tail()` e `moving_average()` da seção "deque Recipes"
+      de `collections`. Anote o que cada grupo nomeado captura e por que `deque` descarta pela esquerda.
+      Quebre de propósito: tire o padrão `MISMATCH`, troque `finditer` por `match`, rode `moving_average`
+      com uma lista menor que `n`. Modifique o tokenizer para reconhecer uma linha do log sintético
+      (horário, host, programa, pid, mensagem) e, dias depois, reescreva de memória a janela deslizante
+      antes de começar o detector.
+    references:
+      - title: "re — Regular expression operations: Writing a tokenizer"
+        author: Python Software Foundation
+        url: https://docs.python.org/3/library/re.html#writing-a-tokenizer
+        language: Python
+        license: "PSF License Version 2 e Zero-Clause BSD (código da documentação, a partir do Python 3.8.6)"
+      - title: "collections — Container datatypes: deque Recipes"
+        author: Python Software Foundation
+        url: https://docs.python.org/3/library/collections.html
+        language: Python
+        license: "PSF License Version 2 e Zero-Clause BSD (código da documentação, a partir do Python 3.8.6)"

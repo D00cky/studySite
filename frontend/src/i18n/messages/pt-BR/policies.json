@@ -1,0 +1,18 @@
+{
+  "title": "Como estudamos",
+  "loop": "Ciclo de aprendizagem",
+  "origin": "De onde vem",
+  "caveats": "Cuidados",
+  "records": "Registros separados",
+  "ai": "Política de IA",
+  "agreements": "Combinados:",
+  "routine": {
+    "title": "Rotina flexível",
+    "intro": "Retome da última habilidade demonstrada e da sua nota de retomada. Sem sequências, sem penalidades.",
+    "noMilestones": "Não conclui marcos de aprendizagem.",
+    "session": "Uma sessão de 25 minutos",
+    "minutes": "({minutes} min)"
+  },
+  "roles": "Papéis nas sessões do time",
+  "levels": "Níveis de autoavaliação"
+}

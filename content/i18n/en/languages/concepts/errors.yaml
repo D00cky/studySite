@@ -1,0 +1,64 @@
+# Overlay EN de content/languages/concepts/errors.yaml. Código, comando e saída não se traduzem.
+# Rascunho de agente: draft até revisão humana.
+id: errors
+title: "Errors: return codes, exceptions and Result"
+mechanism: |
+  An error is detected at one point in a program and can only be handled at another, sometimes several call levels up. Languages differ in **how the failure travels** there:
+
+  - **Return value** (C): the function returns a code (or `NULL`) and sometimes stores the reason in `errno`. The error path stays visible, but nothing forces the caller to check it.
+  - **Exception** (Java, JavaScript, Python): `throw` interrupts the function and *unwinds* the calls up to the first matching `catch`, running the `finally` blocks along the way. The happy-path code stays clean, but the detour is not visible at the call site.
+  - **Error as a typed value** (the Result pattern, here in TypeScript): the return value is success *or* failure, and the type system forces you to check which one it is before using the value.
+
+  Java adds **checked exceptions**: the compiler requires a function to handle or declare certain exceptions. It is the only one of the five languages with this check.
+
+  Experiment: in each example, mark the line where the error originates and the line where it is handled, and predict which lines after the error still run.
+compareQuestions:
+  - >-
+    In which languages does the compiler warn you that an error was not handled, and through which mechanism (checked exception, discriminated union)?
+  - >-
+    In C and in Python, what happens when the caller ignores a failure to convert text to a number?
+  - >-
+    Why does a `try` without `await` around an `async` call not catch its error?
+  - >-
+    When you wrap one error in another, where is the original cause stored in Java and in Python?
+languages:
+  c:
+    semantics: >-
+      There are no exceptions. The convention is for the function to return a code (`0`/`-1`, `NULL`, `EOF`) and, in libc functions, to store the reason in `errno`.
+      `errno` is only written on error, so with functions like `strtol` you have to zero it before the call and also check the end pointer.
+      The error is explicit at every call, and each layer has to pass it up by hand.
+    pitfall: >-
+      Ignoring the return value: the program carries on with a stale or uninitialized output variable, with no warning at all. Using `atoi`, which has no way to signal an error
+      (`atoi("abc")` and `atoi("0")` both return 0). Reading `errno` when the function did not fail: the value may be left over from another call.
+  java:
+    semantics: >-
+      Exceptions are `Throwable` objects that unwind calls up to a matching `catch`. Subclasses of `Exception` that do not inherit from `RuntimeException` are **checked**:
+      the compiler requires a `catch` or a `throws` in the signature. `RuntimeException` and `Error` are unchecked. `finally` (and try-with-resources, for `AutoCloseable`)
+      runs on every exit from the block, and the `(message, cause)` constructor preserves the original exception in `getCause()`.
+    pitfall: >-
+      An empty `catch (Exception e) {}` to silence the compiler: the error disappears and the program carries on in an invalid state.
+      Checked exceptions also cannot cross the functional interfaces in `java.util.function`, which leads to wrapping everything in `RuntimeException` and, often, losing the cause.
+  javascript:
+    semantics: >-
+      Any value can be thrown with `throw`, not just an `Error`. There are no checked exceptions and no declaration of the errors a function throws.
+      In an `async` function, a `throw` becomes a rejected promise; only an `await` (or a `.catch`) turns the rejection back into a catchable exception.
+    pitfall: >-
+      Calling an `async` function without `await` inside a `try`: the `try` finishes before the failure, and the unhandled rejection becomes an `unhandledRejection`,
+      which terminates the process in current Node. Throwing strings, which have no `stack` or `name`.
+  typescript:
+    semantics: >-
+      Runtime behavior is JavaScript's, and the type system does not describe exceptions: there is no `throws`, and with `strict` (`useUnknownInCatchVariables`)
+      the `catch` variable has type `unknown`, which must be narrowed with `instanceof` before use. For expected errors, the pattern is to return them as a value
+      in a discriminated union (`{ ok: true, value } | { ok: false, error }`): the compiler only lets you use `value` after checking `ok`.
+    pitfall: >-
+      Assuming the signature lists the possible errors: `JSON.parse` throws without its type saying anything about it.
+      Writing `catch (e: any)` and accessing `e.message` on something that may not even be an `Error`.
+  python:
+    semantics: >-
+      Every error is an exception, and none is checked before runtime; the idiomatic style is to try and handle (EAFP). In `try/except/else/finally`,
+      the `else` only runs if the `try` did not raise, and the `finally` runs on every exit, including a `return`. `raise NewError(...) from e` stores the cause in `__cause__`,
+      which shows up in the traceback.
+    pitfall: >-
+      An `except Exception:` around a lot of code catches bugs (a `KeyError` from a typo, for example) along with the expected failure.
+      Keep the `try` to as few lines as possible and catch only the type you know how to handle.
+review: {status: draft}

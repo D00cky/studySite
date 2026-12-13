@@ -12,8 +12,8 @@ const note: Note = {
   body: 'Por que o ponteiro muda?', visibility: 'private', createdAt: '', updatedAt: '2026-10-18T10:00:00Z',
 }
 
-function setup() {
-  server.use(...signedIn())
+function setup(locale?: 'en') {
+  server.use(...signedIn(locale ? { locale } : {}))
   server.use(
     http.get('/api/me/study-sessions', () =>
       HttpResponse.json([{ id: 's1', mode: 'survival', topicId: 'terminal-shell', startedAt: '2026-10-17T10:00:00Z', endedAt: '2026-10-17T10:25:00Z', summary: 'Testei expansões', restartNote: 'Entender aspas' }]),
@@ -39,7 +39,7 @@ describe('meu registro', () => {
   it('mantém cada tipo de registro em sua própria seção', async () => {
     setup()
     renderApp('/registro')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Meu registro' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Histórico' })).toBeInTheDocument()
     expect(await within(screen.getByRole('region', { name: 'Sessões de estudo' })).findByText('Entender aspas')).toBeInTheDocument()
     expect(await within(screen.getByRole('region', { name: 'Tentativas de exercício' })).findByText(/-c gera .o/)).toBeInTheDocument()
     expect(await within(screen.getByRole('region', { name: 'Evidências' })).findByText('Etapas do pipeline')).toBeInTheDocument()
@@ -48,6 +48,45 @@ describe('meu registro', () => {
     expect(await within(consumption).findByText('Overall Options (Using the GNU Compiler Collection)')).toBeInTheDocument()
     expect(within(consumption).queryByText('gcc-overall-options')).not.toBeInTheDocument()
     expect(within(consumption).getByText(/não demonstra domínio/i)).toBeInTheDocument()
+  })
+
+  it('o markdown dos registros vira código, sem crases à mostra', async () => {
+    setup()
+    server.use(
+      http.get('/api/me/study-sessions', () =>
+        HttpResponse.json([
+          {
+            id: 's1', mode: 'standard', topicId: 'terminal-shell', startedAt: '2026-10-17T10:00:00Z', endedAt: '2026-10-17T10:25:00Z',
+            summary: 'Rodei `gcc -E`', restartNote: 'Entender `"$@"`', nextAction: 'Testar `set -e`',
+          },
+        ]),
+      ),
+      http.get('/api/me/attempts', () =>
+        HttpResponse.json([{ id: 'a1', topicId: 'compilation-pipeline', exerciseId: 'ex-pipeline-stages', prediction: '`-c` gera `.o`', status: 'submitted', startedAt: '', updatedAt: '2026-10-17T11:00:00Z' }]),
+      ),
+    )
+    renderApp('/registro')
+    const sessions = await screen.findByRole('region', { name: 'Sessões de estudo' })
+    for (const code of ['gcc -E', '"$@"', 'set -e']) {
+      expect((await within(sessions).findByText(code)).tagName).toBe('CODE')
+    }
+    const attempts = screen.getByRole('region', { name: 'Tentativas de exercício' })
+    expect((await within(attempts).findByText('-c')).tagName).toBe('CODE')
+    expect(within(attempts).getByText('.o').tagName).toBe('CODE')
+    expect(sessions).not.toHaveTextContent('`')
+    expect(attempts).not.toHaveTextContent('`')
+  })
+
+  it('as tags de tentativa e evidência têm texto, ícone decorativo e cor', async () => {
+    setup()
+    renderApp('/registro')
+    const attempts = await screen.findByRole('region', { name: 'Tentativas de exercício' })
+    const evidence = screen.getByRole('region', { name: 'Evidências' })
+    for (const tag of [await within(attempts).findByText('Concluída'), await within(evidence).findByText('Compartilhada')]) {
+      expect(tag).toHaveClass('tag')
+      expect(tag.className).toMatch(/tag-(success|accent)/)
+      expect(tag.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    }
   })
 
   it('cria nota privada e depois a compartilha com o grupo', async () => {
@@ -89,5 +128,24 @@ describe('meu registro', () => {
     await user.selectOptions(await screen.findByLabelText('Ritmo semanal'), 'survival')
     await user.click(screen.getByRole('button', { name: 'Salvar ritmo' }))
     expect(body).toEqual({ weeklyMode: 'survival' })
+  })
+})
+
+describe('histórico em inglês', () => {
+  it('títulos, seções e rótulos em inglês', async () => {
+    setup('en')
+    renderApp('/registro')
+    expect(await screen.findByRole('heading', { level: 1, name: 'History' })).toBeInTheDocument()
+    const sessions = screen.getByRole('region', { name: 'Study sessions' })
+    expect(await within(sessions).findByText('Survival')).toBeInTheDocument()
+    expect(within(sessions).getByText('Restart note:')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Exercise attempts' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Evidence' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Self-assessments' })).toBeInTheDocument()
+    const consumption = screen.getByRole('region', { name: 'Resources used' })
+    expect(await within(consumption).findByText(/^Opened/)).toBeInTheDocument()
+    expect(within(consumption).getByText(/doesn’t demonstrate mastery/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save note' })).toBeInTheDocument()
+    expect(screen.queryByText(/streak|in a row|sequência/i)).not.toBeInTheDocument()
   })
 })

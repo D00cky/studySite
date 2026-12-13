@@ -41,7 +41,9 @@ class AuthController {
     record RegisterRequest(
             @NotBlank @Email @Size(max = 200) String email,
             @NotBlank @Size(max = 80) String displayName,
-            @NotBlank @Size(min = 10, max = 200) String password) {
+            @NotBlank @Size(min = 10, max = 200) String password,
+            // Opcional: a UI manda o idioma em uso no cadastro; ausente = pt-BR.
+            @Pattern(regexp = "pt-BR|en") String locale) {
     }
 
     record LoginRequest(@NotBlank String email, @NotBlank String password) {
@@ -49,10 +51,13 @@ class AuthController {
 
     record ProfileUpdate(
             @Size(min = 1, max = 80) String displayName,
-            @Pattern(regexp = "survival|compact|standard|expansion") String weeklyMode) {
+            @Pattern(regexp = "survival|compact|standard|expansion") String weeklyMode,
+            @Pattern(regexp = "pt-BR|en") String locale) {
     }
 
-    record Me(UUID id, String email, String displayName, String weeklyMode, List<UserRepository.Membership> groups) {
+    // locale vem do banco a cada chamada (não do AppUser da sessão), para nunca ficar desatualizado.
+    record Me(UUID id, String email, String displayName, String weeklyMode, String locale,
+            List<UserRepository.Membership> groups) {
     }
 
     private final UserRepository users;
@@ -86,9 +91,10 @@ class AuthController {
             throw ApiException.forbidden("O cadastro está desativado neste servidor.");
         }
         if (users.emailExists(body.email())) {
-            throw ApiException.conflict("Já existe uma conta com este e-mail.");
+            throw new ApiException(HttpStatus.CONFLICT, "Já existe uma conta com este e-mail.",
+                    "An account with this email already exists.");
         }
-        users.create(body.email(), body.displayName(), encoder.encode(body.password()));
+        users.create(body.email(), body.displayName(), encoder.encode(body.password()), body.locale());
         return signIn(body.email(), body.password(), req, res);
     }
 
@@ -96,7 +102,8 @@ class AuthController {
     Me login(@Valid @RequestBody LoginRequest body, HttpServletRequest req, HttpServletResponse res) {
         if (limiter.isBlocked(body.email())) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
-                    "Muitas tentativas com falha. Aguarde alguns minutos e tente de novo.");
+                    "Muitas tentativas com falha. Aguarde alguns minutos e tente de novo.",
+                    "Too many failed attempts. Wait a few minutes and try again.");
         }
         try {
             Me me = signIn(body.email(), body.password(), req, res);
@@ -104,7 +111,7 @@ class AuthController {
             return me;
         } catch (AuthenticationException e) {
             limiter.recordFailure(body.email());
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "E-mail ou senha incorretos.");
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "E-mail ou senha incorretos.", "Incorrect email or password.");
         }
     }
 
@@ -125,7 +132,7 @@ class AuthController {
 
     @PatchMapping("/me")
     Me updateMe(@AuthenticationPrincipal AppUser user, @Valid @RequestBody ProfileUpdate body) {
-        users.updateProfile(user.id(), body.displayName(), body.weeklyMode());
+        users.updateProfile(user.id(), body.displayName(), body.weeklyMode(), body.locale());
         return describe(user.id());
     }
 
@@ -145,6 +152,6 @@ class AuthController {
 
     private Me describe(UUID id) {
         UserRepository.UserRow u = users.find(id);
-        return new Me(u.id(), u.email(), u.displayName(), u.weeklyMode(), users.memberships(id));
+        return new Me(u.id(), u.email(), u.displayName(), u.weeklyMode(), u.locale(), users.memberships(id));
     }
 }

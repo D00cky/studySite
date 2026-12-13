@@ -16,6 +16,7 @@ import type { ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import rehypeHighlight from 'rehype-highlight'
 import remarkGfm from 'remark-gfm'
+import { useT } from '../i18n'
 import { CopyButton } from './CopyButton'
 
 // Só as linguagens que aparecem no currículo e nas evidências, para manter o bundle pequeno.
@@ -50,7 +51,18 @@ function textOf(node?: HastNode): string {
  * Markdown completo (GFM: títulos, listas, tabelas, tarefas, blocos de código).
  * Seguro por padrão: HTML do texto é escapado e URLs perigosas são removidas.
  */
-export function Markdown({ text }: { text: string }) {
+export function Markdown({
+  text,
+  copyLabel,
+  codeLabel,
+}: {
+  text: string
+  /** Nome do botão de copiar dos blocos de código. */
+  copyLabel?: string
+  /** Nome dos blocos de código: com ele, o pre vira região focável (rolagem horizontal pelo teclado). */
+  codeLabel?: string
+}) {
+  const t = useT()
   return (
     <div className="md">
       <ReactMarkdown
@@ -61,10 +73,10 @@ export function Markdown({ text }: { text: string }) {
           pre: ({ node, ...props }) => (
             <div className="code-block">
               <div className="code-bar">
-                <span className="code-lang">{languageOf(node as HastNode) ?? 'texto'}</span>
-                <CopyButton text={textOf(node as HastNode).replace(/\n$/, '')} label="Copiar código" />
+                <span className="code-lang">{languageOf(node as HastNode) ?? t('common.markdown.plainText')}</span>
+                <CopyButton text={textOf(node as HastNode).replace(/\n$/, '')} label={copyLabel ?? t('common.copy.code')} />
               </div>
-              <pre {...props} />
+              {codeLabel ? <pre {...props} tabIndex={0} role="region" aria-label={codeLabel} /> : <pre {...props} />}
             </div>
           ),
         }}

@@ -1,0 +1,62 @@
+# Overlay EN de content/languages/concepts/execution-model.yaml. Código, comando e saída não se traduzem.
+# Rascunho de agente: draft até revisão humana.
+id: execution-model
+title: "Execution: compilation, bytecode, interpretation and type erasure"
+mechanism: |
+  Between the program text and the CPU there are stages, and each language splits them differently. The question that organizes everything is **when each thing is decided**: before running (compilation) or during execution (runtime).
+
+  - **Ahead-of-time compilation to native code** (C): the preprocessor, compiler, assembler and linker produce an executable. Types, macros, `sizeof` and local variable names cease to exist; what runs is machine code.
+  - **Bytecode + virtual machine** (Java): `javac` generates `.class` files with verified bytecode; the JVM loads each class only on first use, interprets it and compiles the hot paths with a JIT.
+  - **Parsing the whole file and execution by an engine** (JavaScript, Python): the code is fully parsed before the first line runs, so a syntax error prevents everything. Nonexistent names, on the other hand, only fail when the line executes.
+  - **Checking separate from execution** (TypeScript): `tsc` checks the types and the runtime (here, Node) only strips the annotations. No type survives until execution.
+
+  Experiment: before running, mark in each example which lines are decided at compile time and which only at runtime. Then introduce a syntax error at the end of each file and see whether any earlier line gets to run.
+compareQuestions:
+  - >-
+    A syntax error on the last line of the file prevents the first line from running in which of the five languages? What about a nonexistent variable name?
+  - >-
+    What is left of the types at runtime in C, Java (generics), TypeScript and Python (annotations)? How would you prove it with an experiment?
+  - >-
+    Why does reading `Config.FIXO` not initialize the class in Java, while reading `Config.CALCULADO` does? Which stage copied the value?
+  - >-
+    At which stage does the macro `DOBRO(1 + 2)` become `1 + 2 * 2`, and why is the result 5 and not 6?
+languages:
+  c:
+    semantics: >-
+      The four stages are separate programs and leave artifacts behind: `cc -E` produces the preprocessed text (`.i`), `-S` produces assembly (`.s`), `-c` produces the object (`.o`)
+      and the last call links the objects with libc. The preprocessor only replaces text (`#define`, `#include`, `__LINE__`); the compiler resolves types, `sizeof`
+      and `_Static_assert`. The executable keeps neither types nor local variable names (except as debug information, with `-g`).
+    pitfall: >-
+      Treating a macro as a function: `DOBRO(1 + 2)` becomes `1 + 2 * 2`, and an argument with a side effect (`DOBRO(i++)`) may be evaluated twice.
+      Expecting the expression inside `sizeof` to run: it is not evaluated (except with VLAs).
+  java:
+    semantics: >-
+      `javac` compiles to bytecode in a fixed format (the `.class` file starts with `CAFEBABE` and carries the format version: 69 in JDK 25). The JVM loads and verifies each class
+      on demand and runs the `static` initializer on first active use, only once. Compile-time constants (`static final` with a literal value) are copied by `javac`
+      into the code that uses them, so reading them does not initialize the class. Later, the JIT compiles frequently executed methods to native code.
+    pitfall: >-
+      Assuming the `static` block runs when the program starts: it runs on first use, and may never run. Changing the value of a `static final` constant and recompiling only the class
+      that declares it: the other classes keep the old value copied into their bytecode.
+  javascript:
+    semantics: >-
+      The engine (V8, in Node) parses the whole script or module before executing; a `SyntaxError` anywhere prevents any line from running. When the scope is created,
+      function declarations are already available (hoisting). Names are resolved at runtime, so referencing a nonexistent variable only fails when the line runs.
+      Internally, V8 interprets bytecode and JIT-optimizes hot functions, but that does not change the semantics.
+    pitfall: >-
+      Thinking that if the file loaded, every name exists: a typo inside a function only shows up when it is called, sometimes only in production.
+      `new Function` and `eval` defer parsing to runtime and escape this early check.
+  typescript:
+    semantics: >-
+      Two independent tools: `tsc` checks the types and executes nothing; Node (type stripping) replaces the annotations with whitespace and runs the remaining JavaScript without checking it.
+      That is why only erasable syntax is accepted (`enum` and parameter properties are not). `as` is an assertion to the compiler, not a conversion, and interfaces do not exist at runtime.
+    pitfall: >-
+      Trusting `JSON.parse(...) as number`: the type says `number`, the value is still a string, and `lido + 1` concatenates. Data from outside (network, JSON, `process.env`)
+      needs runtime validation, because the type was erased.
+  python:
+    semantics: >-
+      CPython compiles the whole module to bytecode (a `code object`) before executing; a `SyntaxError` prevents any line from running. Then a stack-based virtual machine
+      executes the bytecode. Names are looked up at runtime: a function can refer to a global that does not exist yet, as long as it exists when the function is called.
+      Imported modules have their bytecode cached in `__pycache__/*.pyc`.
+    pitfall: >-
+      A typo in a rarely taken branch (`except`, an error `if`) only becomes a `NameError` when the branch runs. Linters and type checkers catch this earlier; the interpreter does not.
+review: {status: draft}

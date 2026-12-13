@@ -97,4 +97,75 @@ describe('revisão', () => {
     expect(await screen.findByText('Encerrada')).toBeInTheDocument()
     expect(screen.queryByLabelText('Seu feedback')).not.toBeInTheDocument()
   })
+
+  it('"Encerrar pedido" pede confirmação inline e só envia depois de Confirmar', async () => {
+    let closed = 0
+    setup('u-lia')
+    server.use(
+      http.post('/api/review-requests/r1/close', () => {
+        closed++
+        return HttpResponse.json({ ...thread, request: { ...thread.request, status: 'closed' } })
+      }),
+    )
+    const { user } = renderApp('/revisoes/r1')
+    const region = await screen.findByRole('region', { name: 'Encerrar pedido' })
+    // Separado do formulário de feedback.
+    expect(within(screen.getByRole('form', { name: 'Responder' })).queryByRole('button', { name: /Encerrar/ })).not.toBeInTheDocument()
+    await user.click(within(region).getByRole('button', { name: 'Encerrar pedido' }))
+    expect(closed).toBe(0)
+    expect(within(region).getByText(/Tem certeza\? Encerrar/)).toBeInTheDocument()
+    expect(within(region).getByRole('button', { name: 'Cancelar' })).toHaveFocus()
+    await user.click(within(region).getByRole('button', { name: 'Confirmar' }))
+    expect(await screen.findByText('Este pedido foi encerrado.')).toBeInTheDocument()
+    expect(closed).toBe(1)
+  })
+
+  it('Cancelar não envia o encerramento e devolve o botão', async () => {
+    let closed = 0
+    setup('u-lia')
+    server.use(
+      http.post('/api/review-requests/r1/close', () => {
+        closed++
+        return HttpResponse.json(thread)
+      }),
+    )
+    const { user } = renderApp('/revisoes/r1')
+    const region = await screen.findByRole('region', { name: 'Encerrar pedido' })
+    await user.click(within(region).getByRole('button', { name: 'Encerrar pedido' }))
+    await user.click(within(region).getByRole('button', { name: 'Cancelar' }))
+    expect(within(region).queryByText(/Tem certeza/)).not.toBeInTheDocument()
+    expect(within(region).getByRole('button', { name: 'Encerrar pedido' })).toHaveFocus()
+    expect(closed).toBe(0)
+  })
+
+  it('tags de revisão carregam ícone além de texto e cor', async () => {
+    setup('u-gabriel')
+    renderApp('/revisoes/r1')
+    const history = await screen.findByRole('region', { name: 'Feedback' })
+    expect(within(history).getByText('Pediu mudanças').querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    expect(screen.getByText('Aberta').querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+  })
+})
+
+describe('revisão em inglês', () => {
+  it('quem revisa vê o veredito e as ações em inglês', async () => {
+    setup('u-gabriel')
+    server.use(...signedIn({ id: 'u-gabriel', displayName: 'Gabriel', locale: 'en', groups: [{ id: 'g1', name: 'Fundamentos', role: 'mentor' }] }))
+    renderApp('/revisoes/r1')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Etapas do pipeline' })).toBeInTheDocument()
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Team' })).toHaveAttribute('href', '/time')
+    expect(screen.getByRole('region', { name: 'Evidence' })).toBeInTheDocument()
+    const history = screen.getByRole('region', { name: 'Feedback' })
+    // Um termo só para o mesmo estado (tag do pedido e veredito): "Changes requested".
+    expect(within(history).getByText('Changes requested')).toBeInTheDocument()
+    expect(within(history).getByText('Mentor')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Verdict' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Comment')).toBeInTheDocument()
+    expect(screen.getByLabelText('Request changes')).toBeInTheDocument()
+    expect(screen.getByLabelText('Accept')).toBeInTheDocument()
+    expect(screen.getByLabelText('Your feedback')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Send feedback' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Take this review' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Close request' })).toBeInTheDocument()
+  })
 })

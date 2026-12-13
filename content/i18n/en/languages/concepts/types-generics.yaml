@@ -1,0 +1,64 @@
+# Overlay EN de content/languages/concepts/types-generics.yaml. Código, comando e saída não se traduzem.
+# Rascunho de agente: draft até revisão humana.
+id: types-generics
+title: "Types and generics: static checking, dynamic checking and erasure"
+mechanism: |
+  A type says which operations make sense on a value. Languages differ in **who checks** and **when**:
+
+  - **Static** (C, Java, TypeScript): the compiler checks before running, based on the declared or inferred type of each expression.
+  - **Dynamic** (JavaScript, Python): the value carries the type, and the check happens at the operation, at runtime. The variable has no type.
+  - **Strong or weak** is a different question: how much the language converts on its own. Python rejects `"5" + 2`; JavaScript converts; C converts `3.99` to `int` without complaint.
+
+  **Generics** let you write one piece of code for several types. The key question is what is left of them at runtime: in C, the "generic" is `void *` and the type is lost; in Java, type arguments are *erased* (erasure) and the compiler inserts casts; in TypeScript, everything is erased; in Python, `list[int]` is just an annotation the interpreter does not check.
+
+  Experiment: in each example, find the line where a type error would *slip through* without warning and predict when (compilation, insertion, read, or never) it will show up.
+compareQuestions:
+  - >-
+    In which language is an `Integer` inside a `List<String>` detected on insertion, in which on read, and in which never? Which mechanism (erasure, inserted cast, dynamic check) explains each case?
+  - >-
+    `tsc` accepts a `Ponto` where a `Vetor` is expected because both have the same shape. Would Java accept it? And Python with `Protocol`?
+  - >-
+    Why does `max([10, "100"])` raise an error in Python, while `maior([10, 9, "100"])` returns `"100"` in JavaScript?
+  - >-
+    What do `_Generic` in C and Java generics have in common regarding when the type is decided?
+languages:
+  c:
+    semantics: >-
+      Static and weak typing: every expression has a type decided at compile time, but there are many implicit conversions (`double` to `int` truncates, `void *` becomes any pointer
+      without a cast). There are no generics: reusable code takes a `void *` plus the size in bytes, like `qsort` and `memcpy`, and the caller promises the right type.
+      `_Generic` (C11) picks an expression by the static type of the argument, at compile time. A character literal such as `'x'` has type `int` in C.
+    pitfall: >-
+      Getting the size or the type wrong in a `void *` API (`qsort` with the `sizeof` of another type, a comparator reading `int` from a `double` array) compiles without warning and corrupts data
+      or has undefined behavior. Conversions that lose information only warn with `-Wconversion`, which is not part of `-Wall -Wextra`.
+  java:
+    semantics: >-
+      Static, nominal typing: one type is only compatible with another if it declares the relationship (`extends`, `implements`). Generics are checked at compile time and erased
+      (type erasure): `List<String>` and `List<Integer>` are the same class at runtime, and the compiler inserts a cast where the value is read. Arrays, by contrast,
+      are reified: they keep the element type and check every write. Primitives cannot be used in generics; autoboxing converts `int` to `Integer`.
+    pitfall: >-
+      Raw types and unchecked casts (`@SuppressWarnings("unchecked")`) let the wrong type in without an error; the `ClassCastException` only shows up later, on read, far from the cause.
+      You cannot write `new T()` or `instanceof List<String>`, because `T` does not exist at runtime.
+  javascript:
+    semantics: >-
+      Dynamic and weak typing: variables have no type, values do (`typeof` reports the category). Operators convert operands on their own (`>` between a number and a string
+      converts the string to a number). Every function accepts any argument; a type error only shows up if the invalid operation happens, and it often becomes `NaN`
+      or `undefined` instead of an exception.
+    pitfall: >-
+      `typeof null === "object"` and `typeof [] === "object"`: use `x === null` and `Array.isArray`. A missing field (`c.raio` on `{}`) becomes `undefined`, the arithmetic becomes `NaN`,
+      and the error propagates silently until far away from the cause.
+  typescript:
+    semantics: >-
+      Static, **structural** and erased typing: a value is compatible with a type if it has the required shape, whatever its name. Generics with constraints
+      (`T extends ...`) are checked by `tsc` and do not exist at runtime. `unknown` forces you to narrow the type before using it; `any` turns checking off.
+      For external data, the bridge between type and value is a runtime check function with a *type predicate* (`x is Ponto`).
+    pitfall: >-
+      `any` spreads: an `any` assigned to a `number` variable passes without warning and the error goes back to being a runtime one. Using `as Type` on external JSON instead of validating it.
+      Assuming a generic prevents mixing types: `T` can be inferred as the union `number | string`.
+  python:
+    semantics: >-
+      Dynamic and strong typing: the object carries the type, names do not, and there is no implicit conversion between `str` and numbers. Annotations (`n: int`, `list[int]`,
+      `def f[T]`) are stored in `__annotations__` but the interpreter does not check them; external tools such as mypy and pyright do.
+      At runtime, `list[int]` is `list` itself with metadata, and `isinstance` rejects parameterized generics.
+    pitfall: >-
+      Thinking the annotation protects you at runtime: `dobro("ab")` returns `"abab"` with no error. Running the project without a type checker and treating annotations as verification.
+review: {status: draft}

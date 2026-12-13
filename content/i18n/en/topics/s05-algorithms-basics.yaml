@@ -1,0 +1,417 @@
+# Overlay EN de content/topics/s05-algorithms-basics.yaml (Etapa 5 — Algoritmos básicos).
+# Só campos traduzíveis; listas na mesma contagem e ordem do original. Rascunho de agente: draft até revisão humana.
+# Nomes de laboratório traduzidos de forma consistente dentro de cada tópico ({chave, posicao_original} →
+# {key, original_position}); comandos, flags e identificadores de código ficam iguais. Decimais em notação inglesa (1.5).
+
+- id: complexity-analysis
+  title: Complexity analysis
+  objective: Estimate how time and memory grow with the input using O notation, and confirm the estimate with measurements.
+  whyItMatters: It lets you predict whether a solution can handle 10x more data before you find out in production. It is also the shared language for discussing trade-offs in code review, in database indexes and in data structure choices on the backend.
+  explanation: |
+    Complexity analysis answers: **when the input doubles, what happens to the cost?** Instead of timing one specific machine, we count basic operations (comparisons, memory accesses, iterations) as a function of the size `n` and look only at the term that dominates as `n` grows.
+
+    The notation formalizes this. `f(n) = O(g(n))` means there are constants `c` and `n0` such that `f(n) <= c·g(n)` for every `n >= n0`: an **upper bound**. `Ω` is the lower bound and `Θ` is both at once. Two nested loops from `0` to `n` do `n·n` iterations; a loop that halves the interval at each step does about `log2 n`. Counting is **combinatorics**: sums like `1 + 2 + ... + n = n(n+1)/2` explain why "for each i, go up to i" is still quadratic.
+
+    Three habits separate useful analysis from rote memorization:
+
+    - **Which case?** Worst case, average case (under which input distribution?) and **amortized** cost (the average over a sequence of operations) are different questions.
+    - **Constants matter at real `n`.** The RAM model assumes every memory access costs the same, but a *cache miss* costs ~100x a hit. Two `O(n)` algorithms can differ by 10x because of locality.
+    - **Memory is a cost too**: auxiliary space, allocations and how many pages the program touches.
+
+    The honest way to use the theory is as a **hypothesis**: predict the curve, measure with growing sizes (doubling `n`) and compare the ratio `T(2n)/T(n)`. Close to 2 suggests linear; close to 4 suggests quadratic. When the measurement disagrees with the prediction, something in the mechanism (cache, allocation, branch prediction) was ignored by the model.
+  misconceptions:
+    - claim: O(n) is always faster than O(n²).
+      correction: The notation hides constants and applies to large n. For small n, a quadratic algorithm with good memory access (insertion sort) usually wins; that is why libraries mix algorithms.
+    - claim: O describes the worst case and Θ the average case.
+      correction: O, Ω and Θ are bounds on a function; worst case, average case and amortized choose which function is being bounded. You can state the worst case in Θ.
+    - claim: If the measured time of one run was low, the algorithm scales well.
+      correction: A single point does not show growth. You have to measure several sizes, repeat, and look at the ratio between consecutive sizes.
+  exercise:
+    title: Count operations by hand and prove the sum
+    prediction: For three C functions (a simple loop, two nested loops with `j < i`, and a loop that does `i *= 2`), write down how many times the innermost line runs for n = 8, 16 and 1024, and the order of growth.
+    steps:
+      - Write the three functions with a global counter `ops` incremented on the inner line.
+      - "Work out by hand the closed form for each one (e.g., `n(n-1)/2` for the triangular loop) and prove the sum by induction."
+      - Run for n = 8, 16, 32, ..., 2^20 and print `ops` and the ratio `ops(2n)/ops(n)`.
+      - Compare the count with your formula and with your prediction; explain any difference (off-by-one, log rounding).
+    checks:
+      - The printed count matches the closed form exactly for every n tested.
+      - The induction proof has a written base case and inductive step.
+      - The ratios tend to 2, 4 and ~1 (logarithmic), and you explain why.
+  experiment:
+    title: When measurement contradicts the RAM model
+    steps:
+      - "In a lab folder, write `sum.c`, which sums an `int` array of size n in two ways: sequentially (`i = 0..n-1`) and with jumps (`i = (i + 4099) % n`, which visits every index when n is a power of 2)."
+      - "Compile with `-O2 -g`, time it with `clock_gettime(CLOCK_MONOTONIC)` for n from 2^10 to 2^26, repeating 5 times and saving the median to a CSV."
+      - Compute the time per element (ns/element) and plot it against n on a log scale.
+      - "Run `perf stat -e cache-misses,cache-references,instructions,cycles ./sum` for a small n (fits in L1/L2) and a large one (bigger than L3) in both modes."
+      - Write a hypothesis about where the curve jumps to a new level, based on the cache sizes shown by `lscpu`.
+    observe:
+      - Both modes are O(n), but the time per element of the jumping mode rises in steps near the L1, L2 and L3 sizes.
+      - The difference in cache-misses between the modes at large n, and the IPC (instructions/cycles) dropping.
+  reflectionQuestions:
+    - Why is doubling n and looking at the ratio more informative than measuring a single large size?
+    - Which assumption of the RAM model did your experiment break, and when is it still a good approximation?
+    - In a backend endpoint that lists tasks, where could an O(n²) cost hide without anyone noticing until the data grows?
+  completionCriteria:
+    - Shows a printed operation count that matches the closed form derived by hand for three loops.
+    - Presents a CSV and a chart of ns/element by n, with steps tied to the cache sizes from `lscpu`.
+    - Shows `perf stat` output comparing cache-misses between sequential and jumping access.
+  evidencePrompts:
+    - A table of n × ops × ratio and the induction proof of the triangular sum.
+    - A chart of time per element annotated with the cache levels, and the perf stat output.
+  firstAction: Write down on paper how many times `for (i = 1; i < n; i *= 2)` runs for n = 16 and n = 1000.
+  kit:
+    - term: "Big-O: O(1), O(log n), O(n), O(n log n), O(n²)"
+      use: "Compare solutions and predict whether they still fit at n = 1e6 (n² is already 1e12 operations)."
+    - term: "nested loops multiply; i *= 2 gives log n"
+      use: "Count how many times the body runs as a function of n just by reading the code."
+    - term: "T(2n)/T(n)"
+      use: "Confirm the order by measuring several sizes with the median: a ratio ≈2 means linear, ≈4 quadratic."
+    - term: "clock_gettime(CLOCK_MONOTONIC, &t)"
+      use: "Time a section of C code without being affected by system clock adjustments."
+    - term: "perf stat -e cache-misses,instructions,cycles ./prog"
+      use: "Find out whether the time difference between two algorithms with the same O comes from cache misses."
+    - term: "contains / query inside a loop"
+      use: "Hunt down the hidden O(n²): a linear search, a `contains` or one query per item (N+1) inside a loop."
+  deepDive:
+    - title: Recurrences and the Master Theorem
+      why: When you need to estimate divide-and-conquer algorithms (merge sort, binary search, trees) without relying on measurement alone.
+    - title: Formal amortized analysis (the potential method)
+      why: When proving the cost of structures with occasional expensive operations, such as table resizing and union-find.
+    - title: The external memory model and cache-aware algorithms
+      why: When the data does not fit in cache or RAM and the real cost becomes counting cache lines or pages read.
+    - title: Lower bounds and NP-completeness
+      why: When you suspect a problem (scheduling, routing) has no efficient exact solution and it is time to accept heuristics.
+  review: {status: draft}
+
+- id: searching-sorting
+  title: Searching and sorting
+  objective: Implement linear and binary search and sorting algorithms, comparing invariants, stability and measured performance.
+  whyItMatters: Sorting and searching sit behind indexes, pagination and nearly all data manipulation. Knowing the invariant of a binary search avoids the off-by-one errors that have been breaking "simple" implementations for decades.
+  explanation: |
+    **Linear search** looks at every element: `O(n)`, and it works in any order. **Binary search** requires a sorted array and discards half the interval per comparison: `O(log n)`. The hard part is not the idea, it is the boundary. The technique that prevents mistakes is writing the **loop invariant**: "if the target exists, it is in `a[lo..hi)`". Each step must (1) maintain the invariant and (2) shrink the interval; when `lo == hi`, the invariant gives the answer. That is a proof: initialization, maintenance and termination.
+
+    Comparison sorts can also be explained through invariants:
+
+    - **Insertion sort**: `a[0..i)` is sorted; insert `a[i]` by shifting the larger elements. `O(n²)` in the worst case, but linear on nearly sorted input and very cache-friendly.
+    - **Merge sort**: split, sort the halves and merge; always `O(n log n)`, needs `O(n)` extra memory, and is **stable** (equal elements keep their original order).
+    - **Quicksort**: partition around a pivot; `O(n log n)` expected, `O(n²)` with a bad pivot (an already sorted array with the pivot at one end).
+
+    There is a limit: any sort based **only on comparisons** needs `Ω(n log n)` comparisons in the worst case, because there are `n!` possible orderings and each comparison at most halves the possibilities (`log2(n!) ≈ n log2 n`). Counting sort and radix sort escape this because they don't compare; they look at the digits of the key.
+
+    **Stability** matters when sorting by several keys: sorting tasks by due date and then, stably, by priority leaves tasks with the same priority still ordered by due date. In practice, libraries use hybrids (introsort, Timsort) that switch algorithms depending on the size and the pattern of the data.
+  misconceptions:
+    - claim: Binary search is trivial to implement.
+      correction: Variations in `mid`, `<` vs `<=` and `hi = mid` vs `hi = mid - 1` cause infinite loops and out-of-bounds accesses. Without an explicit invariant it is easy to get wrong; `(lo + hi) / 2` can still overflow an int with huge arrays.
+    - claim: Quicksort is always the fastest.
+      correction: It is fast on average, but degrades to O(n²) with a bad pivot and is not stable. For nearly sorted input, insertion sort or Timsort win.
+    - claim: No sorting algorithm can do better than O(n log n).
+      correction: The bound applies to comparison-based sorting. Counting and radix sort are linear when the keys have a bounded range or size.
+  exercise:
+    title: Binary search with a proven invariant
+    prediction: For `a = {1, 3, 3, 3, 7}` and target 3, which index does your search return? And for target 4 and target 8? Write it down before implementing.
+    steps:
+      - "Write in C `size_t lower_bound(const int *a, size_t n, int x)`, which returns the first index with `a[i] >= x`, using the half-open interval `[lo, hi)`."
+      - Write the invariant as a comment and prove initialization, maintenance and termination (why does the loop always shrink?).
+      - Test it against a linear search on 100,000 small random arrays (sizes 0 to 20, repeated values) and compare the answers.
+      - Introduce a bug on purpose (`hi = mid - 1`) and watch the random test find the minimal counterexample.
+      - Implement insertion sort and merge sort and check stability by sorting `{key, original_position}` structs.
+    checks:
+      - The random test passes 100,000 cases and fails with the introduced bug, showing the input that broke it.
+      - The invariant comment covers the three steps of the proof.
+      - The stability check shows merge sort as stable and an unstable variant (e.g., selection sort) failing.
+  experiment:
+    title: A sorting race with adversarial inputs
+    steps:
+      - "In a lab folder, generate inputs from n = 1e3 to 1e7 in four shapes: random, already sorted, reversed and with few distinct values."
+      - Time insertion sort (up to 1e5), merge sort, a quicksort with the last element as pivot and the libc `qsort`, keeping the median of 5 runs.
+      - Count comparisons with a global counter in addition to the time, and compare with `n log2 n`.
+      - "Run the naive quicksort on the already sorted array with a large n and observe the time and the recursion depth (or the stack overflow crash with `ulimit -s`)."
+      - Switch to a random pivot or median-of-three and repeat.
+    observe:
+      - The naive quicksort on sorted input becomes quadratic (and may overflow the stack), while the random pivot brings it back to n log n.
+      - Insertion sort wins at small n and on already sorted input; the comparison count tracks the theory.
+  reflectionQuestions:
+    - Why does an invariant written before the code make binary search easier to get right than testing "by hand"?
+    - Where does sort stability show up in a paginated task listing sorted by two columns?
+    - What does the n! permutations argument say about any algorithm you might still invent?
+  completionCriteria:
+    - Shows `lower_bound` with a commented invariant passing 100,000 random tests against linear search.
+    - Presents a table of time and comparisons per algorithm and input shape, including the naive quicksort's quadratic case.
+    - Demonstrates with test output which sort is stable and which is not.
+  evidencePrompts:
+    - The search code with the invariant, and the random test output catching the introduced bug.
+    - A table or chart of the sorting race with one sentence explaining each anomaly.
+  firstAction: Write the invariant "if x exists, it is in a[lo..hi)" in a comment and draw lo and hi on a 5-element array.
+  kit:
+    - term: "qsort / bsearch, Arrays.sort / Collections.binarySearch"
+      use: "Sort and search day to day with the library, which is already tested and optimized."
+    - term: "lo = 0, hi = n; mid = lo + (hi - lo) / 2"
+      use: "Write binary search on the half-open interval [lo, hi) with no overflow and no infinite loop; stop when lo == hi."
+    - term: "invariant: if x exists, it is in a[lo..hi)"
+      use: "Pin down before coding what each step preserves; that is what guarantees termination and the right answer."
+    - term: "random test against linear search / insertion sort"
+      use: "Compare your version with a naive one on thousands of small inputs with repeated values."
+    - term: "Comparator.comparing(a).thenComparing(b)"
+      use: "Sort by several keys in a single pass; `List.sort` is stable and keeps ties in their original order."
+  deepDive:
+    - title: 3-way partitioning, random pivot and introsort
+      why: When the data has many repeated keys or you need a worst-case guarantee in your own sort.
+    - title: Counting sort and radix sort
+      why: When sorting millions of integer keys with a bounded range (ids, IPs, dates) and the n log n comparison bound starts to hurt.
+    - title: Timsort and adaptive sorting
+      why: When you want to understand why nearly sorted data sorts so fast in Java and Python, and what that means for benchmarks.
+    - title: External sorting (external merge sort)
+      why: When the data does not fit in memory, as in a large `ORDER BY` in the database or when sorting huge log files.
+    - title: Binary search on the answer
+      why: When optimizing a monotonic parameter (minimum capacity, the first bad commit with `git bisect`) instead of an array.
+  review: {status: draft}
+
+- id: dynamic-arrays
+  title: Dynamic arrays
+  objective: Analyze the amortized cost of resizing and compare growth strategies.
+  whyItMatters: Java's ArrayList, JavaScript arrays and vectors in general work this way. Understanding resizing explains latency spikes, unexpected memory usage and why pointers into a vector can become invalid.
+  explanation: |
+    A **dynamic array** keeps three things: a pointer to a contiguous block, `len` (how many elements are in use) and `cap` (how many fit). `push` writes to `data[len++]` while `len < cap`. When it is full, it allocates a bigger block, copies everything and frees the old one; in C, `realloc` does this and **may move the block**, invalidating any pointer to the old elements.
+
+    The growth strategy decides everything:
+
+    - **Growing by adding** a constant `k`: every `k` pushes there is a copy of everything. The total copied is `k + 2k + 3k + ... ≈ n²/(2k)`, which is quadratic.
+    - **Growing by multiplying** by a factor `r > 1` (2 or 1.5): the copies add up to `1 + 2 + 4 + ... + n < 2n`. Divided over the `n` pushes, each one costs `O(1)` **amortized**, even though a single push may cost `O(n)`.
+
+    The classic proof is the **banker's method**: charge 3 "coins" per push; 1 pays for the write and 2 are saved. When the capacity doubles from `c` to `2c`, the `c/2` elements inserted since the last copy have saved `c` coins, exactly what is needed to copy the `c` elements. The balance never goes negative, so the total cost is at most `3n`.
+
+    Shrinking needs care: if the array shrinks by half when it becomes half full, alternating push/pop at the boundary causes a copy on every operation (*thrashing*). The fix is to shrink only when it reaches 1/4. The factor is also a trade-off: 2 wastes up to half the memory; 1.5 wastes less and, with some allocators, allows freed blocks to be reused.
+  misconceptions:
+    - claim: Amortized O(1) means every push is fast.
+      correction: A push that triggers the resize costs O(n) and can cause a latency spike. Amortized is the average over the sequence, not a per-operation guarantee.
+    - claim: After realloc, the old pointer is still valid if the size only grew.
+      correction: realloc may move the block; the old pointer and any pointer to elements are left dangling. Always use the returned value (and handle NULL without losing the original).
+    - claim: Growing by 1000 elements at a time is as good as doubling.
+      correction: Additive growth makes the total number of copies quadratic in n; only geometric growth gives a constant amortized cost.
+  exercise:
+    title: Dynamic vector with a copy counter
+    prediction: How many elements in total will be copied when doing 1 million pushes starting with cap = 1 and doubling? And growing by 1000 at a time? Do the math first.
+    steps:
+      - "Implement in C `struct vec { int *data; size_t len, cap; }` with `vec_push`, `vec_get`, `vec_pop` and `vec_free`, documenting ownership in the header."
+      - "Handle `realloc` failure without leaking the old block (`tmp = realloc(...); if (!tmp) ...`)."
+      - Add a global counter of copied elements and run 1 million pushes with factor 2, factor 1.5 and a fixed increment of 1000.
+      - Write the banker's method proof for factor 2 and compare the 3n bound with the counter.
+      - "Implement shrinking and trigger thrashing on purpose (shrinking at 1/2), then fix it (shrinking at 1/4)."
+    checks:
+      - The copy counter with factor 2 stays below 2n, and the additive one grows close to n²/2000.
+      - The suite runs clean under `-fsanitize=address` and under Valgrind.
+      - The push/pop sequence at the boundary shows the number of copies exploding in the naive version and not in the fixed one.
+  experiment:
+    title: Latency spikes and invalid pointers on resize
+    steps:
+      - In the project, time each individual push (clock_gettime) for 10 million pushes and write the timings to a file.
+      - Plot latency per push; mark where the capacity doubled.
+      - "Keep `int *p = &v.data[0]`, push until a resize is triggered and read `*p` with ASan on."
+      - "Use `ltrace -e realloc` (or a counter) to list the realloc calls and the addresses they return."
+      - Compare the peak memory (`/usr/bin/time -v`, the Maximum resident set size field) with factor 2 and factor 1.5.
+    observe:
+      - Isolated latency spikes exactly at the powers of 2, with most pushes in the nanosecond range.
+      - ASan's heap-use-after-free report when reading through the old pointer, and the address changing between reallocs.
+  reflectionQuestions:
+    - Why is giving every push the same "price" of 3 coins a valid proof, even though the real work is uneven?
+    - In a server with a p99 latency requirement, when would you preallocate capacity (ensureCapacity in Java) instead of relying on the amortized cost?
+    - What kind of C bug shows up when one function keeps a pointer to an element of a vector that another function grows?
+  completionCriteria:
+    - Shows the copy counter for 1 million pushes with factor 2, 1.5 and additive growth, compared with the math done beforehand.
+    - Presents a chart of latency per push with spikes at the powers of 2.
+    - Reproduces and explains the ASan report for using an old pointer after realloc.
+  evidencePrompts:
+    - The written banker's method proof and the copy counter output.
+    - The latency-per-push chart and the annotated ASan report.
+  firstAction: Add up 1 + 2 + 4 + ... + 512 by hand and compare it with 1024; write down what this says about the total number of copies.
+  kit:
+    - term: "struct vec { int *data; size_t len, cap; }"
+      use: "Keep the essentials of a vector: a pointer to the block, how many are in use and how many fit."
+    - term: "cap *= 2 (or cap += cap / 2)"
+      use: "Grow geometrically so `push` is O(1) amortized; never add a constant."
+    - term: "tmp = realloc(p, cap * sizeof *p); if (!tmp) ..."
+      use: "Grow the block in C without losing the original if it fails; the address may change, so don't keep old pointers."
+    - term: "new ArrayList<>(n) / ensureCapacity(n)"
+      use: "Preallocate when you know the size and avoid copies and latency spikes on resize."
+    - term: "a[i] = a[--len]"
+      use: "Remove in O(1) when order doesn't matter, by swapping in the last element instead of shifting."
+    - term: "-fsanitize=address"
+      use: "Catch the use of a pointer to an element after a realloc that moved the block."
+  deepDive:
+    - title: The potential method
+      why: When you need to prove amortized costs of structures more complex than the vector (tables that grow and shrink, queues built from two stacks).
+    - title: Interaction with the allocator (factor 1.5 vs 2, block reuse)
+      why: When huge vectors dominate memory usage and heap fragmentation starts to show.
+    - title: Array of structs vs struct of arrays
+      why: When every cache line counts (simulations, engines, batch processing) and the data layout decides performance.
+    - title: Gap buffers and ropes
+      why: When building a text editor or a structure with many insertions near a cursor.
+  review: {status: draft}
+
+- id: linked-lists
+  title: Linked lists
+  objective: Implement singly and doubly linked lists and compare their real performance with arrays.
+  whyItMatters: It shows in practice the cost of pointers and poor cache locality. Intrusive lists appear in the Linux kernel and in allocators; and knowing when NOT to use a list is as important as implementing one.
+  explanation: |
+    A **linked list** is a sequence of separately allocated nodes, each with a value and a pointer to the next one (`next`); in a **doubly linked** list, also to the previous one (`prev`). Inserting or removing at a point **you already hold** costs `O(1)`: it only relinks pointers, without shifting anything. But reaching position `i` costs `O(i)`, because you have to follow the pointers one by one.
+
+    The hidden cost is **locality**. In an array, the next element is in the following bytes; the hardware fetches 64-byte lines and the *prefetcher* guesses the pattern. In a list, each `p = p->next` is a **load dependency**: the processor only knows the next address after the current one has arrived from memory. If the nodes are scattered across the heap, each step can be a *cache miss* of ~100 ns. That is why traversing a list of 10 million nodes can be 10–50x slower than an array of the same size, even though both are `O(n)`.
+
+    Tricks that simplify and protect the code:
+
+    - **Sentinel node** (dummy): a fixed node before the first one eliminates the special cases of the empty list and of inserting at the head.
+    - **Pointer to pointer** (`node **pp`): removes without handling the head separately.
+    - **Intrusive lists**: the node lives inside the data's struct (like `struct list_head` in the kernel), avoiding an extra allocation per element.
+
+    The typical bugs are memory bugs: using `p->next` after `free(p)`, losing the rest of the list by relinking in the wrong order, or creating a cycle by accident. An invariant helps testing: "following `next` from the head I reach NULL in exactly `len` steps, and for every node `n->next->prev == n`".
+  misconceptions:
+    - claim: Inserting in the middle of a linked list is O(1), so it beats an array for insertions.
+      correction: It is O(1) only if you already have the pointer to the position. Finding the position is O(n) with cache misses; in practice, shifting an array's elements is usually faster up to quite large sizes.
+    - claim: Lists and arrays with the same O(n) traversal perform about the same.
+      correction: The list traversal is bound by memory latency (a dependency between loads), while the array's makes use of cache lines and prefetching. The real difference can be an order of magnitude.
+    - claim: Freeing the list with `for (p = head; p; p = p->next) free(p);` is correct.
+      correction: It reads `p->next` after `free(p)`, which is a use-after-free. Save the next pointer before freeing.
+  exercise:
+    title: Doubly linked list with an invariant checker
+    prediction: Draw the pointers of a list with a circular sentinel holding 2 elements. How many pointers change when removing the first one?
+    steps:
+      - "Implement in C a doubly linked list with a circular sentinel: `push_front`, `push_back`, `remove_node`, `find` and `free_all`."
+      - "Write `check_invariants(list)`, which checks that following `next` returns to the sentinel in `len` steps, and that `n->next->prev == n` for every node."
+      - Call the checker after every operation in a test with 100,000 random operations, comparing against a reference array.
+      - "Introduce on purpose the bug of freeing with `p = p->next` after the `free`, and run with Valgrind and ASan."
+      - Draw (boxes and arrows) the state before and after each operation of a small case.
+    checks:
+      - The random test finishes without violating invariants and with contents equal to the reference array.
+      - Valgrind/ASan point to the line of the introduced use-after-free; after the fix, zero errors and zero leaks.
+      - The drawings match the addresses printed in gdb for the small case.
+  experiment:
+    title: List versus array, the cost of following pointers
+    steps:
+      - "In a lab folder, create n integers as a contiguous array and as a linked list with nodes allocated in order, plus another list with shuffled nodes (allocate them all, then shuffle the linking order)."
+      - Sum all the elements in the three structures for n from 1e3 to 1e7 and record ns/element (median of 5).
+      - "Run `perf stat -e cache-misses,cycles,instructions` on the three versions with n = 1e7."
+      - "Compare inserting in the middle: an array with `memmove` versus a list with a linear search to the position, for n = 1e4 and 1e5."
+    observe:
+      - The shuffled list is much slower per element than the in-order list, which in turn loses to the array.
+      - The shuffled list's cache-misses and low IPC; inserting into the array with memmove beating the list even though it is O(n).
+  reflectionQuestions:
+    - Why does the same traversal code get slower just because the nodes were linked in a different order?
+    - When is a linked list the right choice in a real system (think of LRU, the kernel's intrusive lists, wait queues)?
+    - How does the sentinel node change the correctness proof for removal?
+  completionCriteria:
+    - Shows the doubly linked list passing 100,000 random operations with the invariant checker active.
+    - Presents a Valgrind or ASan report for the introduced use-after-free and the clean run after the fix.
+    - Shows a table of ns/element and cache-misses for the array, the in-order list and the shuffled list.
+  evidencePrompts:
+    - The invariant checker's code and the random test output.
+    - A table or chart of the comparison, with the perf stat excerpt.
+  firstAction: Draw three boxes linked by arrows and write the exact order of assignments to insert a fourth one in the middle without losing any.
+  kit:
+    - term: "struct node { int val; struct node *next, *prev; }"
+      use: "Represent the node; each one is allocated separately and linked through the pointers."
+    - term: "next = p->next; free(p); p = next;"
+      use: "Free the list without reading memory that was already freed (use-after-free)."
+    - term: "node **pp = &head"
+      use: "Insert or remove without a special case for the head; a sentinel node solves the same problem."
+    - term: "check_invariants: ends in len steps, n->next->prev == n"
+      use: "Run it after every operation in tests to catch a wrong relink immediately."
+    - term: "valgrind --leak-check=full ./prog"
+      use: "Find use-after-free and leaked nodes, with the exact line of the error."
+    - term: "ArrayList / ArrayDeque instead of LinkedList"
+      use: "Stick with contiguous structures by default; use a list only when you already hold the node and need to insert or remove in the middle."
+  deepDive:
+    - title: Intrusive lists and container_of
+      why: When reading Linux kernel code or writing allocators and schedulers that avoid one allocation per element.
+    - title: An LRU cache with a hash table and a doubly linked list
+      why: When implementing a cache that evicts the least recently used item in O(1).
+    - title: Skip lists
+      why: When you need an ordered structure that is simple to implement and to make concurrent (like Redis sorted sets).
+    - title: Lock-free lists and the ABA problem
+      why: When you get to lock-free concurrent structures and need to understand why reusing nodes breaks compare-and-swap.
+  review: {status: draft}
+
+- id: stacks-queues
+  title: Stacks and queues
+  objective: Implement stacks and queues (including a circular buffer) and recognize them in real systems.
+  whyItMatters: Function calls, undo/redo, job queues and network buffers are stacks and queues. The circular buffer is the structure behind pipes, sockets and queues between threads.
+  explanation: |
+    A **stack** and a **queue** are interfaces defined by the order in which items come out. The stack is **LIFO** (last in, first out: `push`/`pop`); the queue is **FIFO** (`enqueue`/`dequeue`). Both promise `O(1)` per operation; the question is which structure delivers that.
+
+    A **stack** on top of a dynamic array is natural: `push` writes to `data[top++]` and `pop` reads `data[--top]`. The process's **call stack** is exactly that, with frames instead of integers; recursion that goes too deep exhausts the reserved area. Stacks also show up in undo/redo, expression evaluation, parenthesis checking and iterative DFS.
+
+    A **queue** on top of an array has a problem: removing from the front by shifting everything costs `O(n)`. The **circular buffer** solves it with two indices, `head` (next to leave) and `tail` (next to enter), which advance modulo the capacity: `tail = (tail + 1) % cap`. Nothing shifts; the indices wrap around. Details that bite:
+
+    - Telling **full** from **empty** (both have `head == tail`): keep a `count`, or always leave one slot free.
+    - With `cap` a power of 2, `% cap` becomes `& (cap - 1)`, the trick used in the kernel.
+    - When growing, copy the elements **in logical order** (from `head`, wrapping around), not the raw block.
+
+    **Bounded** queues (fixed capacity) are a design decision: when they fill up, the producer waits, drops items or gets an error; that is *backpressure*. An unbounded queue only hides the problem until memory runs out. This is the starting point for the queues between threads in the concurrency stage.
+  misconceptions:
+    - claim: A queue needs a linked list to have O(1) dequeue.
+      correction: A circular buffer on top of an array gives O(1) without one allocation per element and with better locality; it is what ArrayDeque and the kernel use.
+    - claim: head == tail means the queue is empty.
+      correction: In a circular buffer, it can also mean it is full. You need a counter, or to sacrifice one slot, to tell them apart.
+    - claim: A queue with no size limit is more robust.
+      correction: If the producer is faster than the consumer, it grows until memory runs out and latency explodes. Bounding it and defining what to do when it fills up (backpressure) is more robust.
+  exercise:
+    title: Circular buffer with boundary tests
+    prediction: In a circular queue with capacity 4, enqueue 1, 2, 3, dequeue 2 elements and enqueue 4, 5, 6. Write down the values of head and tail and the array's contents at each step.
+    steps:
+      - "Implement in C `struct ring { int *buf; size_t head, tail, count, cap; }` with `ring_push`, `ring_pop`, `ring_full` and `ring_empty`, returning an error (not aborting) when it is full."
+      - Write tests that wrap around the array several times and check FIFO order against a simple reference queue.
+      - "Implement a stack on top of your dynamic vector and use it to check balanced parentheses in `(a[b]{c})`."
+      - Add the growing version, copying in logical order; write a test that fails if you copy the raw block.
+      - Replace `% cap` with `& (cap - 1)`, requiring cap to be a power of 2, and check it with `assert`.
+    checks:
+      - The printed head/tail/contents state matches the prediction made on paper.
+      - The wrap-around and growth tests pass, and the raw-copy test fails when the bug is introduced.
+      - The parenthesis checker rejects `(]` and `((` and accepts balanced expressions.
+  experiment:
+    title: Real queues and stacks in Linux
+    steps:
+      - "In a lab folder, run `yes | pv -L 1k > /dev/null` or a fast producer and a slow consumer connected by a pipe, and use `strace -e write` on the producer to see the write block when the pipe buffer fills up."
+      - "Find out the pipe's capacity with `fcntl(fd, F_GETPIPE_SZ)` in a small C program."
+      - "In a recursive program, use gdb (`bt`) to see the call stack as a stack of frames, and lower `ulimit -s` until you trigger a stack overflow."
+      - Simulate a job queue with your bounded circular buffer and a producer 2x faster; compare dropping, blocking (simulated busy-waiting) and growing without limit, measuring memory and lost items.
+    observe:
+      - The producer's write stopping when the pipe fills up (the kernel's backpressure) and the buffer size returned by F_GETPIPE_SZ.
+      - The backtrace showing the stacked frames, and the depth at which the stack overflow happens.
+  reflectionQuestions:
+    - Why do pipes and sockets use fixed-size buffers instead of growing without limit?
+    - What structure would you use for undo/redo in an editor, and why do two stacks solve it?
+    - What product decision is hidden in "what to do when the job queue fills up"?
+  completionCriteria:
+    - Shows the circular buffer passing tests that wrap around several times and cover full, empty and growth.
+    - Presents strace output showing the producer blocked on a full pipe, and the value of F_GETPIPE_SZ.
+    - Shows the comparison of full-queue policies with memory used and items dropped.
+  evidencePrompts:
+    - The head/tail table predicted on paper next to the program's output.
+    - The strace excerpt for the pipe and the table from the job queue simulation.
+  firstAction: Draw a 4-slot array as a circle and mark head and tail after three enqueues and one dequeue.
+  kit:
+    - term: "ArrayDeque: push/pop (stack), offer/poll (queue)"
+      use: "Use a single Java class for both stack and queue, instead of `Stack` and `LinkedList`."
+    - term: "data[top++] = x;  x = data[--top];"
+      use: "Implement a stack in C on top of a dynamic vector."
+    - term: "tail = (tail + 1) % cap"
+      use: "Advance the circular buffer's indices; with cap a power of 2, use `& (cap - 1)`."
+    - term: "count == 0 (empty) / count == cap (full)"
+      use: "Tell full from empty in the circular buffer, since both have head == tail."
+    - term: "bounded queue: block, drop or error"
+      use: "Define what happens when the queue fills up (backpressure) instead of growing until memory runs out."
+    - term: "gdb: bt"
+      use: "See the call stack as a stack of frames and find out where the recursion got too deep."
+  deepDive:
+    - title: Queues between threads (mutex + condition variable)
+      why: In the concurrency stage, when producer and consumer run on different threads and the queue needs to block safely.
+    - title: Kernel ring buffers and lock-free SPSC queues
+      why: When you need to pass data between one producer and one consumer with minimal latency (drivers, audio, network pipelines).
+    - title: Durable message queues
+      why: When backend jobs need to survive crashes and you have to choose between at-most-once and at-least-once delivery.
+    - title: Overload, queues and load shedding
+      why: When sizing a service's queues under peak load and deciding how much to enqueue before rejecting requests.
+    - title: Monotonic stacks and queues
+      why: When solving sliding-window problems, such as the maximum in a window or the next greater element, in O(n).
+  review: {status: draft}

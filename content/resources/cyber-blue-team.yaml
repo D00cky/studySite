@@ -1,0 +1,253 @@
+# Recursos do ramo Blue Team (b-blue-team): logs de autenticação, triagem de alertas e
+# resposta a incidente. Só material defensivo: páginas de ataque (MITRE ATT&CK) entram
+# apenas pela parte de detecção e mitigação.
+# Todos abertos nesta sessão em 2026-12-13 (páginas lidas; vídeos conferidos pelo oEmbed
+# do YouTube e, nos do NIC.br, pelo link oficial em cert.br/palestras).
+
+# --- Fontes de log de autenticação -------------------------------------------
+
+- id: freedesktop-journalctl
+  title: "journalctl — Print log entries from the systemd journal"
+  author: "Projeto systemd (freedesktop.org)"
+  url: https://www.freedesktop.org/software/systemd/man/latest/journalctl.html
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [auth-log-sources, alert-triage]
+  why: "Manual oficial do journalctl: filtros por unidade (-u), período (--since/--until), prioridade (-p), campos (_SYSTEMD_UNIT=, _COMM=), busca (-g) e saídas (-o json, short-iso, verbose)."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: freedesktop-journald-conf
+  title: "journald.conf — Journal service configuration files"
+  author: "Projeto systemd (freedesktop.org)"
+  url: https://www.freedesktop.org/software/systemd/man/latest/journald.conf.html
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [auth-log-sources]
+  why: "Explica onde o journal guarda os dados (Storage=, /var/log/journal versus /run/log/journal), quanto guarda (SystemMaxUse=, MaxRetentionSec=), o encaminhamento para syslog (ForwardToSyslog=) e o rate limit por serviço."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: ms-event-4624
+  title: "4624(S) An account was successfully logged on."
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4624
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [auth-log-sources]
+  why: "Referência campo a campo do evento de logon bem-sucedido do Windows: Subject, Logon Information (tabela de Logon Type), New Logon, Network Information (Source Network Address) e recomendações de monitoramento."
+  section: "Field Descriptions; Logon types and descriptions; Security Monitoring Recommendations"
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Página da seção previous-versions (Windows 10) do Microsoft Learn." }
+
+- id: ms-event-4625
+  title: "4625(F) An account failed to log on."
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4625
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [auth-log-sources, alert-triage]
+  why: "Referência do evento de logon com falha: Account For Which Logon Failed, Failure Information (Status e Sub Status, como 0xC000006A senha errada e 0xC0000064 usuário inexistente) e Network Information."
+  section: "Field Descriptions; Security Monitoring Recommendations"
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Página da seção previous-versions (Windows 10) do Microsoft Learn." }
+
+- id: owasp-logging-cheat-sheet
+  title: "Logging Cheat Sheet"
+  author: "OWASP Cheat Sheet Series"
+  url: https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [auth-log-sources, alert-triage]
+  why: "O que uma aplicação deve registrar (inclusive sucessos e falhas de autenticação), os atributos de cada evento (when, where, who, what) e o que nunca registrar (senhas, IDs de sessão, tokens)."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: owasp-logging-vocabulary
+  title: "Application Logging Vocabulary Cheat Sheet"
+  author: "OWASP Cheat Sheet Series"
+  url: https://cheatsheetseries.owasp.org/cheatsheets/Logging_Vocabulary_Cheat_Sheet.html
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [auth-log-sources, alert-triage]
+  why: "Nomes padronizados de eventos (authn_login_fail, authn_login_fail_max, authn_login_lock, authn_login_successafterfail) e um formato de log em JSON com data ISO 8601 e offset de UTC."
+  section: "Authentication [AUTHN]"
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: rfc-5737
+  title: "RFC 5737: IPv4 Address Blocks Reserved for Documentation"
+  author: "J. Arkko, M. Cotton, L. Vegoda"
+  url: https://www.rfc-editor.org/rfc/rfc5737
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [auth-log-sources, alert-triage]
+  why: "Define os blocos 192.0.2.0/24, 198.51.100.0/24 e 203.0.113.0/24 para documentação: use-os em logs de exemplo e relatórios de treino para nunca apontar para uma rede real."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+# --- Triagem e detecção -------------------------------------------------------
+
+- id: mitre-attack-t1110-brute-force
+  title: "Brute Force, Technique T1110 - Enterprise | MITRE ATT&CK"
+  author: MITRE
+  url: https://attack.mitre.org/techniques/T1110/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [alert-triage]
+  why: "Usado aqui só como referência defensiva: as seções Mitigations (MFA, políticas de conta e de senha) e Detection, que aponta para a estratégia de detecção DET0463."
+  section: "Mitigations; Detection"
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Leia só Mitigations e Detection; o resto da página descreve a técnica de ataque e não faz parte do ramo." }
+
+- id: mitre-attack-det0463
+  title: "DET0463: Brute Force Authentication Failures with Multi-Platform Log Correlation"
+  author: MITRE
+  url: https://attack.mitre.org/detectionstrategies/DET0463/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [alert-triage, auth-log-sources]
+  why: "Estratégia de detecção por plataforma (Windows 4625/4776, Linux via auditd, macOS, identity provider, SaaS) com campos ajustáveis: janela de tempo, limite de falhas e lista de IPs a ignorar. Bom modelo para documentar o próprio detector."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+# --- Resposta a incidente e notificação ---------------------------------------
+
+- id: nist-sp-800-61r3
+  title: "NIST SP 800-61 Rev. 3: Incident Response Recommendations and Considerations for Cybersecurity Risk Management: A CSF 2.0 Community Profile"
+  author: "Alexander Nelson, Sanjay Rekhi, Murugiah Souppaya, Karen Scarfone (NIST)"
+  url: https://csrc.nist.gov/pubs/sp/800/61/r3/final
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [incident-response-basics, alert-triage]
+  why: "Guia do NIST (abril de 2025) que substitui o 800-61r2: troca o ciclo Preparation → Detection & Analysis → Containment, Eradication & Recovery → Post-Incident Activity por um modelo baseado nas funções do CSF 2.0 (Govern, Identify, Protect, Detect, Respond, Recover) e lista recomendações por categoria (DE.AE, RS.MA, RS.AN, RS.CO)."
+  section: "2.1. Incident Response Life Cycle Model; 3.2. Incident Response"
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Página de publicação no CSRC; o PDF (sumário e seções 2.1 e 3.2) também foi aberto." }
+
+- id: certbr-notificacoes
+  title: "Recomendações para Notificações de Incidentes de Segurança"
+  author: CERT.br
+  url: https://www.cert.br/docs/notificacoes/
+  language: pt-BR
+  format: documentation
+  difficulty: intro
+  topics: [incident-response-basics]
+  why: "Como notificar um incidente no Brasil: a quem notificar (responsável pela rede ou AS de origem, com o CERT.br em cópia), o que incluir (logs com data, hora e fuso horário, relógio sincronizado por NTP) e modelos de notificação por tipo de incidente."
+  section: "O que incluir na notificação; Modelos de notificações"
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: certbr-reportar-incidentes
+  title: "Reportar Incidentes"
+  author: CERT.br
+  url: https://www.cert.br/reportar/
+  language: pt-BR
+  format: documentation
+  difficulty: intro
+  topics: [incident-response-basics]
+  why: "Página curta do CERT.br: o atendimento é por e-mail (cert@cert.br) e a notificação precisa de logs ou evidências com data, horário e fuso horário."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: certbr-csirts-brasil
+  title: "Lista de CSIRTs Brasileiros"
+  author: CERT.br
+  url: https://www.cert.br/csirts/brasil/
+  language: pt-BR
+  format: documentation
+  difficulty: intro
+  topics: [incident-response-basics]
+  why: "Contatos dos times brasileiros de resposta a incidentes, por sigla, com a área de atuação (constituency) de cada um: é onde se descobre a quem escalar além do CERT.br."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "A página informa que nenhum time está sendo incluído no momento, enquanto o processo de inclusão é reformulado." }
+
+# --- Vídeos -------------------------------------------------------------------
+
+- id: cs50-cybersecurity-lecture-0-securing-accounts
+  title: "CS50 Cybersecurity - Lecture 0 - Securing Accounts"
+  author: CS50 (Harvard University)
+  url: https://www.youtube.com/watch?v=fJYdAN4Vh5c
+  language: en
+  format: video
+  difficulty: intro
+  topics: [auth-log-sources, alert-triage]
+  why: "Aula sobre contas: brute force, credential stuffing, MFA e a recomendação do NIST de limitar tentativas de autenticação falhas. É o lado do ataque que os logs de autenticação registram."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube; link vindo de cs50.harvard.edu/cybersecurity/weeks/0/." }
+
+- id: missing-semester-2020-lecture-7-debugging-profiling
+  title: "Lecture 7: Debugging and Profiling (2020)"
+  author: Missing Semester (MIT)
+  url: https://www.youtube.com/watch?v=l812pUnKxME
+  language: en
+  format: video
+  difficulty: intro
+  topics: [auth-log-sources]
+  why: "A parte de logs mostra onde os programas do Unix registram eventos (/var/log), como o systemd guarda o journal num formato próprio lido pelo journalctl e como escrever no log do sistema com logger."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube; conteúdo de logs conferido nas notas em missing.csail.mit.edu/2020/debugging-profiling/." }
+
+- id: nicbr-gts40-ransomware-deteccao-resposta
+  title: "Prevenção, Detecção e Resposta a Ataques de Ransomware: O Básico que Pode Fazer a Diferença (GTS 40)"
+  author: CERT.br (canal NICbrvideos)
+  url: https://www.youtube.com/watch?v=tfnIbyxexTk&t=5368s
+  language: pt-BR
+  format: video
+  difficulty: intro
+  topics: [alert-triage, incident-response-basics]
+  why: "Palestra do CERT.br no GTS 40 (dezembro de 2025) sobre o básico de detecção e resposta, em português. O vídeo é a transmissão da manhã inteira; o link já começa no ponto indicado pelo CERT.br."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Vídeo \"[GTS 40] 15 de dezembro de 2025 (Parte 1)\" do canal NICbrvideos (oEmbed); tempo inicial tirado do link em cert.br/palestras." }
+
+- id: ieausp-certbr-incident-management-activities
+  title: "CERT.br/NIC.br Incident Management Activities (Classificação de Incidentes de IA, IEA/USP)"
+  author: CERT.br (canal do Instituto de Estudos Avançados da USP)
+  url: https://www.youtube.com/watch?v=FSu99-Ey5R8&t=4968s
+  language: pt-BR
+  format: video
+  difficulty: intro
+  topics: [incident-response-basics]
+  why: "Apresentação do CERT.br sobre as próprias atividades de gestão de incidentes, em português, num seminário do IEA/USP (setembro de 2026). Assista depois de ler a página de notificações para ver o outro lado: quem recebe a notificação."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Vídeo \"Classificação de Incidentes de IA\" do canal do IEA/USP (oEmbed); tempo inicial e áudio em português conforme o link em cert.br/palestras." }
+
+- id: nicbr-intrarede-ataque-de-ransomware
+  title: "[Intra Rede] Ataque de Ransomware"
+  author: CERT.br (canal NICbrvideos)
+  url: https://www.youtube.com/watch?v=O0OsTDm6fyc&t=614s
+  language: pt-BR
+  format: video
+  difficulty: intro
+  topics: [incident-response-basics]
+  why: "Live do NIC.br (agosto de 2025) com o CERT.br sobre ataque de ransomware, em português. Assista anotando em que momento de Detect, Respond e Recover do 800-61r3 cada recomendação cai."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed; tempo inicial tirado do link em cert.br/palestras." }

@@ -1,0 +1,162 @@
+{
+  "hello": "Olá, {name}",
+  "title": "Continue de onde parou",
+  "next": {
+    "title": "Próxima ação",
+    "stageContext": "Etapa {order} · {stage}",
+    "branchContext": "Ramo · {stage}",
+    "restartNote": "Sua nota de retomada",
+    "restartNoteDated": "Sua nota de retomada, {date}",
+    "respondFeedback": "Responder ao feedback",
+    "seeReviewRequests": "Ver pedidos de revisão",
+    "resume": "Retomar: {topic}",
+    "pickInRoadmap": "Escolher no roadmap",
+    "continueAttempt": "Continuar o exercício",
+    "start": "Começar: {topic}",
+    "continue": "Continuar: {topic}",
+    "goTo": "Ir para: {topic}"
+  },
+  "pending": {
+    "title": "Pendências",
+    "items_one": "item",
+    "items_other": "itens",
+    "none": "Nada pendente: nenhum feedback esperando resposta nem revisão para dar.",
+    "changesTitle": "Feedback esperando sua resposta",
+    "replyToReopen": "{topic} · responda para reabrir",
+    "reviewsWaiting_one": "{count} revisão esperando por você",
+    "reviewsWaiting_other": "{count} revisões esperando por você"
+  },
+  "feedback": {
+    "title": "Feedback recente"
+  },
+  "where": {
+    "title": "Onde você está",
+    "stageOf": "Etapa {index} de {total}",
+    "area": "Área: {area}",
+    "areaTeam": "Área: {area} · {team}",
+    "whyOldest": "Sua etapa em aberto mais antiga no tronco comum.",
+    "whySuggested": "Etapa do próximo tópico sugerido pelo roadmap.",
+    "aheadBranch": "Sua próxima ação é no ramo: {stage}.",
+    "aheadLater": "Sua próxima ação já é da etapa {index}: {stage}.",
+    "aheadEarlier": "Sua próxima ação volta à etapa {index}: {stage}.",
+    "coreDemonstrated": "tópicos demonstrados no tronco comum",
+    "branchDemonstrated_one": "+ {count} demonstrado nos ramos",
+    "branchDemonstrated_other": "+ {count} demonstrados nos ramos",
+    "strip": "Etapas do tronco comum",
+    "stripItem": "Etapa {index}, {stage}: {state}, {demonstrated} de {total} demonstrados",
+    "state": {
+      "done": "concluída",
+      "partial": "em andamento",
+      "current": "você está aqui",
+      "todo": "não iniciada"
+    },
+    "stageScore_one": "Nesta etapa: {demonstrated} de {count} tópico demonstrado.",
+    "stageScore_other": "Nesta etapa: {demonstrated} de {count} tópicos demonstrados.",
+    "branchScore_one": "Neste ramo: {demonstrated} de {count} tópico demonstrado.",
+    "branchScore_other": "Neste ramo: {demonstrated} de {count} tópicos demonstrados.",
+    "after": "Depois: {index}. {stage}.",
+    "seeProgress": "Ver progresso detalhado",
+    "seeRoadmap": "Ver o roadmap completo"
+  },
+  "advanced": {
+    "title": "O que avançou",
+    "meta": "últimos sete dias",
+    "emptyTitle": "Nada registrado nos últimos sete dias",
+    "emptyBody": "Abrir um recurso, tentar um exercício ou registrar uma evidência aparece aqui. Retome quando puder.",
+    "changesTitle": "Mudanças de status",
+    "to": "para",
+    "recordsTitle": "Registros",
+    "moreTopics": "{topics} e mais {count}",
+    "openedNote": "abrir um recurso conta como explorar, não como domínio",
+    "event": {
+      "review_accepted_one": "revisão aprovada",
+      "review_accepted_other": "revisões aprovadas",
+      "feedback_received_one": "feedback recebido",
+      "feedback_received_other": "feedbacks recebidos",
+      "evidence_created_one": "evidência registrada",
+      "evidence_created_other": "evidências registradas",
+      "attempt_submitted_one": "tentativa enviada",
+      "attempt_submitted_other": "tentativas enviadas",
+      "attempt_started_one": "tentativa de exercício começada",
+      "attempt_started_other": "tentativas de exercício começadas",
+      "self_assessed_one": "autoavaliação",
+      "self_assessed_other": "autoavaliações",
+      "resource_finished_one": "recurso concluído",
+      "resource_finished_other": "recursos concluídos",
+      "resource_opened_one": "recurso aberto",
+      "resource_opened_other": "recursos abertos",
+      "focus_completed_one": "bloco de foco concluído",
+      "focus_completed_other": "blocos de foco concluídos"
+    }
+  },
+  "gaps": {
+    "title": "O que falta",
+    "meta": "no ciclo dos tópicos abertos",
+    "noneOpened": "Você ainda não abriu nenhum tópico.",
+    "noGaps": "Nenhuma lacuna no ciclo dos tópicos que você abriu.",
+    "recordEvidence": "Registrar evidência: {topic}",
+    "recordEvidenceAttempt": "Registrar evidência da tentativa",
+    "whyAttempt": "Tentativa enviada, ainda sem evidência ligada a ela.",
+    "requestReview": "Pedir revisão: {topic}",
+    "requestReviewProject": "Pedir revisão de uma evidência de projeto",
+    "whyEvidence": "Evidência registrada que ainda não passou por revisão.",
+    "selfAssess": "Fazer autoavaliação: {topic}",
+    "selfTitle": "Falta autoavaliação",
+    "selfWhy": "Você já pratica estes tópicos, mas ainda não registrou como se avalia.",
+    "stillInStage": "Ainda na etapa {index}: {stage}",
+    "stillInBranch": "Ainda neste ramo: {stage}",
+    "allDone": "Todos os tópicos desta etapa já foram demonstrados.",
+    "prereqHint": "Pré-requisitos guiam, não bloqueiam: abra qualquer tópico na ordem que fizer sentido para você."
+  },
+  "session": {
+    "title": "Sessão de estudo",
+    "mode": "Modo da sessão",
+    "shortTime": {
+      "survival": "2 × 25 min/semana",
+      "compact": "~90 min/semana",
+      "standard": "3–4 h/semana",
+      "expansion": "6–7 h/semana",
+      "rescue": "10 min"
+    },
+    "rescueNote": "Uma sessão de resgate preserva o contato, mas não conclui marcos.",
+    "start": "Começar sessão",
+    "activeTitle": "Sessão em andamento",
+    "since": "Desde {date}",
+    "stepMinutes": "({minutes} min)",
+    "summary": "O que fiz",
+    "summaryPlaceholder": "Ex.: li a seção 2 e rodei gcc -E hello.c",
+    "restartNote": "Nota de retomada",
+    "restartPlaceholder": "Ex.: parei no erro de linking; falta entender o undefined reference",
+    "restartHint": "O que você precisa lembrar quando voltar.",
+    "nextAction": "Próxima ação ao voltar",
+    "nextActionHint": "Pequena e concreta: um comando, um arquivo, uma pergunta.",
+    "end": "Encerrar sessão"
+  },
+  "weeklyModes": {
+    "survival": {
+      "title": "Sobrevivência",
+      "time": "Duas sessões de 25 minutos em dias diferentes",
+      "description": "Mantém o contato e o fio da meada em semanas difíceis."
+    },
+    "compact": {
+      "title": "Compacto",
+      "time": "Cerca de 90 minutos por semana",
+      "description": "Um ciclo curto completo por semana — previsão, prática e evidência."
+    },
+    "standard": {
+      "title": "Padrão",
+      "time": "3 a 4 horas por semana",
+      "description": "Avança um tópico com exercício e experimento."
+    },
+    "expansion": {
+      "title": "Expansão",
+      "time": "6 a 7 horas por semana",
+      "description": "Espaço para extensões de projeto e investigação mais funda."
+    },
+    "rescue": {
+      "title": "Resgate excepcional",
+      "time": "10 minutos",
+      "description": "Rode algo, observe e deixe uma nota de retomada. Preserva o contato; não conclui marcos de aprendizagem."
+    }
+  }
+}

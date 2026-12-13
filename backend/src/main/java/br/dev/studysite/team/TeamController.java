@@ -229,9 +229,9 @@ class TeamController {
     @PostMapping("/signals/{id}/resolve")
     TeamRepository.HelpSignal resolve(@AuthenticationPrincipal AppUser user, @PathVariable UUID id) {
         TeamRepository.HelpSignal s = team.findSignal(id)
-                .orElseThrow(() -> ApiException.notFound("Sinal não encontrado."));
+                .orElseThrow(() -> ApiException.notFound("Sinal não encontrado.", "Signal not found."));
         String role = access.role(s.groupId(), user.id())
-                .orElseThrow(() -> ApiException.notFound("Sinal não encontrado."));
+                .orElseThrow(() -> ApiException.notFound("Sinal não encontrado.", "Signal not found."));
         if (!s.userId().equals(user.id()) && !Access.MENTOR.equals(role)) {
             throw ApiException.forbidden("Apenas quem abriu o sinal ou um mentor pode resolvê-lo.");
         }
@@ -243,18 +243,18 @@ class TeamController {
 
     private TeamRepository.TeamSession requireSessionMember(UUID id, UUID userId) {
         TeamRepository.TeamSession s = team.findSession(id)
-                .orElseThrow(() -> ApiException.notFound("Sessão do time não encontrada."));
+                .orElseThrow(() -> ApiException.notFound("Sessão do time não encontrada.", "Team session not found."));
         if (access.role(s.groupId(), userId).isEmpty()) {
-            throw ApiException.notFound("Sessão do time não encontrada.");
+            throw ApiException.notFound("Sessão do time não encontrada.", "Team session not found.");
         }
         return s;
     }
 
     private TeamRepository.GroupProject requireProjectMember(UUID id, UUID userId) {
         TeamRepository.GroupProject gp = team.findProject(id)
-                .orElseThrow(() -> ApiException.notFound("Projeto do grupo não encontrado."));
+                .orElseThrow(() -> ApiException.notFound("Projeto do grupo não encontrado.", "Group project not found."));
         if (access.role(gp.groupId(), userId).isEmpty()) {
-            throw ApiException.notFound("Projeto do grupo não encontrado.");
+            throw ApiException.notFound("Projeto do grupo não encontrado.", "Group project not found.");
         }
         return gp;
     }

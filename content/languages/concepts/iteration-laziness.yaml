@@ -1,0 +1,118 @@
+id: iteration-laziness
+title: 'Iteração e laziness: iteradores, generators e streams'
+mechanism: |
+  Iterar é pedir "o próximo" até acabar. Por trás de todo `for` moderno há um **protocolo** com duas peças: um *iterável*, que sabe criar um iterador, e um *iterador*, que guarda a posição e entrega um elemento por vez (`hasNext`/`next` em Java, `next()` devolvendo `{value, done}` em JS, `__next__` com `StopIteration` em Python).
+
+  Esse protocolo permite **laziness**: o elemento só é calculado quando alguém o pede. Consequências observáveis:
+
+  - um pipeline lazy processa **elemento por elemento** (filtra e mapeia o primeiro antes de olhar o segundo) e pode parar cedo;
+  - fontes infinitas funcionam, desde que alguém limite (`limit`, `take`, `islice`);
+  - um iterador é de **uma passada**: depois de esgotado, iterar de novo não devolve nada. Já um iterável (lista, `range`) cria um iterador novo a cada `for`.
+
+  Um *generator* (`function*`, `def` com `yield`) é uma função que pausa no `yield` e continua no próximo `next()`, guardando suas variáveis locais entre as chamadas.
+
+  Experimento: nos exemplos com log, preveja a ordem exata das linhas (quem imprime primeiro, o consumidor ou o gerador) e quantos elementos são lidos da fonte.
+topics: [dynamic-arrays, complexity-analysis]
+compareQuestions:
+  - Por que o log do stream Java termina em `[f1, f2, m2]` e não processa os seis elementos? O que mudaria com `.toList()` no lugar de `findFirst()`?
+  - Iterar duas vezes sobre o mesmo objeto devolve tudo de novo ou nada, para um generator (JS e Python), um `range`, um `Stream` e um `Iterable` Java? Qual é a diferença entre iterável e iterador?
+  - Quanta memória usa `[1, 2, 3, 4].map(f).find(g)` comparado a `naturais().map(f).find(g)`? E quantas chamadas de `f` acontecem em cada caso?
+  - Sem protocolo de iteração em C, onde fica o estado da posição? O que acontece quando você copia esse estado?
+languages:
+  c:
+    semantics: >-
+      Não há protocolo de iteração nem generators. Itera-se por índice ou por ponteiro, com o fim marcado por um ponteiro "um depois do último", que pode ser calculado
+      mas não lido. Um iterador é uma struct com a posição mais uma função `next` que devolve se ainda há elemento; copiá-la copia a posição. A única avaliação
+      preguiçosa da linguagem é o curto-circuito de `&&`, `||` e `?:`.
+    pitfall: >-
+      Ler `*fim` ou passar do limite com `<=` no lugar de `<`: comportamento indefinido, que muitas vezes não falha na hora. Guardar um ponteiro para dentro de um
+      array dinâmico e depois dar `realloc`: o "iterador" passa a apontar para memória liberada.
+    example: examples/iteration-laziness/c/main.c
+    run: cc -std=c17 -Wall -Wextra -o /tmp/main main.c && /tmp/main
+    expectedOutput: |
+      faixa: 0 3 6 9
+      chamadas de caro depois de &&: 0
+      soma por ponteiro: 10
+      copia anda independente: a.atual=2 b.atual=1
+  java:
+    semantics: >-
+      O `for-each` chama `iterator()` do `Iterable` e depois `hasNext()`/`next()`; cada laço pede um iterador novo. `Stream` é lazy: as operações intermediárias
+      (`filter`, `map`) só montam o pipeline, e nada roda até uma operação terminal (`findFirst`, `toList`, `count`). Os elementos passam um a um por todo o pipeline,
+      com curto-circuito quando o terminal permite. Um stream só pode ser consumido uma vez.
+    pitfall: >-
+      Colocar efeito colateral (log, escrita numa lista) dentro de `map`/`filter` e esperar que rode para todos os elementos: com curto-circuito, não roda.
+      Guardar um `Stream` num campo e consumi-lo duas vezes dá `IllegalStateException`. Modificar a coleção durante um `for-each` costuma dar `ConcurrentModificationException` (detecção fail-fast, sem garantia).
+    example: examples/iteration-laziness/java/Main.java
+    run: java Main.java
+    expectedOutput: |
+      antes do terminal: []
+      findFirst: 20
+      depois: [f1, f2, m2]
+      stream reusado: IllegalStateException
+      potencias: [1, 2, 4, 8, 16, 32]
+      dois for-each: 0 1 2 0 1 2
+  javascript:
+    semantics: >-
+      Um objeto é iterável se tem `[Symbol.iterator]()`, que devolve um iterador com `next()` retornando `{ value, done }`; `for...of`, spread e desestruturação usam esse protocolo.
+      `function*` cria generators, que pausam em `yield`. Os métodos de `Array` (`map`, `filter`) são eager e criam arrays inteiros; os *iterator helpers*
+      (`Iterator.prototype.map/filter/take`, disponíveis no Node 22+) são lazy.
+    pitfall: >-
+      Guardar um generator e iterá-lo duas vezes: a segunda passada vem vazia, sem erro. Encadear `.map().filter().find()` em arrays grandes, que processa
+      tudo e aloca arrays intermediários mesmo quando o primeiro elemento já respondia.
+    example: examples/iteration-laziness/javascript/main.js
+    run: node main.js
+    expectedOutput: |
+      criado, nada rodou
+        gera 1
+      next: {"value":1,"done":false}
+        gera 2
+        gera 3
+        fim do gerador
+      spread do resto: [ 2, 3 ]
+      de novo: [] (o gerador e de uma passada so)
+      quadrados pares: [ 0, 4, 16, 36 ]
+      map eager chamou: 4 vezes
+      objeto iteravel: 1,2,3 | de novo: 1,2,3
+  typescript:
+    semantics: >-
+      O protocolo é o de JavaScript, com tipos: `Iterable<T>`, `Iterator<T>` e `Generator<Y, R, N>` (tipo de cada `yield`, do `return` e do valor recebido por `next()`).
+      O resultado de `next()` é uma união (`IteratorResult`), e o `tsc` só libera `value` com o tipo do `yield` depois de checar `done`. Generators genéricos permitem
+      montar pipelines lazy tipados; sair cedo de um `for...of` chama `return()` no gerador, e o `finally` dele roda.
+    pitfall: >-
+      Esperar o valor do `return` de um generator num `for...of` ou spread: eles o descartam, só `next()` o mostra com `done: true`. Acessar `r.value` sem checar `done`
+      e tratar o valor de retorno como se fosse um elemento.
+    example: examples/iteration-laziness/typescript/main.ts
+    run: node main.ts
+    expectedOutput: |
+      valor: U-0
+      valor: U-1
+      valor: U-2
+      retorno + 1: 4
+      spread descarta o retorno: x-0,x-1,x-2
+      resultado: 10,20 | elementos lidos: 1,2
+      primeiro: 1
+      finally do gerador
+  python:
+    semantics: >-
+      `for` chama `iter()` no objeto e depois `next()` até `StopIteration`. Iteráveis (`list`, `range`, `dict`) criam um iterador novo a cada `iter()`; iteradores
+      devolvem a si mesmos, então são de uma passada. Funções com `yield`, genexps, `map`, `filter`, `zip` e o módulo `itertools` são lazy.
+      `in` sobre um iterador consome elementos até achar o valor.
+    pitfall: >-
+      Passar um `map` ou genexp para duas funções que iteram: a segunda recebe tudo vazio, sem erro. Testar `x in gerador` e depois iterar o mesmo gerador esperando
+      os elementos do começo.
+    example: examples/iteration-laziness/python/main.py
+    run: python3 main.py
+    expectedOutput: |
+      criado, nada rodou
+        gera 1
+      next: 1
+        gera 2
+        gera 3
+        fim do gerador
+      list do resto: [2, 3]
+      de novo: [] (iterador esgotado)
+      9 in quadrados: True | resto: [16, 25, 36, 49, 64, 81]
+      map duas vezes: ['A', 'B'] []
+      range duas vezes: [0, 1, 2] [0, 1, 2]
+      iter(g) is g: True | iter(r) is r: False
+      quadrados pares: [0, 4, 16, 36]

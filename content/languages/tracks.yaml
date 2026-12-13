@@ -1,0 +1,21 @@
+# Uma trilha por linguagem. `concepts` está na ordem sugerida de estudo.
+- id: c
+  title: C
+  toolchain: C17 com gcc ou clang (`cc -std=c17 -Wall -Wextra`); o exemplo de concorrência usa POSIX threads (`-pthread`), e o de módulos lista símbolos com `nm` (binutils).
+  concepts: [execution-model, numbers-arithmetic, memory-aliasing, values-identity, scope-closures, types-generics, strings-encoding, collections, iteration-laziness, modules-visibility, errors, io-resources, objects-dispatch, concurrency-async]
+- id: java
+  title: Java
+  toolchain: JDK 25 (Temurin, fixado no `mise.toml`). `java Main.java` compila em memória e roda, sem `javac` separado (desde o JDK 22, também os outros arquivos da mesma árvore); o exemplo de execução usa `javac` para mostrar o `.class`.
+  concepts: [execution-model, numbers-arithmetic, values-identity, memory-aliasing, scope-closures, types-generics, objects-dispatch, collections, iteration-laziness, strings-encoding, modules-visibility, errors, io-resources, concurrency-async]
+- id: javascript
+  title: JavaScript
+  toolchain: Node.js 24 (fixado no `mise.toml`). `node main.js`, ou `node main.mjs` nos exemplos com ES modules.
+  concepts: [execution-model, numbers-arithmetic, values-identity, memory-aliasing, scope-closures, types-generics, objects-dispatch, collections, iteration-laziness, strings-encoding, modules-visibility, errors, io-resources, concurrency-async]
+- id: typescript
+  title: TypeScript
+  toolchain: Node.js 24 roda `.ts` removendo os tipos, sem checá-los (só aceita sintaxe apagável). A checagem é `tsc --noEmit --strict`.
+  concepts: [execution-model, numbers-arithmetic, values-identity, memory-aliasing, scope-closures, types-generics, objects-dispatch, collections, iteration-laziness, strings-encoding, modules-visibility, errors, io-resources, concurrency-async]
+- id: python
+  title: Python
+  toolchain: CPython 3.14 (build padrão, com GIL). `python3 main.py`.
+  concepts: [execution-model, numbers-arithmetic, values-identity, memory-aliasing, scope-closures, types-generics, objects-dispatch, collections, iteration-laziness, strings-encoding, modules-visibility, errors, io-resources, concurrency-async]

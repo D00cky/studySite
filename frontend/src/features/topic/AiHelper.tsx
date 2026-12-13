@@ -4,54 +4,34 @@ import type { Attempt, Policies, Stage, Topic } from '../../api/types'
 import { CopyButton } from '../../components/CopyButton'
 import { Select, TextArea } from '../../components/Field'
 import { ErrorMessage } from '../../components/Status'
-import { formatDate } from '../../lib/format'
+import { useT, type TFunction } from '../../i18n'
+import { useDates } from '../../lib/format'
 
 type Mode = 'hint' | 'error' | 'review' | 'quiz'
 
-const MODES: { id: Mode; label: string; description: string; ask: string }[] = [
-  {
-    id: 'hint',
-    label: 'Próxima dica',
-    description: 'Só a próxima pista, sem a solução.',
-    ask: 'Me dê só a próxima pista, em uma ou duas frases. Se eu precisar de mais, eu peço a seguinte.',
-  },
-  {
-    id: 'error',
-    label: 'Explicar um erro',
-    description: 'O que a mensagem significa e onde olhar.',
-    ask: 'Explique o que essa mensagem significa, qual etapa ou mecanismo a produz e onde eu devo olhar, sem corrigir o código por mim.',
-  },
-  {
-    id: 'review',
-    label: 'Revisar minha tentativa',
-    description: 'Lacunas na previsão e no que tentei.',
-    ask: 'Revise minha previsão e o que já tentei. Aponte o que está errado ou faltando e por quê, sem reescrever tudo por mim.',
-  },
-  {
-    id: 'quiz',
-    label: 'Me fazer perguntas',
-    description: 'Treino socrático antes da revisão.',
-    ask: 'Me faça 3 perguntas sobre este tópico, uma por vez, esperando minha resposta antes da próxima. Corrija cada resposta explicando o porquê.',
-  },
-]
+const MODES: Mode[] = ['hint', 'error', 'review', 'quiz']
 
-const TOOLS = ['ChatGPT', 'Gemini', 'Claude', 'Copilot', 'DeepSeek', 'Outra']
+// Nomes próprios das ferramentas; só "outra" muda com o idioma.
+const TOOLS = ['ChatGPT', 'Gemini', 'Claude', 'Copilot', 'DeepSeek']
 
-const today = () => formatDate(new Date().toISOString())
+const nowIso = () => new Date().toISOString()
 
 // Etapas 1–8 são fundamentos (política "foundations"); o resto, inclusive os ramos, é aplicação.
 const isFoundations = (stage: Stage) => stage.kind === 'core' && stage.order <= 8
 
-function checklist(foundations: boolean) {
-  return [
-    'Rodei ou testei e o resultado confere',
-    'Conferi numa fonte da lição ou na documentação oficial',
-    'Consigo explicar sem olhar a resposta',
-    foundations ? 'A resposta não entregou a solução pronta do exercício' : 'Li e entendi cada linha que vou usar',
-  ]
+type CheckId = 'ran' | 'source' | 'explain' | 'noSolution' | 'readLines'
+
+/** Itens da verificação: o último muda entre fundamentos (sem solução pronta) e aplicação. */
+function checklist(foundations: boolean): CheckId[] {
+  return ['ran', 'source', 'explain', foundations ? 'noSolution' : 'readLines']
 }
 
+/**
+ * Prompt no idioma da interface: o pedido à IA e a língua da resposta seguem quem estuda.
+ * As expectativas da política vêm do conteúdo, como estão.
+ */
 function buildPrompt({
+  t,
   topic,
   stage,
   attempt,
@@ -59,6 +39,7 @@ function buildPrompt({
   output,
   policies,
 }: {
+  t: TFunction
   topic: Topic
   stage: Stage
   attempt: Attempt
@@ -69,44 +50,39 @@ function buildPrompt({
   const foundations = isFoundations(stage)
   const policy = policies?.aiPolicy.find((p) => p.id === (foundations ? 'foundations' : 'applied'))
   const lines = [
-    'Estou estudando ciência da computação e quero ajuda com método, não a resposta pronta.',
+    t('topic.ai.prompt.intro'),
     '',
-    '## Contexto',
-    `- Tópico: ${topic.title} (etapa ${stage.order}: ${stage.title})`,
-    `- Objetivo do tópico: ${topic.objective}`,
-    ...(topic.exercise ? [`- Exercício: ${topic.exercise.title}`] : []),
-    ...(attempt.prediction ? [`- Minha previsão: ${attempt.prediction}`] : []),
-    ...(attempt.notes ? [`- O que já tentei: ${attempt.notes}`] : []),
-    ...(output.trim() ? ['', '## Saída ou erro', '```', output.trim(), '```'] : []),
+    t('topic.ai.prompt.context'),
+    t('topic.ai.prompt.topic', { topic: topic.title, order: stage.order, stage: stage.title }),
+    t('topic.ai.prompt.objective', { objective: topic.objective }),
+    ...(topic.exercise ? [t('topic.ai.prompt.exercise', { exercise: topic.exercise.title })] : []),
+    ...(attempt.prediction ? [t('topic.ai.prompt.prediction', { prediction: attempt.prediction })] : []),
+    ...(attempt.notes ? [t('topic.ai.prompt.notes', { notes: attempt.notes })] : []),
+    ...(output.trim() ? ['', t('topic.ai.prompt.output'), '```', output.trim(), '```'] : []),
     '',
-    '## O que eu quero',
-    MODES.find((m) => m.id === mode)!.ask,
+    t('topic.ai.prompt.want'),
+    t(`topic.ai.modes.${mode}.ask`),
     '',
-    '## Regras',
-    foundations
-      ? '- Não me dê a solução completa nem o código pronto do exercício: estou praticando essa habilidade.'
-      : '- Pode sugerir código, mas explique cada parte; eu vou revisar e testar antes de usar.',
+    t('topic.ai.prompt.rules'),
+    foundations ? t('topic.ai.prompt.ruleFoundations') : t('topic.ai.prompt.ruleApplied'),
     ...(policy?.expectations ?? []).map((e) => `- ${e}`),
-    '- Responda em português do Brasil, mantendo os termos técnicos em inglês.',
-    '- Se não tiver certeza de algo, diga.',
+    t('topic.ai.prompt.language'),
+    t('topic.ai.prompt.unsure'),
     '',
-    '## No final da resposta',
-    '1. Como eu posso verificar o que você disse por conta própria (um comando para rodar, um teste ou a seção da documentação oficial).',
-    '2. O que na sua resposta é menos seguro ou pode variar (versão, sistema, compilador).',
+    t('topic.ai.prompt.end'),
+    t('topic.ai.prompt.verify'),
+    t('topic.ai.prompt.uncertain'),
   ]
   return lines.join('\n')
 }
 
 /** Antes da tentativa: a seção aparece, mas só explica como liberar (a política pede tentar antes). */
 export function AiHelperLocked() {
+  const t = useT()
   return (
     <section className="ai-helper ai-helper-locked" aria-labelledby="ai-helper-title">
-      <h3 id="ai-helper-title">Pedir ajuda a uma IA</h3>
-      <p className="small muted">
-        Disponível depois de começar o exercício: escreva sua previsão e clique em “Começar exercício”. Aí o site monta
-        um pedido com o contexto certo para você colar no ChatGPT, Gemini, Claude ou outra IA, e ajuda a verificar a
-        resposta.
-      </p>
+      <h3 id="ai-helper-title">{t('topic.ai.title')}</h3>
+      <p className="small muted">{t('topic.ai.locked')}</p>
     </section>
   )
 }
@@ -128,32 +104,39 @@ export function AiHelper({
 }) {
   const { data: policies } = usePolicies()
   const update = useUpdateAttempt()
+  const t = useT()
+  const fmt = useDates()
   const foundations = isFoundations(stage)
   const [mode, setMode] = useState<Mode>('hint')
   const [output, setOutput] = useState('')
   const [tool, setTool] = useState(TOOLS[0]!)
   const [excerpt, setExcerpt] = useState('')
   const [understood, setUnderstood] = useState('')
-  const [checked, setChecked] = useState<string[]>([])
+  const [checked, setChecked] = useState<CheckId[]>([])
   const [howVerified, setHowVerified] = useState('')
   const [tooLong, setTooLong] = useState(false)
   const prompt = useMemo(
-    () => buildPrompt({ topic, stage, attempt, mode, output, policies }),
-    [topic, stage, attempt, mode, output, policies],
+    () => buildPrompt({ t, topic, stage, attempt, mode, output, policies }),
+    [t, topic, stage, attempt, mode, output, policies],
   )
-  const modeLabel = MODES.find((m) => m.id === mode)!.label
+  const modeLabel = t(`topic.ai.modes.${mode}.label`)
+  const tools = [...TOOLS, t('topic.ai.otherTool')]
 
   function record(e: FormEvent) {
     e.preventDefault()
+    // O registro fica no idioma em que a pessoa estudava; vira texto da tentativa, não muda depois.
+    const firstOutputLine = output.trim().split('\n')[0]
     const entry = [
-      `### IA: ${modeLabel} (${tool}, ${today()})`,
-      `**Pedido:** ${modeLabel}, com prompt montado pelo site${output.trim() ? `; saída enviada: \`${output.trim().split('\n')[0]}\`` : ''}.`,
-      '**Trecho usado:**',
+      t('topic.ai.entry.heading', { mode: modeLabel, tool, date: fmt.date(nowIso()) }),
+      firstOutputLine
+        ? t('topic.ai.entry.requestWithOutput', { mode: modeLabel, output: firstOutputLine })
+        : t('topic.ai.entry.request', { mode: modeLabel }),
+      t('topic.ai.entry.excerpt'),
       ...excerpt.trim().split('\n').map((l) => `> ${l}`),
-      `**O que entendi:** ${understood.trim()}`,
-      '**Verificação:**',
-      ...checklist(foundations).map((item) => `- [${checked.includes(item) ? 'x' : ' '}] ${item}`),
-      ...(howVerified.trim() ? [`**Como verifiquei:** ${howVerified.trim()}`] : []),
+      t('topic.ai.entry.understood', { text: understood.trim() }),
+      t('topic.ai.entry.verification'),
+      ...checklist(foundations).map((id) => `- [${checked.includes(id) ? 'x' : ' '}] ${t(`topic.ai.checklist.${id}`)}`),
+      ...(howVerified.trim() ? [t('topic.ai.entry.howVerified', { text: howVerified.trim() })] : []),
     ].join('\n')
     const aiAssistance = attempt.aiAssistance ? `${attempt.aiAssistance}\n\n${entry}` : entry
     if (aiAssistance.length > 4000) {
@@ -177,57 +160,53 @@ export function AiHelper({
 
   return (
     <section className="ai-helper" aria-labelledby="ai-helper-title">
-      <h3 id="ai-helper-title">Pedir ajuda a uma IA</h3>
-      <p className="small muted">
-        Use a IA que quiser (ChatGPT, Gemini, Claude…), gratuita ou paga. O site não envia nada: ele monta o pedido com o
-        contexto certo e, na volta, ajuda você a verificar e registrar o que aproveitou.
-      </p>
+      <h3 id="ai-helper-title">{t('topic.ai.title')}</h3>
+      <p className="small muted">{t('topic.ai.intro')}</p>
       <details>
-        <summary>Montar o pedido, colar a resposta e verificar</summary>
+        <summary>{t('topic.ai.summary')}</summary>
         <div className="details-body stack">
           <fieldset className="ai-modes">
-            <legend>1. O que você quer da IA</legend>
+            <legend>{t('topic.ai.modesLegend')}</legend>
             {MODES.map((m) => (
-              <label key={m.id} className="choice">
-                <input type="radio" name="ai-mode" value={m.id} checked={mode === m.id} onChange={() => setMode(m.id)} />
+              <label key={m} className="choice">
+                <input type="radio" name="ai-mode" value={m} checked={mode === m} onChange={() => setMode(m)} />
                 <span>
-                  <strong>{m.label}</strong> <span className="muted">· {m.description}</span>
+                  <strong>{t(`topic.ai.modes.${m}.label`)}</strong>{' '}
+                  <span className="muted">· {t(`topic.ai.modes.${m}.description`)}</span>
                 </span>
               </label>
             ))}
           </fieldset>
           <TextArea
-            label="Saída ou erro (opcional)"
-            placeholder="Cole a mensagem de erro ou a saída do comando"
+            label={t('topic.ai.output')}
+            placeholder={t('topic.ai.outputPlaceholder')}
             rows={2}
             value={output}
             onChange={(e) => setOutput(e.target.value)}
           />
           <div className="ai-prompt">
             <div className="code-bar">
-              <span className="code-lang">prompt.md</span>
-              <CopyButton text={prompt} label="Copiar prompt" />
+              <span className="code-lang ai-prompt-label">{t('topic.ai.promptLabel')}</span>
+              <CopyButton text={prompt} label={t('topic.ai.copy')} />
             </div>
-            <pre role="textbox" aria-readonly="true" aria-multiline="true" aria-label="Prompt para copiar" tabIndex={0}>
+            <pre role="textbox" aria-readonly="true" aria-multiline="true" aria-label={t('topic.ai.promptAria')} tabIndex={0}>
               {prompt}
             </pre>
           </div>
           <p className="hint">
-            {foundations
-              ? 'Etapa de fundamentos: o pedido proíbe solução pronta. Se a IA entregar mesmo assim, não use como evidência.'
-              : 'Etapa de aplicação: a IA pode sugerir código, mas você continua dono da validação.'}
+            {foundations ? t('topic.ai.foundationsHint') : t('topic.ai.appliedHint')}
           </p>
 
-          <form className="stack" aria-label="Registrar uso da IA" onSubmit={record}>
-            <p className="ai-step">2. Traga a resposta</p>
-            <Select label="Onde você perguntou" value={tool} onChange={(e) => setTool(e.target.value)}>
-              {TOOLS.map((t) => (
-                <option key={t}>{t}</option>
+          <form className="stack" aria-label={t('topic.ai.recordForm')} onSubmit={record}>
+            <p className="ai-step">{t('topic.ai.step2')}</p>
+            <Select label={t('topic.ai.tool')} value={tool} onChange={(e) => setTool(e.target.value)}>
+              {tools.map((name) => (
+                <option key={name}>{name}</option>
               ))}
             </Select>
             <TextArea
-              label="Trecho da resposta que você usou"
-              placeholder="Cole só a parte que ajudou, não a resposta inteira"
+              label={t('topic.ai.excerpt')}
+              placeholder={t('topic.ai.excerptPlaceholder')}
               required
               maxLength={1200}
               rows={3}
@@ -235,8 +214,8 @@ export function AiHelper({
               onChange={(e) => setExcerpt(e.target.value)}
             />
             <TextArea
-              label="Com suas palavras, o que você entendeu"
-              placeholder="Explique sem copiar a resposta"
+              label={t('topic.ai.understood')}
+              placeholder={t('topic.ai.understoodPlaceholder')}
               required
               maxLength={600}
               rows={2}
@@ -244,21 +223,21 @@ export function AiHelper({
               onChange={(e) => setUnderstood(e.target.value)}
             />
             <fieldset>
-              <legend>3. Verifique antes de confiar</legend>
-              {checklist(foundations).map((item) => (
-                <label key={item} className="choice">
+              <legend>{t('topic.ai.checkLegend')}</legend>
+              {checklist(foundations).map((id) => (
+                <label key={id} className="choice">
                   <input
                     type="checkbox"
-                    checked={checked.includes(item)}
-                    onChange={(e) => setChecked(e.target.checked ? [...checked, item] : checked.filter((c) => c !== item))}
+                    checked={checked.includes(id)}
+                    onChange={(e) => setChecked(e.target.checked ? [...checked, id] : checked.filter((c) => c !== id))}
                   />
-                  <span>{item}</span>
+                  <span>{t(`topic.ai.checklist.${id}`)}</span>
                 </label>
               ))}
             </fieldset>
             <TextArea
-              label="Como você verificou"
-              placeholder="Ex.: rodei gcc -c soma.c e o erro sumiu; conferi na seção 3.2 do manual"
+              label={t('topic.ai.howVerified')}
+              placeholder={t('topic.ai.howVerifiedPlaceholder')}
               maxLength={400}
               rows={2}
               value={howVerified}
@@ -266,13 +245,13 @@ export function AiHelper({
             />
             {tooLong && (
               <p className="error" role="alert">
-                O registro de IA desta tentativa está cheio. Registre este uso na evidência ou comece uma nova tentativa.
+                {t('topic.ai.tooLong')}
               </p>
             )}
             <ErrorMessage error={update.error} />
-            {update.isSuccess && <p className="success">Uso registrado na tentativa.</p>}
+            {update.isSuccess && <p className="success">{t('topic.ai.recorded')}</p>}
             <button type="submit" className="button-secondary" disabled={update.isPending}>
-              Registrar uso da IA
+              {t('topic.ai.record')}
             </button>
           </form>
         </div>

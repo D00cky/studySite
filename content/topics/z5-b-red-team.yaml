@@ -1,0 +1,270 @@
+# b-red-team
+# Segurança ofensiva para estudo em laboratório PRÓPRIO, local e autorizado, no espírito de
+# HackTheBox, TryHackMe e PortSwigger Academy. Todo experimento roda em 127.0.0.1 ou num
+# container/VM do próprio aluno, com dados sintéticos. Fora do próprio lab é preciso autorização
+# por escrito; sem ela, no Brasil, acessar dispositivo alheio é crime (Art. 154-A do Código Penal).
+
+- id: red-team-scope-authorization
+  stage: b-red-team
+  title: Escopo, autorização e regras de engajamento
+  status: authored
+  objective: Escrever as Rules of Engagement de um teste no próprio laboratório (alvos, janelas, limites, contato) e publicar um security.txt e um processo de disclosure responsável, sabendo por que, sem autorização por escrito, o mesmo ato é crime (Art. 154-A).
+  whyItMatters: É o que separa um teste de segurança de um crime. A técnica de IDOR ou de força bruta é a mesma dentro e fora do lab; o que muda é a autorização. Sem escopo escrito, um pentest vira invasão de dispositivo informático, e um achado reportado sem canal de disclosure vira risco jurídico para quem reportou.
+  prerequisites: [secrets-threat-modeling, authorization]
+  related: [authentication-sessions]
+  explanation: |
+    Um teste ofensivo é **autorização transformada em documento**. Antes de tocar em qualquer sistema, o testador e o dono do sistema assinam as **Rules of Engagement (RoE)**: o que entra no escopo (hosts, faixas de IP, aplicações, contas), o que fica **fora** (produção, dados de clientes reais, DoS), a **janela** de tempo, os dados de contato de emergência e o que fazer ao achar dados sensíveis de verdade. O NIST SP 800-115 organiza o teste em planejamento, execução e pós-execução, e traz um modelo de RoE como referência.
+
+    No **seu próprio laboratório** essa autorização é trivial: a máquina é sua, os dados são sintéticos e tudo escuta em `127.0.0.1` ou dentro de um container/VM que você controla. É por isso que todo exercício aqui sobe o alvo localmente — você é, ao mesmo tempo, o dono e o testador, e a RoE é um exercício de escrever o que já tem direito de fazer. **Fora** do seu lab, nada disso vale por padrão: no Brasil, o **Art. 154-A** do Código Penal pune "invadir dispositivo informático de uso alheio [...] sem autorização expressa ou tácita do usuário" com reclusão de 1 a 4 anos e multa. "Estava só testando" não é defesa; a autorização por escrito é.
+
+    Do lado de quem **recebe** um relato, o mecanismo é o **disclosure responsável**: um canal publicado para que quem encontrar uma falha possa avisar sem medo e sem expor usuários. O **security.txt** (RFC 9116) é um arquivo em `/.well-known/security.txt` que declara, de forma legível por máquina, o contato (`Contact:`), a política (`Policy:`), a chave e o prazo de expiração (`Expires:`). Ele não autoriza ninguém a atacar; ele diz **para quem** e **como** reportar o que foi achado por outros meios legítimos.
+
+    O ciclo honesto é: autorização escrita → teste dentro do escopo → achado → relato pelo canal combinado → correção → divulgação coordenada. Pular a primeira seta é o que vira processo.
+  misconceptions:
+    - claim: Se a falha é real e eu não causei dano, testar um site de terceiros é legal.
+      correction: O Art. 154-A pune o acesso não autorizado em si, independente de dano; sem autorização expressa ou tácita, o teste é crime.
+    - claim: Um security.txt no site me dá permissão para atacá-lo.
+      correction: security.txt só publica o canal para reportar o que foi achado; o escopo e a permissão continuam vindo de um programa de bug bounty ou de um contrato por escrito.
+    - claim: Rules of Engagement são burocracia; o que importa é a parte técnica.
+      correction: A RoE define o que é legal fazer, o que preservar e a quem avisar numa emergência; sem ela, o testador assume sozinho todo o risco jurídico.
+  resources:
+    start: nist-sp-800-115
+    deeper: [rfc-9116-security-txt, cp-art-154a, owasp-authentication-cheatsheet]
+    videos: [schellman-pentest-scope-video]
+  exercise:
+    id: ex-roe-e-security-txt
+    title: RoE e security.txt do próprio lab
+    prediction: Antes de escrever, liste quais três itens, se ficarem de fora da RoE, mais provavelmente causariam um incidente real (por exemplo, esquecer de excluir produção). Diga por quê.
+    steps:
+      - "Monte um laboratório só seu: uma pasta ou container com os apps dos outros dois tópicos, todos em 127.0.0.1 e com dados sintéticos."
+      - Escreva uma RoE de uma página para esse lab usando o modelo do NIST SP 800-115 (apêndice de Rules of Engagement) como guia estrutural, listando escopo, fora de escopo, janela e contato.
+      - Crie um `/.well-known/security.txt` conforme a RFC 9116 com `Contact:`, `Expires:` e `Policy:`, e sirva-o pelo app local; confira com `curl`.
+      - Escreva, com suas palavras, por que repetir esse mesmo teste contra um host que não é seu cairia no Art. 154-A.
+    checks:
+      - A RoE distingue explicitamente escopo de fora-de-escopo e tem contato de emergência.
+      - O security.txt tem pelo menos Contact e Expires válidos e é servido em /.well-known/security.txt.
+  experiment:
+    title: O mesmo ato, dentro e fora do escopo
+    steps:
+      - No seu lab, rode uma requisição qualquer (por exemplo `curl http://127.0.0.1:8000/notes/1`) e registre que você é o dono do alvo e os dados são sintéticos.
+      - Releia o texto do Art. 154-A e marque, palavra por palavra, por que essa mesma requisição contra `dispositivo de uso alheio` sem autorização seria enquadrada.
+      - Leia um security.txt real de uma empresa grande (por exemplo `https://www.google.com/.well-known/security.txt`) com `curl` e compare os campos com o seu.
+      - Escreva um parágrafo de disclosure — imagine ter achado uma falha num programa de bug bounty e redija o relato que você mandaria pelo canal do security.txt.
+    observe:
+      - A diferença entre o seu alvo (seu, sintético, autorizado) e um alvo alheio é só a autorização, não a técnica.
+      - Quais campos um security.txt real traz que o seu não tinha.
+  reflectionQuestions:
+    - Por que a autorização precisa ser por escrito e anterior ao teste, e não combinada depois?
+    - O que um security.txt resolve para quem reporta uma falha, e o que ele deliberadamente não resolve?
+    - Quais itens de uma RoE existem para proteger o dono do sistema e quais existem para proteger o testador?
+  completionCriteria:
+    - Apresenta uma RoE do próprio lab com escopo, fora de escopo, janela e contato.
+    - Serve um security.txt válido em /.well-known/ e explica cada campo obrigatório.
+    - Explica, citando o Art. 154-A, por que o mesmo teste fora do lab exigiria autorização expressa.
+  evidencePrompts:
+    - A RoE e o security.txt do laboratório, com o comando curl que confirma o arquivo.
+    - O parágrafo ligando a requisição local ao texto do Art. 154-A.
+  firstAction: "Rode `curl https://www.rfc-editor.org/rfc/rfc9116.txt | head -40` e anote os três campos que a RFC marca como mais importantes num security.txt."
+  kit:
+    - term: "Rules of Engagement (escopo, fora-de-escopo, janela, contato)"
+      use: "Registrar por escrito o que é autorizado antes de qualquer teste."
+    - term: "NIST SP 800-115"
+      use: "Estruturar o teste em planejamento, execução e pós-execução e usar o modelo de RoE."
+    - term: "/.well-known/security.txt (RFC 9116)"
+      use: "Publicar o canal de contato para quem encontrar uma falha reportar com segurança."
+    - term: "Art. 154-A do Código Penal"
+      use: "Saber por que acessar dispositivo alheio sem autorização expressa é crime no Brasil."
+    - term: "Disclosure coordenado"
+      use: "Reportar a falha pelo canal combinado e só divulgar depois da correção."
+    - term: "Alvo em 127.0.0.1 com dados sintéticos"
+      use: "Garantir que todo experimento ofensivo acontece em sistema próprio e autorizado."
+  deepDive:
+    - title: Programas de bug bounty e safe harbor
+      why: Ao entender como plataformas (HackerOne, Bugcrowd) transformam uma política pública em autorização legal para testar alvos de terceiros.
+      resource: rfc-9116-security-txt
+    - title: Divulgação coordenada e prazos (CVD)
+      why: Quando um achado afeta usuários reais e é preciso equilibrar correção, prazo e divulgação pública.
+      resource: nist-sp-800-115
+    - title: Enquadramento legal no Brasil além do 154-A
+      why: Ao estudar os limites entre pesquisa de segurança, Marco Civil e LGPD para dados reais.
+      resource: cp-art-154a
+
+- id: broken-access-control-idor
+  stage: b-red-team
+  title: Controle de acesso quebrado, IDOR e BOLA
+  status: authored
+  objective: Encontrar, explorar e corrigir um Insecure Direct Object Reference num app próprio em 127.0.0.1, provando a correção com um teste de matriz de acesso que distingue 404 de 403.
+  whyItMatters: Controle de acesso quebrado é a classe de falha nº 1 do OWASP. O mecanismo é banal — a aplicação pega um id vindo do cliente e devolve o objeto sem perguntar de quem ele é — e aparece em quase todo CRUD. Entender IDOR pelo lado de quem ataca é o que faz o lado de quem escreve nunca mais esquecer o `AND owner_id = ?`.
+  prerequisites: [authorization, red-team-scope-authorization, http-protocol]
+  related: [input-validation, joins-aggregation]
+  explanation: |
+    **IDOR** (Insecure Direct Object Reference) acontece quando a aplicação usa um valor controlado pelo cliente — tipicamente um id numérico — para buscar um objeto **sem checar se aquele objeto pertence ao usuário autenticado**. `GET /notes/1` autentica você (sabe que você está logado) mas não **autoriza** (não pergunta se a nota 1 é sua). Trocar `1` por `2` devolve a nota de outra pessoa. Em APIs, a mesma falha no nível de objeto chama-se **BOLA** (Broken Object Level Authorization), o item nº 1 do OWASP API Security Top 10.
+
+    O procedimento de teste (WSTG-ATHZ-04) é mecânico e cabe num lab com **dois usuários sintéticos**:
+    - **mapeie** toda requisição que carrega um identificador de objeto (`id`, `invoice`, `file`, `user`);
+    - logado como o usuário A, **troque** o identificador pelo de um objeto do usuário B;
+    - **observe** a resposta: se o objeto de B volta, o controle de acesso está quebrado.
+
+    A correção move a autorização para **dentro da consulta**, onde o dado vive: em vez de `WHERE id = ?`, use `WHERE id = ? AND owner_id = ?` com o id do usuário da sessão. Assim o banco só devolve a linha se ela for daquele dono.
+
+    Um detalhe de mecanismo importa: a resposta para "nota de outro" deve ser **idêntica** à de "nota que não existe". Se nota alheia desse `403 Forbidden` e nota inexistente desse `404 Not Found`, o `403` **confirmaria a existência** do objeto — um vazamento por diferença de resposta (enumeração). É a mesma razão da regra da própria v1 do StudySite: um não-membro de um grupo recebe **404, não 403**, para a existência do grupo não ser revelada. No lab, isso vira um teste: nota alheia e nota inexistente têm de dar exatamente o mesmo 404.
+  misconceptions:
+    - claim: Se o usuário está logado, a rota /notes/{id} está protegida.
+      correction: Login é autenticação; devolver a nota certa exige autorização por objeto. Sem o AND owner_id = ?, qualquer logado lê qualquer nota.
+    - claim: Usar UUID no lugar de id sequencial resolve o IDOR.
+      correction: UUID só dificulta adivinhar; um id vazado em outro lugar ainda é aceito. A correção é checar o dono, não esconder o identificador.
+    - claim: Responder 403 para objeto de outro usuário é mais correto que 404.
+      correction: O 403 confirma que o objeto existe; para não vazar existência, objeto alheio e objeto inexistente devem dar o mesmo 404.
+  resources:
+    start: portswigger-access-control
+    deeper: [portswigger-idor, wstg-idor, wstg-api-bola, owasp-authentication-cheatsheet]
+    videos: [pwnfunction-idor-video]
+  exercise:
+    id: ex-matriz-de-acesso-idor
+    title: Matriz de acesso de GET /notes/{id}
+    prediction: Com dois usuários (alice dona das notas 1 e 2, bob dono da 3), preveja o status esperado de cada célula da matriz alice/bob × nota 1/2/3/9999, antes e depois da correção.
+    steps:
+      - Suba o app vulnerável do projeto idor-lab em 127.0.0.1 com dados sintéticos.
+      - "Logado como bob, rode `curl` em /notes/1 e /notes/2 (de alice) e observe o corpo devolvido."
+      - Aplique a correção `WHERE id = ? AND owner_id = ?` e repita a matriz inteira.
+      - Confira que nota alheia e nota inexistente (9999) devolvem exatamente a mesma resposta 404.
+    checks:
+      - Antes da correção, bob lê as notas de alice; depois, não.
+      - A resposta para nota alheia é byte a byte igual à de nota inexistente.
+  experiment:
+    title: Explorar e fechar o IDOR, provando com teste
+    project: idor-lab
+    steps:
+      - Escreva um `test_access.py` que monta a matriz de acesso completa como asserções.
+      - Rode o teste contra o app vulnerável e veja a asserção de "bob não lê nota de alice" falhar.
+      - Aplique o patch de uma linha e rode o teste de novo, agora verde.
+      - Tente também enumerar — compare o tempo e o corpo de /notes/1 (existe, alheia) e /notes/9999 (não existe) e confirme que não dá para distinguir.
+    observe:
+      - A mesma suíte de testes passa de vermelha para verde com a troca de WHERE.
+      - A impossibilidade de distinguir objeto alheio de objeto inexistente depois da correção.
+  reflectionQuestions:
+    - Por que a checagem de dono precisa estar na consulta ao banco, e não só num if antes dela?
+    - Como um 403 para objeto alheio vaza informação que um 404 não vaza?
+    - Onde, num CRUD com dez rotas, você procuraria os próximos IDORs depois de achar o primeiro?
+  completionCriteria:
+    - Demonstra a leitura de um objeto alheio no app vulnerável em 127.0.0.1.
+    - Aplica a correção com AND owner_id = ? e prova com a matriz de acesso em teste.
+    - Mostra que objeto alheio e inexistente ficam indistinguíveis (mesmo 404).
+  evidencePrompts:
+    - O diff da correção e a saída do teste antes (vermelho) e depois (verde).
+    - A matriz de acesso preenchida com os status observados.
+  firstAction: "No app do idor-lab, logado como bob, rode `curl -s http://127.0.0.1:8000/notes/1` e veja se a nota de alice aparece."
+  kit:
+    - term: "WHERE id = ? AND owner_id = ?"
+      use: "Mover a autorização para dentro da consulta: o banco só devolve o objeto do dono."
+    - term: "Matriz de acesso (usuário × objeto)"
+      use: "Listar o status esperado de cada combinação e testar todas de uma vez."
+    - term: "404 em vez de 403 para objeto alheio"
+      use: "Não revelar a existência de um objeto que não é do usuário."
+    - term: "WSTG-ATHZ-04 / BOLA (API1:2023)"
+      use: "Seguir o procedimento padrão de teste de IDOR em web e em API."
+    - term: "Dois usuários sintéticos (alice, bob)"
+      use: "Reproduzir o acesso horizontal: A tentando ler o objeto de B."
+    - term: "curl -s http://127.0.0.1:PORTA/..."
+      use: "Repetir a requisição trocando o identificador e ler a resposta crua."
+  deepDive:
+    - title: BOLA em APIs REST e GraphQL
+      why: Quando o objeto é referenciado por id em JSON ou numa query GraphQL e a checagem de dono some entre resolvers.
+      resource: wstg-api-bola
+    - title: Controle de acesso vertical e IDOR de função
+      why: Ao estudar escalonamento de privilégio, em que o id trocado não é de dado e sim de operação administrativa.
+      resource: portswigger-access-control
+    - title: Autorização centralizada (deny by default)
+      why: Ao projetar um app para que a checagem de dono não dependa de o programador lembrar em cada rota.
+      resource: portswigger-access-control
+
+- id: auth-attacks-lab
+  stage: b-red-team
+  title: Ataques a autenticação em laboratório
+  status: authored
+  objective: Rodar enumeração de usuário, força bruta e credential stuffing contra um app de login próprio em 127.0.0.1 com credenciais sintéticas, e então implementar lockout e rate limit e provar que o ataque passa a falhar.
+  whyItMatters: Senha continua sendo a porta da frente da maioria dos sistemas. Ver uma lista pequena e sintética quebrar um login sem defesa, e depois ver lockout e rate limit fecharem a porta, ensina ao mesmo tempo o ataque (T1110) e a defesa, e por que respostas de erro e tempo precisam ser constantes.
+  prerequisites: [authentication-sessions, red-team-scope-authorization]
+  related: [input-validation, http-protocol]
+  explanation: |
+    Autenticação por senha falha por dois caminhos independentes: o atacante **adivinha** a senha, ou o app **vaza** qual palpite chegou perto. Os ataques de adivinhação (MITRE **T1110**) têm variações:
+    - **força bruta / password guessing**: muitas senhas contra **uma** conta;
+    - **password spraying**: uma senha comum contra **muitas** contas (foge do lockout por conta);
+    - **credential stuffing**: pares usuário:senha reaproveitados de outro serviço.
+
+    O vazamento que acelera tudo é a **enumeração de usuário**: se "usuário inexistente" e "senha errada" devolvem mensagens, códigos de status ou **tempos de resposta** diferentes, o atacante primeiro descobre quais contas existem e só então gasta palpites nelas. Por isso a defesa começa com **resposta genérica e tempo constante**: a mesma mensagem e o mesmo custo para usuário inexistente e para senha errada (no lab, isso significa calcular um hash mesmo quando o usuário não existe).
+
+    Contra a adivinhação, duas defesas com mecanismos distintos:
+    - **lockout por conta**: conta falhas por usuário e bloqueia após N tentativas numa janela. Fecha a força bruta, mas um atacante pode **abusar** disso para trancar contas legítimas (DoS), e o spraying escapa porque dá poucas tentativas por conta;
+    - **rate limit**: limita tentativas por origem/tempo. Fecha a automação rápida, mas o atacante distribui a origem (muitos IPs) para escapar, e contar por IP falha atrás de NAT/proxy.
+
+    É por isso que o OWASP recomenda contar falhas **por conta**, não só por IP, usar lockout com janela e duração equilibradas (ou backoff exponencial), permitir recuperação por reset para não virar DoS, e empilhar MFA e checagem de senha vazada. No lab, você monta um app sem nenhuma dessas defesas, roda um script com uma **lista pequena e sintética** (montada à mão, nunca de um vazamento real) e mede quantas senhas ele descobre; depois adiciona lockout e rate limit e mostra o mesmo script falhando com `429`/bloqueio. Tudo contra `127.0.0.1` e contas que você mesmo criou.
+  misconceptions:
+    - claim: "Mensagens de erro distintas ('usuário não existe' vs 'senha errada') são mais amigáveis e inofensivas."
+      correction: Elas permitem enumeração de usuário; a resposta e o tempo devem ser iguais para os dois casos.
+    - claim: Lockout por conta resolve a força bruta de vez.
+      correction: Ele fecha a adivinhação contra uma conta, mas abre DoS (trancar contas alheias) e não para password spraying, que dá poucas tentativas por conta.
+    - claim: Rate limit por IP é suficiente.
+      correction: Atacantes distribuem IPs e, atrás de NAT, o limite por IP pune usuários legítimos; conte falhas por conta e empilhe outras defesas.
+  resources:
+    start: portswigger-authentication
+    deeper: [portswigger-password-based, wstg-weak-lockout, owasp-authentication-cheatsheet, owasp-credential-stuffing-cheatsheet, mitre-attack-t1110]
+    videos: [cs50-cyber-securing-accounts-video]
+  exercise:
+    id: ex-enumeracao-por-tempo
+    title: Enumeração por mensagem e por tempo
+    prediction: Preveja se o seu app de login, do jeito ingênuo, revela usuários válidos por diferença de mensagem, de status ou de tempo de resposta. Diga qual dos três mais provavelmente vaza.
+    steps:
+      - Suba o app de login do projeto auth-attack-lab em 127.0.0.1 com três usuários sintéticos.
+      - "Envie login para um usuário inexistente e para um existente com senha errada; compare mensagem, status e tempo (`curl -w '%{time_total}'`)."
+      - Ajuste o app para resposta genérica e tempo constante (calcule o hash também para usuário inexistente) e repita a medição.
+      - Explique por que, sem isso, o atacante separa contas válidas antes de gastar palpites.
+    checks:
+      - Antes do ajuste, dá para distinguir usuário existente de inexistente por mensagem ou tempo.
+      - Depois, as duas respostas são indistinguíveis dentro do ruído de medição.
+  experiment:
+    title: Quebrar o login, depois fechar com lockout e rate limit
+    project: auth-attack-lab
+    steps:
+      - Escreva um `attack.py` que percorre uma lista pequena e sintética de senhas contra cada usuário do seu app local e imprime os acertos.
+      - Rode-o contra o app sem defesa e conte quantas contas caem e em quantas tentativas.
+      - Implemente lockout por conta (N falhas → bloqueio por T) e um rate limit, devolvendo `429`.
+      - Rode o `attack.py` de novo e mostre que ele agora é bloqueado; depois demonstre o abuso de lockout (trancar uma conta legítima) para ver o custo da defesa.
+    observe:
+      - Número de senhas descobertas antes e depois das defesas.
+      - O mesmo script passando de "achou senhas" para "bloqueado por 429", e o efeito colateral de DoS do lockout.
+  reflectionQuestions:
+    - Por que calcular o hash mesmo para usuário inexistente é parte da defesa, e não desperdício?
+    - Como password spraying contorna o lockout por conta, e o que você somaria para detectá-lo?
+    - Que novo problema o lockout cria, e como o fluxo de reset de senha o contorna?
+  completionCriteria:
+    - Demonstra enumeração de usuário por mensagem ou por tempo no app ingênuo em 127.0.0.1.
+    - Mostra o script de força bruta descobrindo senhas sintéticas e depois sendo bloqueado por lockout/rate limit.
+    - Explica, medindo, o trade-off do lockout (DoS) e por que contar por conta supera contar só por IP.
+  evidencePrompts:
+    - A saída do attack.py antes (acertos) e depois (bloqueado) das defesas.
+    - As medições de tempo/mensagem que mostram a enumeração fechada.
+  firstAction: "Com o app de login no ar, rode `curl -s -w ' %{time_total}s\\n' -X POST http://127.0.0.1:8001/login -d '{\"user\":\"naoexiste\",\"password\":\"x\"}'` e anote o tempo."
+  kit:
+    - term: "attack.py com wordlist pequena e sintética"
+      use: "Automatizar palpites de senha contra o próprio app local (nunca uma lista de vazamento)."
+    - term: "Resposta genérica + tempo constante"
+      use: "Fechar a enumeração de usuário: inexistente e senha errada ficam iguais."
+    - term: "Lockout por conta (N falhas → bloqueio)"
+      use: "Parar a força bruta contra uma conta; cuidado com o abuso de DoS."
+    - term: "Rate limit (429 por origem/tempo)"
+      use: "Limitar a automação rápida de tentativas."
+    - term: "hmac.compare_digest / scrypt"
+      use: "Comparar hash de senha em tempo constante no app do lab."
+    - term: "MITRE T1110 (guessing, spraying, stuffing)"
+      use: "Nomear qual variação de ataque você está reproduzindo e por que escapa de cada defesa."
+  deepDive:
+    - title: Password spraying e detecção por conta/origem
+      why: Quando o atacante troca "muitas senhas numa conta" por "uma senha em muitas contas" para fugir do lockout.
+      resource: owasp-credential-stuffing-cheatsheet
+    - title: MFA, backoff exponencial e checagem de senha vazada
+      why: Ao empilhar defesas além do lockout, equilibrando segurança e a experiência do usuário legítimo.
+      resource: owasp-authentication-cheatsheet
+    - title: Armazenamento de senha (scrypt/argon2, salt, comparação constante)
+      why: Para entender por que o custo do hash é defesa e por que a comparação não pode vazar tempo.
+      resource: owasp-authentication-cheatsheet

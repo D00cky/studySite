@@ -1,0 +1,123 @@
+{
+  "title": "Team",
+  "titleWithGroup": "Team: {name}",
+  "groupSelect": "Group",
+  "asideLabel": "Group",
+  "signals": {
+    "title": "Team signals",
+    "summary": "{reviews} · {blockers} · {wantHelp} · {canHelp}",
+    "openReviews_one": "{count} open review",
+    "openReviews_other": "{count} open reviews",
+    "blockers_one": "{count} blocker",
+    "blockers_other": "{count} blockers",
+    "wantHelp_one": "{count} help request",
+    "wantHelp_other": "{count} help requests",
+    "canHelp_one": "{count} offer to help",
+    "canHelp_other": "{count} offers to help"
+  },
+  "queue": {
+    "title": "Reviews waiting for you",
+    "empty": "Nothing pending.",
+    "claimedBy": "taken by {name}"
+  },
+  "requests": {
+    "title": "Your review requests",
+    "emptyTitle": "No review requests yet",
+    "emptyAction": "Pick a topic",
+    "emptyBody": "Record evidence on a topic and use “Request review” so your group can comment.",
+    "with": "with {name}",
+    "unclaimed": "nobody has taken it yet"
+  },
+  "help": {
+    "title": "Blockers and help requests",
+    "kind": {
+      "blocker": "Blocker",
+      "want_help": "I need help",
+      "can_help": "I can help"
+    },
+    "resolve": "Mark as resolved",
+    "emptyTitle": "No open signals",
+    "emptyBody": "Stuck on something, or able to help someone? Let the team know below.",
+    "open": "Raise a signal",
+    "kindLabel": "Signal type",
+    "bodyLabel": "Describe it",
+    "bodyPlaceholder": "E.g.: stuck on the pipes exercise; the child process never exits",
+    "send": "Send signal"
+  },
+  "sessions": {
+    "title": "Team sessions",
+    "emptyTitle": "No sessions yet",
+    "emptyBody": "Rotating roles: author, challenger, reviewer, synthesizer. Schedule the first one below.",
+    "new": "New session",
+    "titleLabel": "Session title",
+    "agendaLabel": "Agenda (optional)",
+    "agendaPlaceholder": "E.g.: go over the pipes evidence",
+    "create": "Create session"
+  },
+  "projects": {
+    "title": "Group projects",
+    "milestones": "{done}/{total} milestones",
+    "contributions_one": "{count} contribution",
+    "contributions_other": "{count} contributions",
+    "startLabel": "Start a project",
+    "choose": "Choose…",
+    "start": "Start"
+  },
+  "shared": {
+    "title": "Shared progress",
+    "hint": "Shows only shared evidence, accepted reviews and self-assessments. Everyone has their own progress; group work doesn't mark anyone as proficient.",
+    "nothing": "Nothing shared yet."
+  },
+  "members": {
+    "title": "Members",
+    "inviteCode": "Invite code: {code}"
+  },
+  "suggestions": {
+    "title": "Resource suggestions",
+    "accept": "Accept",
+    "reject": "Decline",
+    "hint": "Accepting doesn't publish the resource: check the link and add it to content/resources.yaml."
+  },
+  "noGroup": {
+    "body": "You're not in a group yet. Create one (you'll be its mentor) or join with an invite code."
+  },
+  "join": {
+    "codeLabel": "Invite code",
+    "submit": "Join group",
+    "nameLabel": "Group name",
+    "create": "Create group",
+    "other": "Another group"
+  },
+  "session": {
+    "breadcrumb": "Session",
+    "agenda": "Agenda",
+    "findings": "Findings",
+    "nextSteps": "Next steps",
+    "roles": {
+      "title": "Roles",
+      "hint": "Each participant builds or investigates something and explains their own contribution.",
+      "empty": "Roles haven't been assigned yet.",
+      "suggested": "Suggested rotation: {list}",
+      "suggestedItem": "{role}: {name}",
+      "useSuggested": "Use suggested rotation",
+      "manual": "Assign roles manually",
+      "manualForm": "Assign roles",
+      "nobody": "Nobody",
+      "save": "Save roles"
+    },
+    "contribution": {
+      "label": "Your contribution as {role}",
+      "save": "Save contribution",
+      "saved": "Contribution saved."
+    },
+    "record": {
+      "title": "Session record",
+      "agendaPlaceholder": "- topic 1\n- a question from the team",
+      "findingsPlaceholder": "What the team found out, with examples",
+      "findingsHint": "What did the evidence show? Which edge cases broke something?",
+      "nextStepsPlaceholder": "- [ ] who does what before the next session",
+      "save": "Save session record",
+      "saved": "Record saved."
+    }
+  }
+}

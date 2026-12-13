@@ -1,0 +1,20 @@
+/* Ponto de entrada dos estilos. A ordem dos imports é a ordem da cascata:
+   tokens → base → componentes → uma folha por área. Regras de área que precisam
+   vencer outras de mesma especificidade dependem de vir depois; não reordene. */
+
+/* Serifa dos títulos e números (--font-display): Source Serif 4 Variable, OFL 1.1,
+   self-hosted, só o eixo de peso. O unicode-range de cada @font-face faz o navegador
+   baixar só o subconjunto usado (latin/latin-ext no conteúdo em PT-BR). */
+@import "@fontsource-variable/source-serif-4/wght.css";
+@import "./tokens.css";
+@import "./base.css";
+@import "./components.css";
+@import "./shell.css";
+@import "./home.css";
+@import "./progress.css";
+@import "./roadmap.css";
+@import "./topic.css";
+@import "./focus.css";
+@import "./projects-review.css";
+@import "./courses.css";
+@import "./languages.css";

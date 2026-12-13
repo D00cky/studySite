@@ -1,4 +1,5 @@
-import { useId, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { useId, useState, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { useT } from '../i18n'
 
 interface FieldProps {
   label: string
@@ -8,12 +9,13 @@ interface FieldProps {
 interface TextFieldProps extends FieldProps {
   /** Prefixo visual (ex.: prompt "❯" na busca); decorativo, fora do nome acessível. */
   prefix?: string
+  ref?: Ref<HTMLInputElement>
 }
 
 /** Campo com label associado e dica opcional ligada por aria-describedby. */
-export function TextField({ label, hint, prefix, ...input }: TextFieldProps & InputHTMLAttributes<HTMLInputElement>) {
+export function TextField({ label, hint, prefix, ref, ...input }: TextFieldProps & InputHTMLAttributes<HTMLInputElement>) {
   const id = useId()
-  const control = <input id={id} aria-describedby={hint ? `${id}-hint` : undefined} {...input} />
+  const control = <input ref={ref} id={id} aria-describedby={hint ? `${id}-hint` : undefined} {...input} />
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
@@ -38,14 +40,12 @@ export function TextField({ label, hint, prefix, ...input }: TextFieldProps & In
 
 /** Linha de status do editor: linha atual (total) e caracteres, como no rodapé de uma IDE. */
 export function EditorStatus({ text, children }: { text: string; children?: ReactNode }) {
+  const t = useT()
   const lines = text.split('\n').length
-  const chars = text.length
   return (
     <div className="editor-status">
       {children}
-      <span className="editor-count">
-        Ln {lines} · {chars} {chars === 1 ? 'caractere' : 'caracteres'}
-      </span>
+      <span className="editor-count">{t('common.editor.status', { lines, count: text.length })}</span>
     </div>
   )
 }

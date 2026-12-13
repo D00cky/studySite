@@ -1,0 +1,379 @@
+# Overlay EN de content/topics/s02-data-machine.yaml (Etapa 2 — Dados e a máquina).
+# Só campos traduzíveis; listas na mesma contagem e ordem do original. Rascunho de agente: draft até revisão humana.
+# Nomes de arquivos e variáveis de laboratório foram traduzidos de forma consistente dentro de cada tópico;
+# o texto acentuado de text-encoding ("ação", "João e Conceição") é o dado do experimento e fica em português.
+
+- id: binary-hexadecimal
+  title: Binary and hexadecimal
+  objective: Convert numbers between decimal, binary and hexadecimal, and read bytes in memory and file dumps.
+  whyItMatters: Memory addresses, octal permissions, CSS colors, hashes, bit flags and network dumps all use bases other than 10. Without fluency in them, the output of debuggers and tools like `xxd` looks like noise.
+  explanation: |
+    A computer stores everything as bits (0 or 1). Eight bits make a **byte**, which can represent 2⁸ = 256 different values. In base 2, each position is worth twice the previous one: `1011₂ = 8 + 0 + 2 + 1 = 11`.
+
+    Binary is long to read, so we use **hexadecimal** (base 16, digits 0–9 and a–f). Each hex digit corresponds to exactly 4 bits, so a byte is always two hex digits: `0xff = 1111 1111 = 255`. Converting between binary and hex is just grouping bits four at a time.
+
+    A bit pattern has no meaning on its own: `0x41` can be the number 65, the letter "A" in ASCII, part of an address or part of a floating-point number. **Meaning comes from the interpretation**: the variable's type, the file format, the protocol.
+  misconceptions:
+    - claim: Hexadecimal is a different data type.
+      correction: It is just another way of writing the same number. `255`, `0xff` and `0b11111111` are the same value.
+    - claim: A byte holds one character.
+      correction: In ASCII, yes, but in UTF-8 a character can take 1 to 4 bytes.
+    - claim: Bits carry their own meaning.
+      correction: The same bytes become numbers, text or instructions depending on how they are interpreted.
+  exercise:
+    title: Conversions by hand, checked by the machine
+    prediction: Write 10, 127, 128, 255 and 4096 in hex and binary before using any tool.
+    steps:
+      - Convert the five numbers by hand, showing your reasoning.
+      - Check them with `printf '%x %o\n' 255 255` and with `echo 'obase=2; 255' | bc`.
+      - Create a file with `printf 'Hi\n' > hi.txt` and inspect it with `xxd hi.txt`. Identify each byte.
+      - Explain why 128 is special in a byte.
+    checks:
+      - The conversions are correct and the reasoning is shown.
+      - You can point to the `0a` byte in the dump and say what it is.
+  experiment:
+    title: The same bytes, three readings
+    steps:
+      - Create a file with the bytes `48 69 21 0a` using `printf '\x48\x69\x21\x0a' > b.bin`.
+      - Read it as text (`cat`), as hex (`xxd`) and as integers (`od -An -tu1 b.bin`).
+      - Flip a single bit in one of the bytes and repeat the three readings.
+    observe:
+      - How the same sequence shows up in each tool.
+      - The effect of changing a single bit.
+  reflectionQuestions:
+    - Why does each hexadecimal digit correspond to exactly 4 bits?
+    - How many different values fit in 2 bytes? And in 4?
+    - Where have you seen hexadecimal outside programming?
+  completionCriteria:
+    - Converts between the three bases without a calculator for numbers up to 255.
+    - Reads an `xxd` dump and identifies ASCII characters and line breaks.
+    - Explains with an example that bits carry no meaning without an interpretation.
+  evidencePrompts:
+    - Conversions done by hand, with the check on the machine.
+    - The experiment's dump with each reading annotated.
+  firstAction: Write 42 in binary by hand and check it with `echo 'obase=2; 42' | bc`.
+  kit:
+    - term: "1 hex = 4 bits; 1 byte = 2 hex (0xff = 255)"
+      use: "Convert binary↔hex by grouping bits four at a time."
+    - term: "2⁸ = 256, 2¹⁰ = 1024, 2¹⁶ = 65536"
+      use: "Know how many values fit in n bits: 2ⁿ, from 0 to 2ⁿ − 1."
+    - term: "xxd file"
+      use: "See the bytes of any file in hex, next to their ASCII reading."
+    - term: "printf '%x\\n' 255"
+      use: "Convert decimal to hex in the terminal (%o for octal)."
+    - term: "echo 'obase=2; 42' | bc"
+      use: "Convert decimal to binary in the terminal."
+    - term: "0a = \\n, 20 = space, 41 = A, 61 = a"
+      use: "Recognize line breaks, spaces and ASCII letters in a dump."
+  deepDive:
+    - title: Bitwise operations, masks and flags
+      why: When you read systems code, network protocols or permissions that pack several options into a single integer.
+    - title: Endianness (little vs big endian)
+      why: When reading multi-byte integers in a memory dump, a binary file or a network packet.
+    - title: Base64 and other binary-to-text encodings
+      why: When dealing with JWTs, email attachments, data URLs or keys in configuration files.
+    - title: From transistor to logic gate
+      why: If you want to understand how bits become circuits and a real CPU.
+  review: {status: draft}
+
+- id: integer-representation-overflow
+  title: Integers, two's complement and overflow
+  objective: Explain how signed and unsigned integers are represented at a fixed width, and predict what happens when a computation exceeds the limit.
+  whyItMatters: Overflow has caused failures in rockets, counters and size checks that turned into security vulnerabilities. In C, signed integer overflow is undefined behavior; in Java, the value silently wraps around.
+  explanation: |
+    Integers in a computer have a **fixed width**: 8, 16, 32 or 64 bits. With n unsigned bits, values go from 0 to 2ⁿ − 1. Adding 1 to the maximum wraps the value back to 0, like an odometer: arithmetic modulo 2ⁿ.
+
+    For signed numbers, almost every machine uses **two's complement**: the highest bit is worth −2ⁿ⁻¹ instead of +2ⁿ⁻¹. In a byte, `1000 0000` is −128 and `1111 1111` is −1. The advantage is that the same hardware adder works for both signed and unsigned numbers.
+
+    In C, **unsigned** overflow is defined (it wraps around). **Signed** overflow is *undefined behavior*: the compiler may assume it never happens and optimize based on that, which can remove checks you wrote. That is why you have to check *before* computing.
+  misconceptions:
+    - claim: If an integer overflows, the program raises an error.
+      correction: Usually nothing warns you. The value is silently wrong (or, for signed types in C, the behavior is undefined).
+    - claim: "-1 has the sign bit set and every other bit cleared."
+      correction: In two's complement, -1 is all bits set (0xff in a byte).
+    - claim: I can check for overflow after adding, with `if (a + b < a)`.
+      correction: For signed types in C this relies on UB; the compiler may remove the test. Check the limits beforehand.
+  exercise:
+    title: Predict the odometer
+    prediction: For a `uint8_t` and an `int8_t`, write down the result of 127+1, 255+1, 0−1 and −128−1.
+    steps:
+      - Write a C program that prints these operations using `uint8_t` and `int8_t` (from `<stdint.h>`).
+      - Compile with `gcc -Wall -Wextra -o overflow overflow.c` and run it.
+      - Compare with your prediction and explain each difference in binary.
+      - Recompile with `-fsanitize=undefined` and see what changes for the signed operations on `int`.
+    checks:
+      - The table has a prediction, a result and a binary explanation.
+      - You can explain why the sanitizer complains about one operation and not another.
+  experiment:
+    title: A size check that fails
+    steps:
+      - "Write a function that takes `uint32_t count` and `uint32_t size` and computes `count * size` to decide how many bytes to allocate."
+      - Find input values that make the multiplication wrap around and produce a small number.
+      - Rewrite the function to detect the problem before the multiplication.
+    observe:
+      - The values that cause the problem and the result of the multiplication.
+      - How the fixed version behaves with the same inputs.
+  reflectionQuestions:
+    - Why does two's complement make the hardware simpler?
+    - How can an overflow in a size computation become a security vulnerability?
+    - When does it make sense to use unsigned types?
+  completionCriteria:
+    - Predicts overflow results for signed and unsigned 8-bit types.
+    - Demonstrates an overflow in a size computation and a correct check before the operation.
+    - Explains the difference between defined and undefined behavior in this context.
+  evidencePrompts:
+    - The overflow table program and its output.
+    - The vulnerable function, the inputs that break it and the fixed version.
+  firstAction: Write by hand the byte that represents −1 in two's complement.
+  kit:
+    - term: "uint8_t 0..255 / int8_t -128..127"
+      use: "Know the limits: n unsigned bits go up to 2ⁿ − 1; signed, from −2ⁿ⁻¹ to 2ⁿ⁻¹ − 1."
+    - term: "INT32_MAX ≈ 2.1 billion"
+      use: "Estimate when a 32-bit counter or ID is going to overflow."
+    - term: "-1 = 0xff (flip the bits and add 1)"
+      use: "Read and negate negative numbers in two's complement."
+    - term: "if (count > SIZE_MAX / size)"
+      use: "Check for overflow before multiplying to compute a size."
+    - term: "gcc -Wall -Wextra -fsanitize=undefined"
+      use: "Detect signed overflow (undefined behavior) while testing."
+    - term: "int32_t, uint64_t, size_t"
+      use: "Choose explicit-width types; size_t for sizes and indices."
+    - term: "Math.addExact / Math.multiplyExact"
+      use: "Make Java throw an exception instead of silently wrapping around."
+  deepDive:
+    - title: Integer promotions and the usual arithmetic conversions in C
+      why: When comparisons between signed and unsigned values, or arithmetic with `char` and `short`, give unexpected results.
+    - title: Integer overflow as a vulnerability
+      why: When reviewing code that computes buffer sizes, offsets or quantities that come from the user.
+    - title: Checked arithmetic builtins (__builtin_mul_overflow)
+      why: When you need efficient, portable overflow checks in critical C code.
+    - title: Arbitrary-precision integers (BigInteger, numeric)
+      why: In cryptography, finance or any computation that does not fit in 64 bits.
+  review: {status: draft}
+
+- id: text-encoding
+  title: Text encoding (ASCII, Unicode, UTF-8)
+  objective: Explain the difference between a character, a code point and a byte, and diagnose text corrupted by the wrong encoding.
+  whyItMatters: Broken accented names ("JoÃ£o"), wrong character counts and validation failures come from confusing bytes with characters. In Portuguese, and in any language with accented letters, this shows up all the time.
+  explanation: |
+    **ASCII** defines 128 characters in 7 bits: unaccented letters, digits, punctuation and control characters like `\n` (0x0a). It has no "ç" or "ã".
+
+    **Unicode** assigns a number, the *code point*, to every character of practically every writing system: "ã" is U+00E3. Unicode does not say how to store that number in bytes; that is the job of an **encoding**.
+
+    **UTF-8** is the dominant encoding: code points up to 127 take 1 byte (identical to ASCII); the rest take 2 to 4 bytes. "ã" becomes the bytes `c3 a3`. If a program reads those two bytes assuming each byte is one Latin-1 character, it shows "Ã£": the famous *mojibake*.
+
+    The practical consequence: the "length" of a string depends on what you count: bytes, code points or user-perceived characters. In C, `strlen` counts bytes.
+  misconceptions:
+    - claim: Unicode and UTF-8 are the same thing.
+      correction: Unicode is the catalog of code points; UTF-8 is one way of encoding them as bytes.
+    - claim: strlen("ação") is 4.
+      correction: In UTF-8 it is 6 bytes, and strlen counts bytes.
+    - claim: Plain text has no encoding.
+      correction: All text in a file is bytes; there is always an encoding, implicit or explicit.
+  exercise:
+    title: Count bytes, code points and characters
+    prediction: How many bytes will `xxd` show for `printf 'ação'`? And for `printf 'a\xcc\x83'`?
+    steps:
+      - Run `printf 'ação' | xxd` and identify which bytes belong to each character.
+      - Run `printf 'ação' | wc -c` and `printf 'ação' | wc -m` and explain the difference.
+      - Compare `printf 'ã'` with `printf 'a\xcc\x83'` (a + combining tilde). They look the same but the bytes differ.
+      - Write a C program that prints `strlen` of "ação" and explain the result.
+    checks:
+      - You can point to the bytes of "ç" and "ã" in the dump.
+      - You can explain why two strings that look the same can be different.
+  experiment:
+    title: Create and fix mojibake
+    steps:
+      - Create a UTF-8 file containing "João e Conceição".
+      - Convert it to UTF-8 as if it were Latin-1, with `iconv -f latin1 -t utf-8`, and look at the result.
+      - Explain byte by byte why "Ã£" appeared, and undo the conversion.
+    observe:
+      - The bytes before and after the wrong conversion.
+      - Which operation recovers the original text.
+  reflectionQuestions:
+    - Why is UTF-8 compatible with ASCII?
+    - How would you enforce a maximum username length in a way that is fair to accented names?
+    - Where in your stack (database, HTTP, terminal) does the encoding need to be declared?
+  completionCriteria:
+    - Identifies the UTF-8 bytes of accented characters in a dump.
+    - Reproduces and explains a mojibake case.
+    - Distinguishes bytes, code points and characters with an example.
+  evidencePrompts:
+    - Annotated dumps of "ação" in both forms.
+    - A step-by-step account of the mojibake and the fix.
+  firstAction: Run `printf 'ç' | xxd` and write down how many bytes appear.
+  kit:
+    - term: "character / code point (U+00E3) / bytes (c3 a3)"
+      use: "Separate what you see, the Unicode number and the UTF-8 bytes that are stored."
+    - term: "printf 'ação' | xxd"
+      use: "See how many bytes, and which ones, each character takes."
+    - term: "wc -c vs wc -m"
+      use: "Count the bytes versus the characters of a text (in C, strlen counts bytes)."
+    - term: "file -i file"
+      use: "Find out a file's likely encoding."
+    - term: "Ã£ / Ã§ = mojibake"
+      use: "Recognize UTF-8 read as Latin-1 when you see broken accents."
+    - term: "iconv -f latin1 -t utf-8"
+      use: "Convert a file's encoding when you know what the source encoding is."
+    - term: "charset=utf-8"
+      use: "Declare UTF-8 in HTTP, HTML, the database and connections instead of relying on the default."
+  deepDive:
+    - title: Unicode normalization (NFC/NFD)
+      why: When comparing, searching or using as keys text that may contain combining accents, such as file names on macOS.
+    - title: Grapheme clusters and emoji
+      why: When counting or truncating text for the UI (character limits, cursor), where a single emoji can span several code points.
+    - title: UTF-16 and surrogate pairs in Java and JavaScript
+      why: When a string's `length` in Java or JS does not match the number of visible characters.
+    - title: Unicode security risks (homoglyphs, input validation)
+      why: When validating usernames, domains or input that goes through security filters.
+  review: {status: draft}
+
+- id: floating-point
+  title: Floating point
+  objective: Explain why numbers like 0.1 are not represented exactly, and choose suitable comparisons and types for each situation.
+  whyItMatters: Comparisons with `==` that fail, money sums with leftover cents and flaky tests come from treating floating point as exact real numbers.
+  explanation: |
+    Floating point (IEEE 754) stores a number as **sign × mantissa × 2^exponent**, with a fixed number of bits for each part. A `double` has 64 bits and roughly 15–17 decimal digits of precision.
+
+    Just as 1/3 has no finite representation in decimal, **0.1 has no finite representation in binary**. The stored value is the nearest double, and small errors accumulate: `0.1 + 0.2` gives `0.30000000000000004`.
+
+    Precision is relative: there are many doubles between 1 and 2, but almost none between 10¹⁶ and 10¹⁶ + 2. Adding a tiny number to a huge one may change nothing. There are special values: `inf`, `-inf` and `NaN`, which is different from everything, including itself.
+
+    Rules of thumb: compare with a tolerance; for money, use integer cents or decimal types (such as `numeric` in PostgreSQL or `BigDecimal` in Java).
+  misconceptions:
+    - claim: Floating point is imprecise and random.
+      correction: It is deterministic and exact for the values it can represent; the error comes from rounding to the nearest representable value.
+    - claim: double solves money problems because it has more precision.
+      correction: More bits do not make 0.1 representable. Use integers or decimals.
+    - claim: NaN == NaN is true.
+      correction: NaN is different from every value, including itself; use isnan().
+  exercise:
+    title: Add 0.1 ten times
+    prediction: Write down whether `sum == 1.0` will be true after adding 0.1 to a double ten times.
+    steps:
+      - Write a C loop that adds 0.1 ten times and prints the result with `%.17g`.
+      - Test `sum == 1.0` and a comparison with a tolerance, `fabs(sum - 1.0) < 1e-9`.
+      - Repeat with `float` and compare the errors.
+      - Print `0.1` with `%.20f` and explain what appears.
+    checks:
+      - You can explain why the equality fails.
+      - You can justify the tolerance you chose.
+  experiment:
+    title: Where the sum stops growing
+    steps:
+      - Start with `double x = 1.0` and keep doubling it until `x + 1.0 == x`.
+      - Write down the power of 2 at which this happens and relate it to the size of the mantissa.
+      - Compute `0.0/0.0` and `1.0/0.0`, and test `NaN == NaN`.
+    observe:
+      - The value of x when adding 1 stops having any effect.
+      - The special values and how they behave in comparisons.
+  reflectionQuestions:
+    - Why does PostgreSQL offer `numeric` in addition to `double precision`?
+    - In what kind of automated test does comparing floats with `==` cause flakiness?
+    - How would you represent R$ 19.99 exactly?
+  completionCriteria:
+    - Explains why 0.1 is not exact in binary.
+    - Shows the point at which adding 1.0 no longer changes a double and relates it to the mantissa.
+    - Proposes an exact representation for monetary values.
+  evidencePrompts:
+    - The program and its outputs for adding 0.1 with float and double.
+    - The result of the powers-of-2 experiment, with an explanation.
+  firstAction: Open `python3` or `node` and run `0.1 + 0.2`. Write down the result.
+  kit:
+    - term: "0.1 + 0.2 != 0.3"
+      use: "Remember that 0.1 is not exact in binary and that small errors accumulate."
+    - term: "fabs(a - b) < eps"
+      use: "Compare floats with a tolerance instead of ==."
+    - term: "printf(\"%.17g\", x) / repr(x)"
+      use: "Print at full precision when debugging computations that don't add up."
+    - term: "cents in a long / BigDecimal / numeric"
+      use: "Store money and exact values without using double."
+    - term: "double instead of float"
+      use: "Get ~15–17 digits of precision by default."
+    - term: "isnan(x) / Double.isNaN(x)"
+      use: "Test for NaN, which is different from everything, including itself."
+  deepDive:
+    - title: Kahan summation and accumulated error
+      why: When summing millions of values (statistics, ML, simulation) and the accumulated error matters.
+    - title: IEEE 754 layout, denormals and rounding modes
+      why: In high-performance numerical code, or when interpreting strange results near zero.
+    - title: ULPs and robust float comparison
+      why: When writing automated tests for numerical code that must be stable across platforms.
+    - title: Choosing numeric types in the database
+      why: When modeling tables with monetary values, measurements and precision scales.
+  review: {status: draft}
+
+- id: cpu-memory-caches
+  title: CPU, RAM and caches
+  objective: Explain the memory hierarchy and predict how a data access pattern affects performance.
+  whyItMatters: Two algorithms with the same complexity can perform very differently because of the cache. This explains why arrays usually beat linked lists and why databases organize data in pages.
+  explanation: |
+    The CPU executes instructions much faster than RAM can deliver data. To hide that gap there is a **memory hierarchy**: registers, L1/L2/L3 caches (small and fast) and RAM (large and slow by comparison). Below that, SSDs and disks are orders of magnitude slower.
+
+    The cache brings data in blocks called **cache lines** (typically 64 bytes). That is why access benefits from **spatial locality** (using neighboring data) and **temporal locality** (reusing recent data). Walking an array sequentially makes use of every line loaded; jumping around memory wastes them.
+
+    A matrix in C is stored row by row (*row-major*). Traversing by rows touches contiguous memory; traversing by columns jumps `N * sizeof(element)` bytes at each step. The result is the same; the time is not.
+  misconceptions:
+    - claim: Accessing any RAM location takes the same time.
+      correction: The cost depends on whether the data is in the cache; access patterns change the total time a lot.
+    - claim: The same O(n) complexity means the same performance.
+      correction: Constants and locality matter. A sequential traversal can be several times faster than one that jumps around.
+    - claim: Cache optimization is for people who write operating systems.
+      correction: It affects common data structures, databases, games and any loop over a lot of data.
+  exercise:
+    title: Rows versus columns
+    prediction: Estimate how many times slower it will be to sum a 4096×4096 `int` matrix by columns instead of by rows.
+    steps:
+      - Write both versions of the sum in C, allocating the matrix with `malloc`.
+      - Time each one with `clock_gettime` or with `time`, compiling with `-O2`.
+      - Run each version five times and record the median and the spread.
+      - Explain the result in terms of cache lines.
+    checks:
+      - You report several runs, not just one.
+      - The explanation mentions contiguity and cache lines.
+  experiment:
+    title: Find the cache size by timing
+    steps:
+      - Traverse arrays of increasing size (from 4 KiB to 256 MiB) repeatedly, measuring the time per access.
+      - Make a simple chart (spreadsheet or text) of time per access as a function of size.
+      - Compare the "steps" with what `lscpu` reports about the caches.
+    observe:
+      - Where the time per access jumps to a new level.
+      - Whether the levels match your machine's L1, L2 and L3.
+  reflectionQuestions:
+    - Why do linked lists suffer more from the cache than arrays?
+    - How does the idea of a cache line reappear in database pages?
+    - What care does a benchmark need to be trustworthy?
+  completionCriteria:
+    - Measures and explains the difference between row and column traversal over several runs.
+    - Relates the levels in the experiment to the machine's cache hierarchy.
+    - Explains spatial and temporal locality with examples of their own.
+  evidencePrompts:
+    - Code, compile commands and a table of timings.
+    - A chart or table of the size experiment, with the `lscpu` output.
+  firstAction: Run `lscpu | grep -i cache` and write down the sizes of L1, L2 and L3.
+  kit:
+    - term: "cache line = 64 bytes"
+      use: "Understand why reading neighboring data is almost free and jumping around memory is expensive."
+    - term: "for i { for j { m[i][j] } }"
+      use: "Traverse matrices in C by rows (row-major), with the last index in the inner loop."
+    - term: "array > linked list"
+      use: "Prefer contiguous data when traversing many elements."
+    - term: "lscpu | grep -i cache"
+      use: "See the sizes of your machine's L1, L2 and L3."
+    - term: "gcc -O2 + 5 runs + median"
+      use: "Run a trustworthy benchmark instead of timing a single run."
+    - term: "L1 ~1 ns, RAM ~100 ns, SSD ~100 µs"
+      use: "Estimate orders of magnitude to decide where the bottleneck is."
+  deepDive:
+    - title: Measuring cache misses with perf
+      why: When you need to prove that a bottleneck is memory and not CPU, instead of guessing.
+    - title: False sharing and cache coherence across cores
+      why: When writing multithreaded code in which neighboring counters from different threads drag performance down.
+    - title: TLB and virtual memory
+      why: When studying virtual memory or optimizing programs that touch a lot of scattered memory.
+    - title: Data-oriented design
+      why: In games, search engines or data processing where struct layout dominates the time.
+    - title: Pipeline, branch prediction and out-of-order execution
+      why: When you want to understand microbenchmarks that defy intuition, or read optimized assembly.
+  review: {status: draft}

@@ -1,0 +1,294 @@
+# b-blue-team: detecção e resposta, só conteúdo defensivo.
+# Todo IP de exemplo vem dos blocos de documentação da RFC 5737 (192.0.2.0/24,
+# 198.51.100.0/24, 203.0.113.0/24). Experimentos rodam na sua máquina ou VM de laboratório.
+
+- id: auth-log-sources
+  stage: b-blue-team
+  title: Fontes de log de autenticação
+  status: authored
+  objective: Explicar quem escreve cada evento de autenticação no Linux (sshd, sudo e PAM via syslog até o journald e, se houver rsyslog, o auth.log) e no Windows (eventos 4624 e 4625), e ler os campos que importam para a triagem.
+  whyItMatters: Toda detecção de abuso de credenciais começa num log de autenticação. Se você não sabe que processo escreveu a linha, que campos são confiáveis e onde o arquivo mora em cada distribuição, vai procurar no lugar errado, confiar num texto forjável ou concluir "não houve tentativas" só porque o auth.log não existe.
+  prerequisites: [authentication-sessions, processes-syscalls]
+  related: [logs-metrics-traces, tcp-udp-sockets, filesystem-permissions]
+  explanation: |
+    Um login por SSH passa por várias camadas, e cada uma pode registrar algo. O `sshd` decide o método (senha, chave), o **PAM** (`pam_unix`) confere a senha e abre a sessão, e ambos chamam `syslog(3)`, que escreve no socket `/dev/log`. Num sistema com systemd quem escuta esse socket é o **journald**, que guarda cada evento como um registro com campos, em arquivos binários lidos pelo `journalctl`.
+
+    Os campos do journal se dividem em dois grupos:
+    - os que o **cliente envia**, como `MESSAGE`, `SYSLOG_IDENTIFIER`, `PRIORITY` e `SYSLOG_FACILITY` (4 = auth, 10 = authpriv);
+    - os **confiáveis**, com `_` na frente (`_PID`, `_UID`, `_COMM`, `_SYSTEMD_UNIT`, `_HOSTNAME`), que o próprio journald preenche a partir do processo que escreveu e que o cliente não consegue falsificar.
+
+    O arquivo de texto `/var/log/auth.log` (Debian e Ubuntu) ou `/var/log/secure` (família Red Hat) só existe se um daemon de syslog como o **rsyslog** estiver instalado e tiver uma regra mandando as facilities `auth`/`authpriv` para ele. Ali o evento vira uma linha `data host programa[pid]: mensagem`, e os campos confiáveis somem. Por isso `logger -t sshd "Failed password..."`, que qualquer usuário local pode rodar, produz uma linha quase igual à do sshd de verdade; no journal, `_COMM=logger` denuncia a origem.
+
+    A mensagem do sshd é **texto livre**, não um formato estável: `Failed password for root from 203.0.113.45 port 41030 ssh2`, `Failed password for invalid user admin from ...`, `Invalid user admin from ...`, `Accepted publickey for deploy from ...`. Um parser precisa tratar cada variante e não pode quebrar com linhas inesperadas.
+
+    No **Windows** o evento já nasce estruturado, no log Security:
+    - **4624** (logon bem-sucedido) e **4625** (falha) trazem `Logon Type` (2 interativo, 3 rede, 10 RemoteInteractive, isto é, RDP), a conta, `Workstation Name` e `Source Network Address`;
+    - no 4625, `Status` e `Sub Status` dizem o motivo: `0xC000006A` é senha errada e `0xC0000064` é usuário inexistente; muitos `0xC0000064` seguidos sugerem enumeração de usuários.
+
+    A pergunta que vale nos dois sistemas é a mesma do OWASP: o evento diz **quando** (com fuso), **onde** (host, serviço), **quem** (conta e IP de origem) e **o quê** (sucesso, falha e motivo)?
+  misconceptions:
+    - claim: Se /var/log/auth.log não existe, a máquina não registra logins.
+      correction: Em sistemas com systemd o registro fica no journal; o arquivo de texto só existe quando há um rsyslog configurado. Consulte com journalctl antes de concluir qualquer coisa.
+    - claim: 'Uma linha "sshd[...]: Failed password" no auth.log prova que o sshd tentou autenticar alguém.'
+      correction: Qualquer processo local pode escrever no syslog com a tag sshd. No journal, os campos com underscore (_COMM, _PID, _SYSTEMD_UNIT) mostram quem realmente escreveu.
+    - claim: O evento 4625 sempre significa senha errada.
+      correction: É qualquer falha de logon; o motivo está em Status e Sub Status (usuário inexistente, conta desabilitada, fora do horário permitido, conta bloqueada, entre outros).
+  resources:
+    start: freedesktop-journalctl
+    deeper: [freedesktop-journald-conf, ms-event-4624, ms-event-4625, owasp-logging-cheat-sheet, owasp-logging-vocabulary, rfc-5737]
+    videos: [missing-semester-2020-lecture-7-debugging-profiling, cs50-cybersecurity-lecture-0-securing-accounts]
+  exercise:
+    id: ex-auth-event-anatomy
+    title: Anatomia de um evento de autenticação
+    prediction: Você vai errar a senha do sudo uma vez e depois gravar com logger uma linha falsa com a tag sshd. Antes de rodar, diga quais campos do journal vão diferir entre o evento real e o forjado e se a linha forjada aparecerá no auth.log (se ele existir).
+    steps:
+      - "Na sua máquina ou VM de laboratório, rode `sudo -k` e depois `sudo true`, errando a senha uma vez e acertando na segunda."
+      - "Leia o resultado com `journalctl _COMM=sudo --since \"10 min ago\" -o verbose` e anote `_PID`, `_UID`, `_COMM`, `SYSLOG_FACILITY`, `PRIORITY` e `MESSAGE` do evento de falha do PAM."
+      - "Grave uma linha forjada com `logger -p auth.notice -t sshd \"Failed password for root from 203.0.113.45 port 41030 ssh2\"` (IP de documentação da RFC 5737)."
+      - "Compare os dois eventos com `journalctl -o verbose -n 20` e, se existir, com `sudo tail -n 20 /var/log/auth.log`."
+      - "Abra a página do evento 4625 da Microsoft e preencha uma tabela ligando cada campo Linux que você anotou ao campo equivalente do 4625 (conta, IP de origem, motivo da falha, tipo de logon, processo)."
+    checks:
+      - A tabela mostra os campos do evento real e do forjado lado a lado, com _COMM=logger no forjado.
+      - O mapeamento Linux para 4625 aponta onde cada informação falta (por exemplo, o sudo local não tem IP de origem).
+  experiment:
+    title: Onde o evento mora em cada camada
+    project: auth-triage-lab
+    steps:
+      - "Descubra se a máquina tem syslog em texto: `systemctl status rsyslog` e `ls -l /var/log/auth.log /var/log/secure`."
+      - "Descubra o nome da unidade do SSH (`systemctl list-units | grep -i ssh`; costuma ser ssh no Debian e Ubuntu e sshd na família Red Hat) e liste só os eventos dela com `journalctl -u <unidade> --since today`."
+      - "Gere a saída estruturada de um evento com `journalctl -o json -n 1 _COMM=sudo` e identifique quais chaves começam com underscore."
+      - "Leia `Storage=` no journald.conf da sua distribuição e verifique se existe `/var/log/journal`; reinicie a VM e veja se os eventos de antes do boot continuam com `journalctl --list-boots`."
+    observe:
+      - Se o evento aparece no journal, no arquivo de texto ou em ambos, e em que formato.
+      - Se os logs sobrevivem a um reboot com a configuração atual de Storage=.
+  reflectionQuestions:
+    - Por que campos preenchidos pelo journald são mais confiáveis que o texto da mensagem?
+    - Que informação um 4625 traz que uma linha "Failed password" do sshd não traz, e vice-versa?
+    - O que muda na sua investigação se o journal estiver em Storage=volatile?
+  completionCriteria:
+    - Mostra, na própria máquina, um evento real de falha de autenticação e um forjado com logger, e explica como distinguir os dois.
+    - Explica de onde vem o auth.log (ou por que ele não existe) na sua distribuição.
+    - Lê os campos de um 4624 e de um 4625 de exemplo e diz o tipo de logon, a origem e o motivo da falha.
+  evidencePrompts:
+    - Saída de journalctl -o verbose dos dois eventos, com os campos com underscore destacados.
+    - Tabela de correspondência entre os campos Linux e os campos do 4625.
+  firstAction: "Rode `journalctl -p warning --since today | head` e depois `journalctl _COMM=sshd -n 5 -o verbose` (ou `_COMM=sudo` se não houver SSH) e anote quais campos começam com underscore."
+  kit:
+    - term: "journalctl -u ssh --since \"1 hour ago\""
+      use: "Ver só os eventos da unidade do SSH num período (a unidade é ssh no Debian e Ubuntu, sshd na família Red Hat)."
+    - term: "journalctl _COMM=sudo -o verbose"
+      use: "Filtrar por campo confiável e ver todos os campos de cada evento."
+    - term: "journalctl -o json"
+      use: "Exportar eventos como JSON, um por linha, para um parser ler campos em vez de texto."
+    - term: "grep 'Failed password' /var/log/auth.log"
+      use: "Ler falhas do sshd no arquivo de texto, quando existe um rsyslog gravando auth e authpriv."
+    - term: "logger -p auth.notice -t teste \"mensagem\""
+      use: "Escrever um evento de teste no syslog para ver o caminho até o journal e o arquivo."
+    - term: "4624 / 4625: Logon Type, Source Network Address, Status"
+      use: "Os três campos do Windows que dizem como, de onde e por que o logon deu certo ou falhou."
+  deepDive:
+    - title: Persistência, retenção e rate limit do journal
+      why: Antes de depender do journal numa investigação, saber quanto tempo os eventos ficam e se o rate limit pode ter descartado parte deles.
+      resource: freedesktop-journald-conf
+    - title: Status e Sub Status do 4625 e recomendações de monitoramento
+      why: Ao montar detecções no Windows, distinguir enumeração de usuários, senha errada e conta bloqueada pelo código.
+      resource: ms-event-4625
+    - title: auditd e detecção por plataforma
+      why: A estratégia DET0463 do MITRE usa eventos do auditd no Linux; vale conhecer quando o journal não basta.
+      resource: mitre-attack-det0463
+    - title: Vocabulário padronizado para logs da sua aplicação
+      why: Ao instrumentar o login de uma aplicação própria, usar nomes como authn_login_fail e authn_login_lock facilita a correlação.
+      resource: owasp-logging-vocabulary
+
+- id: alert-triage
+  stage: b-blue-team
+  title: Triagem de alertas
+  status: authored
+  objective: Triar um alerta de muitas falhas de autenticação montando a linha do tempo a partir dos eventos brutos, buscando contexto, classificando como verdadeiro positivo, positivo benigno ou falso positivo e documentando a decisão.
+  whyItMatters: A maior parte dos alertas não é incidente, e o custo real de um SOC está em decidir rápido e bem qual é. Uma triagem sem linha do tempo, sem voltar ao evento bruto e sem registro escrito não pode ser revisada, e a próxima pessoa refaz tudo do zero.
+  prerequisites: [auth-log-sources]
+  related: [logs-metrics-traces, secrets-threat-modeling]
+  mathThreads: [probability]
+  explanation: |
+    Um **alerta** é a saída de uma regra aplicada a eventos. "Cinco ou mais falhas do mesmo IP em 60 segundos" é uma regra com dois parâmetros: limite (N) e janela (W). Baixar N ou aumentar W pega mais ataques lentos e gera mais **falsos positivos**; o contrário deixa passar **falsos negativos**. A estratégia DET0463 do MITRE documenta exatamente esses campos ajustáveis (janela de tempo, limite de falhas, IPs a ignorar).
+
+    A taxa de base manda no resultado. Se 1 em cada 1.000 janelas suspeitas é ataque real e a regra acerta 99% dos ataques mas também dispara em 1% das janelas normais, a maioria dos alertas será falso positivo: cerca de 0,99 alerta verdadeiro para 9,99 falsos a cada 1.000 janelas. Por isso a triagem existe.
+
+    Uma triagem útil segue a mesma sequência:
+    1. **Voltar ao bruto.** Reabra os eventos que dispararam o alerta e confirme que a regra viu o que diz ter visto.
+    2. **Linha do tempo.** Ordene tudo por horário **normalizado para UTC**. Misturar o horário local de um servidor com o UTC de outro inventa ou esconde sequências.
+    3. **Pivô.** A pergunta central num brute force é: houve **sucesso depois das falhas**, do mesmo IP ou para a mesma conta? E o que aconteceu depois do sucesso (sessão aberta, sudo, novas conexões)?
+    4. **Contexto.** O IP é conhecido (VPN da empresa, jump host)? A conta existe, é privilegiada, costuma logar a essa hora e dessa origem?
+    5. **Classificação.** É **verdadeiro positivo** (ataque), **positivo benigno** (a regra acertou, mas a atividade é legítima, como um usuário que esqueceu a senha) ou **falso positivo** (a regra errou, por exemplo um parser que contou a mesma linha duas vezes)? Dê também a severidade.
+    6. **Registro.** Escreva a hipótese, as evidências (linhas brutas e consultas usadas), o que foi verificado, a decisão e o próximo passo.
+
+    Uma triagem que termina em "verdadeiro positivo" vira incidente e segue para a resposta. Uma que termina em "positivo benigno" vira ajuste da regra.
+  misconceptions:
+    - claim: Muitas falhas de login de um IP já são um incidente.
+      correction: São um evento adverso que precisa de triagem. Brute force contra SSH exposto é ruído constante; o que muda a gravidade é um sucesso depois das falhas ou uma conta privilegiada como alvo.
+    - claim: Falso positivo é qualquer alerta que não era ataque.
+      correction: Se a regra acertou o padrão e a atividade era legítima, é positivo benigno e pede contexto (lista de exceções). Falso positivo é a regra ou o parser errando, e pede correção da regra.
+    - claim: Dá para comparar horários de logs diferentes do jeito que estão.
+      correction: Cada fonte pode estar num fuso diferente ou com o relógio adiantado; normalize para UTC e confira o fuso de cada fonte antes de montar a linha do tempo.
+  resources:
+    start: mitre-attack-det0463
+    deeper: [mitre-attack-t1110-brute-force, nist-sp-800-61r3, owasp-logging-vocabulary, owasp-logging-cheat-sheet, ms-event-4625, freedesktop-journalctl, rfc-5737]
+    videos: [nicbr-gts40-ransomware-deteccao-resposta, cs50-cybersecurity-lecture-0-securing-accounts]
+  exercise:
+    id: ex-triage-timeline
+    title: Triagem de um alerta de força bruta em log sintético
+    prediction: Com o log sintético do projeto auth-triage-lab e a regra "5 ou mais falhas do mesmo IP em 60 segundos", diga quantos alertas vão disparar e qual deles vai virar incidente, antes de rodar qualquer comando.
+    steps:
+      - Copie o log sintético do marco m1 do projeto auth-triage-lab para um arquivo `auth-sintetico.log`.
+      - "Conte as falhas por IP com `grep 'Failed password' auth-sintetico.log | grep -oE 'from [0-9.]+' | sort | uniq -c | sort -rn`."
+      - Para cada IP com falhas, monte uma linha do tempo em UTC com todas as linhas daquele IP, inclusive sucessos e aberturas de sessão.
+      - Classifique cada caso (verdadeiro positivo, positivo benigno, falso positivo) e dê uma severidade.
+      - Escreva um registro de triagem de no máximo uma página por alerta com hipótese, evidências, verificações, decisão e próximo passo.
+    checks:
+      - Cada classificação cita as linhas brutas que a sustentam.
+      - O caso com falhas seguidas de sucesso do mesmo IP está destacado como o de maior severidade.
+  experiment:
+    title: Mexer no limite e na janela e ver a matriz de confusão mudar
+    project: auth-triage-lab
+    steps:
+      - Use o detector do projeto auth-triage-lab sobre o log sintético com N = 5 e W = 60 s e anote os alertas.
+      - "Marque à mão, no log, o que é ataque e o que é legítimo (o gabarito), e monte a matriz: verdadeiros positivos, falsos positivos, falsos negativos."
+      - Rode de novo com N = 3 e com N = 10, e com W = 10 s e W = 600 s.
+      - "Embaralhe a ordem das linhas (`shuf auth-sintetico.log`) e rode o detector: ele precisa ordenar por horário antes de aplicar a janela."
+    observe:
+      - Como cada combinação de N e W troca falsos positivos por falsos negativos no mesmo log.
+      - Se o detector dá o mesmo resultado com as linhas fora de ordem.
+  reflectionQuestions:
+    - Por que "sucesso depois de falhas do mesmo IP" muda a severidade mais do que o número de falhas?
+    - Que informação de contexto transformaria o alerta do IP 198.51.100.7 em positivo benigno com segurança?
+    - Qual é o custo de um falso negativo e o de um falso positivo no seu cenário, e qual você prefere errar?
+  completionCriteria:
+    - Entrega o registro de triagem de cada alerta do log sintético com classificação, severidade e evidências.
+    - Mostra a matriz de confusão para pelo menos três combinações de limite e janela e justifica a escolhida.
+    - Explica a diferença entre falso positivo e positivo benigno com um exemplo do próprio log.
+  evidencePrompts:
+    - Registros de triagem com as linhas brutas citadas.
+    - Tabela de limite e janela contra verdadeiros positivos, falsos positivos e falsos negativos.
+  firstAction: "Escreva num papel a regra que você usaria para \"brute force em SSH\", com limite N e janela W explícitos, e liste uma atividade legítima que dispararia essa regra."
+  kit:
+    - term: "N falhas do mesmo IP em W segundos"
+      use: "A regra base; N e W são os dois botões que trocam falsos positivos por falsos negativos."
+    - term: "sort | uniq -c | sort -rn"
+      use: "Contar ocorrências por IP ou por conta direto no terminal."
+    - term: "linha do tempo em UTC (date -u, journalctl --utc)"
+      use: "Ordenar eventos de fontes diferentes sem inventar ou esconder sequências."
+    - term: "falhas seguidas de sucesso do mesmo IP"
+      use: "O pivô que separa tentativa de comprometimento provável."
+    - term: "verdadeiro positivo / positivo benigno / falso positivo"
+      use: "As três classificações; cada uma leva a uma ação diferente (incidente, exceção, correção da regra)."
+    - term: "registro: hipótese, evidências, verificações, decisão, próximo passo"
+      use: "O formato mínimo para outra pessoa revisar e continuar a triagem."
+  deepDive:
+    - title: Estratégias de detecção com campos ajustáveis
+      why: Ao escrever regras próprias, documentar janela, limite e exceções do jeito que o MITRE documenta as dele.
+      resource: mitre-attack-det0463
+    - title: Mitigações para ataques de credenciais
+      why: Depois da triagem, propor a correção certa (MFA, política de bloqueio, política de senha) em vez de só bloquear um IP.
+      resource: mitre-attack-t1110-brute-force
+    - title: Adverse Event Analysis (DE.AE) no NIST 800-61r3
+      why: Para ver como o NIST organiza análise, correlação, contexto e declaração de incidente numa operação real.
+      resource: nist-sp-800-61r3
+
+- id: incident-response-basics
+  stage: b-blue-team
+  title: Resposta a incidente básica
+  status: authored
+  objective: Conduzir uma resposta a incidente simples seguindo o NIST SP 800-61r3 (declarar, priorizar, analisar, conter, recuperar e aprender), preservando evidências e redigindo uma notificação no formato recomendado pelo CERT.br.
+  whyItMatters: Num incidente real a pressão leva a apagar evidências, desligar a máquina errada ou esquecer de avisar quem precisa saber. Um roteiro mínimo e treinado antes evita esses erros e deixa um registro que serve para melhorar a defesa e para notificar terceiros.
+  prerequisites: [alert-triage]
+  related: [secrets-threat-modeling, dns-ip, authentication-sessions]
+  explanation: |
+    O NIST separa **evento** (qualquer ocorrência observável, como uma tentativa de login), **evento adverso** (com consequência negativa) e **incidente**: uma ocorrência que compromete, de fato ou de forma iminente, a integridade, a confidencialidade ou a disponibilidade de informação ou sistema, ou que viola política. Declarar um incidente é uma decisão explícita, tomada quando eventos analisados atendem a critérios definidos antes.
+
+    A revisão 3 do SP 800-61 (abril de 2025) trocou o antigo ciclo em quatro fases por um modelo baseado nas seis funções do **CSF 2.0**:
+    - **Govern, Identify e Protect** são a preparação, uma gestão de risco mais ampla que não faz parte da resposta em si;
+    - **Detect, Respond e Recover** são a resposta propriamente dita;
+    - **Improvement** (categoria ID.IM) recebe as lições de todas as funções o tempo todo, não só no fim.
+
+    Dentro de Respond, as categorias viram um roteiro:
+    - **RS.MA (gestão)**: triar e validar o relato, categorizar e priorizar (impacto, urgência, recursos), escalar quando preciso. Toda estratégia tem trade-off: observar o atacante por mais tempo atrasa a volta ao normal.
+    - **RS.AN (análise)**: reconstruir a sequência de eventos e a causa raiz, registrar cada ação tomada e preservar **integridade e proveniência** dos dados coletados.
+    - **RS.MI (mitigação)**: conter (por exemplo, desabilitar a conta comprometida, bloquear a origem) e erradicar.
+    - **RS.CO (comunicação)**: avisar as partes internas e externas previstas no plano e compartilhar informação.
+
+    Preservar evidência é mecânico. Copie os logs antes de mexer no sistema, calcule `sha256sum` de cada cópia e guarde o hash separado. Registre cada ação com horário em UTC: quem fez, o quê e por quê. Se o arquivo mudar depois, o hash não bate mais.
+
+    No Brasil, a notificação de um ataque vindo de outra rede vai para o responsável por aquela rede ou AS (contato de abuso achado por WHOIS ou RDAP), com o **CERT.br em cópia** (`cert@cert.br`). Ela deve levar logs com data, horário e **fuso horário**, em texto simples e tom objetivo, sem dados pessoais ou internos que não sejam essenciais.
+  misconceptions:
+    - claim: A primeira coisa a fazer num incidente é desligar ou reinstalar a máquina.
+      correction: Isso destrói evidência volátil e pode avisar o atacante. Primeiro preserve (copie logs e calcule hashes), depois contenha de forma proporcional, por exemplo desabilitando a conta ou isolando a rede.
+    - claim: O NIST 800-61 define quatro fases fixas que se executam em sequência.
+      correction: Esse era o modelo da revisão 2. A revisão 3 organiza a resposta pelas funções do CSF 2.0, com melhoria contínua em todas elas, e recomenda que cada organização use o modelo que lhe sirva.
+    - claim: Notificar é mandar um e-mail dizendo que fomos atacados por tal IP.
+      correction: A notificação precisa de logs completos com data, hora e fuso, vai para o responsável pela rede de origem com o CERT.br em cópia e deve omitir dados que não sejam essenciais.
+  resources:
+    start: nist-sp-800-61r3
+    deeper: [certbr-notificacoes, certbr-reportar-incidentes, certbr-csirts-brasil, mitre-attack-t1110-brute-force]
+    videos: [nicbr-gts40-ransomware-deteccao-resposta, ieausp-certbr-incident-management-activities, nicbr-intrarede-ataque-de-ransomware]
+  exercise:
+    id: ex-incident-tabletop
+    title: Exercício de mesa com o incidente do log sintético
+    prediction: Considerando o caso de maior severidade do log sintético (falhas seguidas de sucesso do mesmo IP), liste em ordem as cinco primeiras ações que você tomaria e diga qual delas destruiria evidência se fosse feita cedo demais.
+    steps:
+      - Declare o incidente por escrito com os critérios que o justificam, citando as linhas do log.
+      - Monte o registro do incidente com resumo, indicadores (IP, conta, horários em UTC), status, responsável e próximo passo, como recomenda RS.MA.
+      - "Escreva o plano de contenção e recuperação e indique, para cada ação, a categoria (RS.MA, RS.AN, RS.MI, RS.CO ou RC) e o trade-off entre conter já e continuar investigando."
+      - "Redija, sem enviar, a notificação ao responsável pela rede de origem com cert@cert.br em cópia, seguindo o que o CERT.br pede incluir. O IP é de documentação (RFC 5737); a notificação é só treino."
+      - Liste três lições aprendidas e a mudança concreta que cada uma gera (regra, configuração ou processo).
+    checks:
+      - O registro tem linha do tempo em UTC e cada ação tem categoria e justificativa.
+      - A notificação traz logs com data, horário e fuso e não traz dados que não sejam essenciais.
+  experiment:
+    title: Preservar evidência e provar que ela não mudou
+    project: auth-triage-lab
+    steps:
+      - "Exporte um intervalo do seu journal com `journalctl --since \"1 hour ago\" -o json > evidencia.json` e copie também o log sintético do projeto."
+      - "Calcule `sha256sum evidencia.json auth-sintetico.log > evidencias.sha256` e confira com `sha256sum -c evidencias.sha256`."
+      - Altere um único caractere numa cópia e rode `sha256sum -c` de novo.
+      - "Mantenha um diário de ações em que cada linha começa com `date -u +%FT%TZ`, registrando o que você fez durante o experimento."
+    observe:
+      - A verificação falhando depois de uma mudança mínima.
+      - Se o diário de ações permite a outra pessoa reproduzir exatamente o que você fez.
+  reflectionQuestions:
+    - Por que a revisão 3 do 800-61 tirou as lições aprendidas do fim do ciclo e as espalhou por todas as funções?
+    - Em que situação vale atrasar a contenção para entender melhor o atacante, e quem deveria tomar essa decisão?
+    - O que poderia dar errado se a notificação ao CERT.br fosse enviada com horários sem fuso?
+  completionCriteria:
+    - Entrega o registro do incidente sintético com declaração, linha do tempo em UTC, ações categorizadas e lições aprendidas.
+    - Demonstra a preservação de evidências com sha256sum e um diário de ações com horários em UTC.
+    - Apresenta um rascunho de notificação no formato recomendado pelo CERT.br, claramente marcado como treino.
+  evidencePrompts:
+    - Registro do incidente e diário de ações.
+    - Saída de sha256sum -c antes e depois da alteração e o rascunho da notificação.
+  firstAction: "Leia a seção 2.1 do NIST SP 800-61r3 e desenhe, de memória, o modelo com as seis funções do CSF 2.0 indicando quais são preparação e quais são resposta."
+  kit:
+    - term: "evento, evento adverso, incidente"
+      use: "Separar o que só se registra do que exige declarar incidente e acionar a resposta."
+    - term: "Detect → Respond → Recover, com Improvement contínuo"
+      use: "O modelo do 800-61r3 para organizar a resposta e as lições aprendidas."
+    - term: "RS.MA, RS.AN, RS.MI, RS.CO"
+      use: "Gestão, análise, mitigação e comunicação: o roteiro dentro de Respond."
+    - term: "sha256sum -c evidencias.sha256"
+      use: "Provar que a evidência coletada não mudou desde a coleta."
+    - term: "date -u +%FT%TZ"
+      use: "Carimbar cada ação do diário com horário em UTC."
+    - term: "notificação: logs com data, hora e fuso, com cert@cert.br em cópia"
+      use: "O formato mínimo para notificar a rede de origem no Brasil."
+  deepDive:
+    - title: O perfil completo do CSF 2.0 para resposta a incidente
+      why: Ao montar ou revisar o plano de resposta de uma equipe, percorrer as recomendações de cada categoria, inclusive preparação e recuperação.
+      resource: nist-sp-800-61r3
+    - title: Modelos de notificação por tipo de incidente
+      why: Quando precisar notificar algo diferente de força bruta (phishing, DDoS, desfiguração, vazamento de dados pessoais).
+      resource: certbr-notificacoes
+    - title: CSIRTs brasileiros e escalonamento
+      why: Para saber a quem escalar quando o incidente envolve um setor com time próprio de resposta.
+      resource: certbr-csirts-brasil
+    - title: Um caso de ransomware contado por quem responde
+      why: Para ver contenção, recuperação e comunicação aplicadas num incidente de alto impacto.
+      resource: nicbr-intrarede-ataque-de-ransomware

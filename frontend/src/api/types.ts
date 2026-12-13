@@ -20,10 +20,34 @@ export interface Me {
   email: string
   displayName: string
   weeklyMode: WeeklyModeId
+  locale: 'pt-BR' | 'en'
   groups: Membership[]
 }
 
 // --- Currículo --------------------------------------------------------------------
+
+export type AreaId = 'cs' | 'se' | 'cyber'
+export type ContentLang = 'pt-BR' | 'en'
+
+/**
+ * Estado da tradução de cada entidade de currículo (?lang= nos endpoints /api/curriculum).
+ * source = original pt-BR; reviewed/draft = overlay en; missing = sem tradução, texto em pt-BR.
+ * fallback: caminhos de campos servidos em pt-BR num draft parcial (ex.: "explanation", "kit[0].term").
+ * A API sempre envia; opcional aqui só para fixtures antigas.
+ */
+export interface Translation {
+  lang: ContentLang
+  status: 'source' | 'reviewed' | 'draft' | 'missing'
+  fallback?: string[]
+}
+
+/** Grande área do roadmap (content/areas.yaml), na ordem de exibição. */
+export interface Area {
+  id: AreaId
+  title: string
+  description: string
+  translation?: Translation
+}
 
 export interface Stage {
   id: string
@@ -32,9 +56,13 @@ export interface Stage {
   title: string
   summary: string
   status: 'authored' | 'planned'
+  area: AreaId
+  /** Só em ramos da área cyber; Red e Blue nunca dependem um do outro. */
+  team?: 'red' | 'blue'
   dependsOn: string[]
   mathThreads: string[]
   crossCutting: string[]
+  translation?: Translation
 }
 
 export interface TopicSummary {
@@ -45,9 +73,11 @@ export interface TopicSummary {
   objective: string
   prerequisites: string[]
   related: string[]
+  translation?: Translation
 }
 
 export interface Roadmap {
+  areas: Area[]
   stages: Stage[]
   topics: TopicSummary[]
 }
@@ -108,6 +138,7 @@ export interface Verification {
 }
 
 export interface Resource {
+  translation?: Translation
   id: string
   title: string
   author: string
@@ -125,6 +156,7 @@ export interface Resource {
 }
 
 interface ProjectBase {
+  translation?: Translation
   id: string
   title: string
   status: 'authored' | 'planned'
@@ -173,6 +205,41 @@ export interface PracticeReference {
 export interface Practice {
   guidance: string
   references: PracticeReference[]
+}
+
+/** Curso completo (GET /api/curriculum/courses); campos nulos somem do JSON. */
+export interface CourseUnit {
+  title: string
+  url?: string
+  topics: string[]
+  /** ID de um recurso da biblioteca, quando a aula também está lá. */
+  resource?: string
+}
+
+export interface Course {
+  translation?: Translation
+  id: string
+  title: string
+  institution: string
+  platform: string
+  url: string
+  altUrls: string[]
+  term?: string
+  language: 'pt-BR' | 'en'
+  otherLanguages: string[]
+  formats: string[]
+  /** open = sem cadastro; free-enrollment = cadastro gratuito; audit = ouvinte gratuito. */
+  access: 'open' | 'free-enrollment' | 'audit'
+  certificate?: 'none' | 'free' | 'paid'
+  effort?: string
+  prerequisitesNote?: string
+  prerequisites: string[]
+  stages: string[]
+  topics: string[]
+  units: CourseUnit[]
+  why: string
+  caveat?: string
+  verification: Verification
 }
 
 export interface TopicPage {
@@ -385,6 +452,55 @@ export interface ContinueView {
   weeklyMode?: WeeklyMode
 }
 
+// --- Painel pessoal: atividade e lacunas do ciclo ---------------------------------------
+
+export type ActivityEventType =
+  | 'resource_opened'
+  | 'resource_finished'
+  | 'attempt_started'
+  | 'attempt_submitted'
+  | 'evidence_created'
+  | 'self_assessed'
+  | 'feedback_received'
+  | 'review_accepted'
+  | 'focus_completed'
+
+export interface ActivityEvent {
+  type: ActivityEventType
+  at: string
+  topicId?: string
+  /**
+   * Recurso: resourceId; tentativa: attemptId; evidência: evidenceId; autoavaliação:
+   * assessmentId; feedback e revisão aprovada: reviewRequestId; foco: blockId.
+   */
+  refId?: string
+}
+
+/** Status no início da janela e agora, pela mesma regra do ProgressService. */
+export interface TopicChange {
+  topicId: string
+  statusAtStart: ProgressStatus
+  statusNow: ProgressStatus
+}
+
+/** GET /api/me/activity?days=&tz=: eventos do mais novo para o mais velho (máximo 500). */
+export interface Activity {
+  days: number
+  tz: string
+  from: string
+  events: ActivityEvent[]
+  topics: TopicChange[]
+}
+
+export type StudyGapKind = 'attempt_without_evidence' | 'evidence_without_review' | 'no_self_assessment'
+
+/** GET /api/me/study-gaps. refId: tentativa (attempt_without_evidence) ou evidência (evidence_without_review). */
+export interface StudyGap {
+  kind: StudyGapKind
+  topicId?: string
+  refId?: string
+}
+
 // --- Grupo e time -------------------------------------------------------------------
 
 export interface Member {
@@ -519,4 +635,59 @@ export interface FocusCalendar {
   /** Só os dias com estudo (minutos de foco no fuso de quem pede). */
   days: { date: string; minutes: number }[]
   years: number[]
+}
+
+// --- Linguagens (content/languages; GET /api/curriculum/languages[/:id]?lang=) ----------
+
+export type LanguageId = 'c' | 'java' | 'javascript' | 'typescript' | 'python'
+
+export interface LanguageTrack {
+  id: LanguageId
+  title: string
+  toolchain: string
+  /** IDs de conceito na ordem sugerida de estudo. */
+  concepts: string[]
+  translation?: Translation
+}
+
+export interface ConceptSummary {
+  id: string
+  title: string
+  topics: string[]
+  /** Linguagens em que o conceito se aplica (as demais são notApplicable), na ordem fixa. */
+  availableIn: LanguageId[]
+  /** Motivo de cada linguagem em que o conceito não se aplica, no idioma pedido (vazio se aplica em todas). */
+  notApplicable: Partial<Record<LanguageId, string>>
+  translation?: Translation
+}
+
+export interface LanguagesIndex {
+  tracks: LanguageTrack[]
+  concepts: ConceptSummary[]
+}
+
+/** Coluna da comparação. Aplicável: tudo menos notApplicable. Não aplicável: só lang e notApplicable. */
+export interface ConceptLanguageView {
+  lang: LanguageId
+  semantics?: string
+  pitfall?: string
+  /** Caminho relativo a content/languages/ (ex.: examples/errors/c/main.c). */
+  example?: string
+  fileName?: string
+  /** Conteúdo do arquivo de exemplo (código, nunca traduzido). */
+  source?: string
+  run?: string
+  expectedOutput?: string
+  notApplicable?: string
+}
+
+export interface ConceptPage {
+  id: string
+  title: string
+  mechanism: string
+  topics: TopicSummary[]
+  compareQuestions: string[]
+  /** Sempre as 5 linguagens, na ordem c, java, javascript, typescript, python. */
+  languages: ConceptLanguageView[]
+  translation?: Translation
 }

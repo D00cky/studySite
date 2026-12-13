@@ -1,0 +1,100 @@
+id: scope-closures
+title: 'Escopo e closures: onde um nome vale e quanto tempo ele vive'
+mechanism: |
+  Dois conceitos que costumam ser confundidos:
+
+  - **Escopo** é a região do *texto* do programa onde um nome é visível (bloco, função, módulo). As cinco linguagens usam escopo léxico: o que vale é onde a função foi *escrita*, não de onde foi *chamada*.
+  - **Duração** (lifetime) é por quanto *tempo* o valor existe durante a execução. Uma local de C morre quando a função retorna; uma variável capturada por uma closure vive enquanto a closure existir.
+
+  Uma **closure** é uma função junto com o ambiente onde foi criada. A diferença que mais causa bugs é **o que exatamente é capturado**:
+
+  - a **variável** (JavaScript, TypeScript, Python): a closure vê as mudanças feitas depois da criação;
+  - o **valor** (Java): só é permitido capturar variáveis *effectively final*, então a diferença nunca aparece;
+  - **nada** (C): não existe closure, e o ambiente vira uma struct passada à mão junto com o ponteiro de função.
+
+  Experimento: nos exemplos de laço, preveja o que cada closure devolve antes de rodar. Depois troque `let` por `var` (JS) ou remova o `i=i` (Python) e explique a diferença.
+topics: [scope-environments, stack-heap-lifetime]
+compareQuestions:
+  - Por que o laço com `var` em JavaScript e a list comprehension com `lambda` em Python dão `[2, 2, 2]`, enquanto o laço Java não compila sem a variável `copia`?
+  - Onde fica guardado o `n` do contador depois que a função `contador()` retorna, em Java (array), JavaScript e Python (célula)? E por que em C ele precisa ser `static` ou estar numa struct?
+  - Ler uma variável antes de ela ser atribuída dá `undefined`, `ReferenceError` ou `UnboundLocalError` conforme a linguagem e a declaração. Qual regra produz cada um?
+  - Por que extrair um método (`const f = obj.metodo`) perde o `this` em JS e TS, mas `obj.metodo` extraído em Python continua ligado ao objeto?
+languages:
+  c:
+    semantics: >-
+      Escopo de bloco e de arquivo, decidido na compilação; um bloco interno pode sombrear um nome externo. A duração é separada do escopo: locais comuns são automáticas
+      (morrem ao sair do bloco), e `static` dentro de uma função cria uma variável visível só ali, mas que vive o programa inteiro. Não há funções aninhadas nem closures
+      no padrão: o "ambiente" vira um parâmetro de contexto (`void *` ou uma struct), como no `qsort_r` da glibc e nas APIs de callback.
+    pitfall: >-
+      Devolver o endereço de uma variável local: o escopo acabou e a memória vai ser reaproveitada (comportamento indefinido). Usar `static` local como estado escondido,
+      o que torna a função não reentrante e insegura entre threads.
+    example: examples/scope-closures/c/main.c
+    run: cc -std=c17 -Wall -Wextra -o /tmp/main main.c && /tmp/main
+    expectedOutput: |
+      bloco: x = 2
+      fora: x = 1
+      static local: 3 | chamadas: 3
+      passo 10, 3x: 30 | passo 1, 2x: 2
+  java:
+    semantics: >-
+      Lambdas e classes anônimas só capturam locais *effectively final*, e capturam o valor (uma cópia); por isso a diferença entre capturar valor e capturar variável nunca aparece.
+      Para ter estado mutável capturado, o padrão é um objeto no heap (array de um elemento, `AtomicInteger`, campo). Java proíbe uma local sombrear outra local do mesmo método.
+      Dentro de uma lambda, `this` é o objeto que a envolve; numa classe anônima, é a própria instância anônima.
+    pitfall: >-
+      Capturar a variável de um `for (int i...)` não compila; a correção é copiar para uma local dentro do laço. O contorno com `int[]` ou `AtomicInteger` mutável
+      reintroduz estado compartilhado, que deixa de ser seguro quando a lambda roda em outra thread.
+    example: examples/scope-closures/java/Main.java
+    run: java Main.java
+    expectedOutput: |
+      captura: 11
+      c1: 3 | c2: 1
+      laco: 012
+      bloco: y = 2
+  javascript:
+    semantics: >-
+      `let` e `const` têm escopo de bloco; `var` tem escopo de função e é içado com valor `undefined`. `let`/`const` também são içados, mas ficam na *temporal dead zone*
+      até a linha da declaração, e lê-los antes dá `ReferenceError`. Closures capturam a variável (o binding), não o valor, e mantêm o ambiente vivo enquanto existirem.
+      No `for (let ...)`, cada volta cria um binding novo.
+    pitfall: >-
+      O laço com `var` e callbacks: todas as closures veem o valor final. Closures de longa duração (listeners, timers) que seguram ambientes grandes e impedem o garbage collector
+      de liberar memória.
+    example: examples/scope-closures/javascript/main.js
+    run: node main.js
+    expectedOutput: |
+      c1: 3 | c2: 1
+      captura a variavel: 21
+      var: 3,3,3 | let: 0,1,2
+      let antes da declaracao: ReferenceError
+      var antes da atribuicao: undefined
+  typescript:
+    semantics: >-
+      As regras de escopo e captura são as do JavaScript. O `tsc` acrescenta duas coisas: não deixa usar `let`/`const` antes da declaração no mesmo escopo
+      (quando consegue ver isso estaticamente) e acompanha o estreitamento de tipo dentro de closures, mantendo-o quando a variável não é reatribuída depois.
+      `this` continua sendo decidido na chamada: só arrow functions o capturam do lugar onde foram criadas.
+    pitfall: >-
+      Passar um método como callback (`botao.onclick = obj.metodo`): o `tsc` aceita, e em runtime `this` vira `undefined`. A correção é uma arrow (`() => obj.metodo()`),
+      um campo arrow na classe ou `bind`.
+    example: examples/scope-closures/typescript/main.ts
+    run: node main.ts
+    expectedOutput: |
+      atual: 2 | 'n' in c: false
+      metodo solto: TypeError
+      arrow solta: cliques = 2
+      saudacao: anonimo ANA
+  python:
+    semantics: >-
+      Escopo por função, módulo e classe, com busca LEGB (local, enclosing, global, builtins); `if`, `for` e `with` não criam escopo. Uma atribuição em qualquer ponto
+      da função torna o nome local na função *inteira*, decidido na compilação. Closures guardam a variável numa *célula*: o valor é lido na chamada (late binding).
+      Para reatribuir uma variável de fora, é preciso declarar `nonlocal` (função envolvente) ou `global` (módulo).
+    pitfall: >-
+      `[lambda: i for i in range(3)]` devolve três funções que retornam 2. Ler uma global e atribuí-la mais abaixo na mesma função dá `UnboundLocalError` na leitura.
+      Parâmetro default mutável (`def f(x=[])`) é avaliado uma vez, na definição.
+    example: examples/scope-closures/python/main.py
+    run: python3 main.py
+    expectedOutput: |
+      c1: 3 | c2: 1
+      celula de c1: ('n',) 3
+      late binding: [2, 2, 2]
+      default fixa: [0, 1, 2]
+      ler antes de atribuir: UnboundLocalError
+      k depois do for: 2 | global total: 10

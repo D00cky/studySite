@@ -1,0 +1,14 @@
+# Grandes áreas do roadmap. Cada etapa de stages.yaml aponta para uma delas (campo area).
+# A ordem deste arquivo é a ordem de exibição.
+
+- id: cs
+  title: Ciência da Computação
+  description: Como a máquina, os dados, os algoritmos, os sistemas operacionais, as redes e os bancos de dados funcionam por dentro.
+
+- id: se
+  title: Engenharia de Software
+  description: Construir, testar, observar e operar software com outras pessoas, do design ao deploy.
+
+- id: cyber
+  title: Cibersegurança
+  description: Modelos de ameaça, vulnerabilidades e defesa. Red Team (ataque autorizado) e Blue Team (detecção e resposta) são ramos separados.

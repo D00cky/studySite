@@ -1,0 +1,248 @@
+{
+  "breadcrumb": "Você está em",
+  "stage": "Etapa {order}: {title}",
+  "tabs": {
+    "label": "Nesta lição",
+    "objective": "Objetivo",
+    "kit": "Kit",
+    "start": "Comece",
+    "videos": "Vídeos",
+    "practice": "Prática",
+    "books": "Livros"
+  },
+  "objective": {
+    "title": "Objetivo",
+    "why": "Por que importa:",
+    "firstAction": "Primeiro passo pequeno:"
+  },
+  "planned": "A lição detalhada ainda está planejada. Use o objetivo, os pré-requisitos e os recursos para explorar — e registre o que descobrir.",
+  "before": {
+    "title": "Antes de começar",
+    "intro": "Você pode seguir, mas estes tópicos dão a base. Se travar, volte a eles:",
+    "startWith": "comece com:"
+  },
+  "start": {
+    "title": "Comece por aqui",
+    "markRead": "Marcar como lido",
+    "readRecorded": "Leitura registrada. Ler também não conta como domínio.",
+    "hint": "Abrir ou ler um recurso não conta como domínio — registre evidência quando praticar."
+  },
+  "videos": {
+    "title": "Assista",
+    "intro": "Para contextualizar antes ou depois da leitura — assistir não conta como domínio."
+  },
+  "explanation": "Explicação",
+  "misconceptions": "Equívocos comuns",
+  "exercise": {
+    "summary": "Exercício: {title}",
+    "check": "Confira:"
+  },
+  "experiment": {
+    "summary": "Experimento: {title}",
+    "observe": "Observe:"
+  },
+  "reflection": "Perguntas para explicar",
+  "done": {
+    "summary": "Como saber que terminei",
+    "evidence": "Evidência para levar à revisão:"
+  },
+  "work": {
+    "title": "Seu trabalho neste tópico"
+  },
+  "books": {
+    "title": "Livros de referência",
+    "intro": "Para consolidar depois da lição. Livros pagos costumam estar nas bibliotecas virtuais das universidades (Minha Biblioteca, Biblioteca Virtual Pearson) — verifique o acesso pela sua instituição.",
+    "chapter": "Capítulo: {section}",
+    "recommended": "Recomendado"
+  },
+  "more": {
+    "title": "Mais para aprofundar",
+    "intro": "Outros vídeos e materiais da biblioteca sobre este tópico — de cursos universitários, livros e canais de referência. Use quando o essencial estiver firme.",
+    "videos": "Mais vídeos ({count})",
+    "resources": "Leituras e materiais ({count})"
+  },
+  "deeper": "Mais recursos",
+  "links": {
+    "prerequisites": "Pré-requisitos",
+    "unlocks": "Este tópico libera",
+    "related": "Relacionados"
+  },
+  "projects": "Projetos que usam este tópico",
+  "courses": {
+    "title": "Cursos que cobrem este tópico",
+    "intro": "Cursos completos e gratuitos para seguir junto; o tópico mostra onde cada um encaixa.",
+    "all": "Ver todos os cursos"
+  },
+  "attempt": {
+    "titleActive": "Tentativa em andamento",
+    "title": "Exercício",
+    "completed": "Tentativa concluída. Registre a evidência do que você fez.",
+    "past": "Tentativas anteriores ({count})",
+    "pastPrediction": "Previsão:",
+    "exerciseIntro": "{title} Antes de qualquer ferramenta, escreva o que você espera.",
+    "freeName": "Nome da prática",
+    "freeNameHint": "Em kebab-case, ex.: explorar-dig",
+    "prediction": "Sua previsão",
+    "predictionPlaceholder": "Eu espero que… porque…",
+    "start": "Começar exercício",
+    "yourPrediction": "Sua previsão:",
+    "notes": "Anotações",
+    "notesPlaceholder": "O que aconteceu de fato, com a saída real",
+    "notesHint": "O que aconteceu de fato? Onde a previsão errou?",
+    "ai": "Assistência de IA (se houve)",
+    "aiPlaceholder": "Ex.: pedi para explicar a mensagem de erro",
+    "aiHint": "Registre ajuda significativa: o que pediu e como validou.",
+    "save": "Salvar anotações",
+    "finish": "Concluir tentativa"
+  },
+  "evidence": {
+    "title": "Evidências",
+    "emptyTitle": "Nenhuma evidência ainda",
+    "emptyBody": "Evidência é o que mostra o que você fez: saídas, comandos, commits. Registre a primeira no formulário abaixo.",
+    "requested": "Revisão pedida.",
+    "viewRequest": "Ver pedido de revisão",
+    "requestReview": "Pedir revisão",
+    "needGroup": "Para pedir revisão, entre num grupo em {team}.",
+    "team": "Time",
+    "group": "Grupo",
+    "question": "O que você quer que revisem?",
+    "questionPlaceholder": "Ex.: minha explicação do linker está correta?",
+    "questionHint": "Pedir revisão compartilha esta evidência com o grupo.",
+    "send": "Enviar pedido",
+    "cancel": "Cancelar",
+    "form": "Registrar evidência",
+    "linkedTo": "Fica ligada à tentativa de {date}.",
+    "linkedToAttempt": "Fica ligada à sua tentativa deste exercício.",
+    "fieldTitle": "Título",
+    "kind": "Tipo",
+    "kinds": {
+      "text": "Texto",
+      "repository": "Repositório",
+      "artifact": "Artefato (link)"
+    },
+    "link": "Link",
+    "body": "O que a evidência mostra",
+    "bodyPlaceholder": "Cole a saída real num bloco ``` e explique com suas palavras o que ela mostra",
+    "bodyHint": "Cole saídas reais (em blocos ```) e explique com suas palavras. Código enviado nunca é executado.",
+    "ai": "Assistência de IA (se houve)",
+    "aiPlaceholder": "Ex.: pedi uma dica sobre o erro, sem a solução",
+    "share": "Compartilhar com {group}",
+    "save": "Salvar evidência",
+    "saved": "Evidência salva"
+  },
+  "self": {
+    "title": "Autoavaliação",
+    "latest": "Última: {level} em {date}",
+    "question": "Como você avalia seu entendimento?",
+    "note": "Comentário (opcional)",
+    "save": "Salvar autoavaliação",
+    "saved": "Autoavaliação registrada."
+  },
+  "ai": {
+    "title": "Pedir ajuda a uma IA",
+    "locked": "Disponível depois de começar o exercício: escreva sua previsão e clique em “Começar exercício”. Aí o site monta um pedido com o contexto certo para você colar no ChatGPT, Gemini, Claude ou outra IA, e ajuda a verificar a resposta.",
+    "intro": "Use a IA que quiser (ChatGPT, Gemini, Claude…), gratuita ou paga. O site não envia nada: ele monta o pedido com o contexto certo e, na volta, ajuda você a verificar e registrar o que aproveitou.",
+    "summary": "Montar o pedido, colar a resposta e verificar",
+    "modesLegend": "1. O que você quer da IA",
+    "modes": {
+      "hint": {
+        "label": "Próxima dica",
+        "description": "Só a próxima pista, sem a solução.",
+        "ask": "Me dê só a próxima pista, em uma ou duas frases. Se eu precisar de mais, eu peço a seguinte."
+      },
+      "error": {
+        "label": "Explicar um erro",
+        "description": "O que a mensagem significa e onde olhar.",
+        "ask": "Explique o que essa mensagem significa, qual etapa ou mecanismo a produz e onde eu devo olhar, sem corrigir o código por mim."
+      },
+      "review": {
+        "label": "Revisar minha tentativa",
+        "description": "Lacunas na previsão e no que tentei.",
+        "ask": "Revise minha previsão e o que já tentei. Aponte o que está errado ou faltando e por quê, sem reescrever tudo por mim."
+      },
+      "quiz": {
+        "label": "Me fazer perguntas",
+        "description": "Treino socrático antes da revisão.",
+        "ask": "Me faça 3 perguntas sobre este tópico, uma por vez, esperando minha resposta antes da próxima. Corrija cada resposta explicando o porquê."
+      }
+    },
+    "otherTool": "Outra",
+    "output": "Saída ou erro (opcional)",
+    "outputPlaceholder": "Cole a mensagem de erro ou a saída do comando",
+    "promptLabel": "Prompt",
+    "copy": "Copiar prompt",
+    "promptAria": "Prompt para copiar",
+    "foundationsHint": "Etapa de fundamentos: o pedido proíbe solução pronta. Se a IA entregar mesmo assim, não use como evidência.",
+    "appliedHint": "Etapa de aplicação: a IA pode sugerir código, mas você continua dono da validação.",
+    "recordForm": "Registrar uso da IA",
+    "step2": "2. Traga a resposta",
+    "tool": "Onde você perguntou",
+    "excerpt": "Trecho da resposta que você usou",
+    "excerptPlaceholder": "Cole só a parte que ajudou, não a resposta inteira",
+    "understood": "Com suas palavras, o que você entendeu",
+    "understoodPlaceholder": "Explique sem copiar a resposta",
+    "checkLegend": "3. Verifique antes de confiar",
+    "howVerified": "Como você verificou",
+    "howVerifiedPlaceholder": "Ex.: rodei gcc -c soma.c e o erro sumiu; conferi na seção 3.2 do manual",
+    "tooLong": "O registro de IA desta tentativa está cheio. Registre este uso na evidência ou comece uma nova tentativa.",
+    "recorded": "Uso registrado na tentativa.",
+    "record": "Registrar uso da IA",
+    "checklist": {
+      "ran": "Rodei ou testei e o resultado confere",
+      "source": "Conferi numa fonte da lição ou na documentação oficial",
+      "explain": "Consigo explicar sem olhar a resposta",
+      "noSolution": "A resposta não entregou a solução pronta do exercício",
+      "readLines": "Li e entendi cada linha que vou usar"
+    },
+    "prompt": {
+      "intro": "Estou estudando ciência da computação e quero ajuda com método, não a resposta pronta.",
+      "context": "## Contexto",
+      "topic": "- Tópico: {topic} (etapa {order}: {stage})",
+      "objective": "- Objetivo do tópico: {objective}",
+      "exercise": "- Exercício: {exercise}",
+      "prediction": "- Minha previsão: {prediction}",
+      "notes": "- O que já tentei: {notes}",
+      "output": "## Saída ou erro",
+      "want": "## O que eu quero",
+      "rules": "## Regras",
+      "ruleFoundations": "- Não me dê a solução completa nem o código pronto do exercício: estou praticando essa habilidade.",
+      "ruleApplied": "- Pode sugerir código, mas explique cada parte; eu vou revisar e testar antes de usar.",
+      "language": "- Responda em português do Brasil, mantendo os termos técnicos em inglês.",
+      "unsure": "- Se não tiver certeza de algo, diga.",
+      "end": "## No final da resposta",
+      "verify": "1. Como eu posso verificar o que você disse por conta própria (um comando para rodar, um teste ou a seção da documentação oficial).",
+      "uncertain": "2. O que na sua resposta é menos seguro ou pode variar (versão, sistema, compilador)."
+    },
+    "entry": {
+      "heading": "### IA: {mode} ({tool}, {date})",
+      "request": "**Pedido:** {mode}, com prompt montado pelo site.",
+      "requestWithOutput": "**Pedido:** {mode}, com prompt montado pelo site; saída enviada: `{output}`.",
+      "excerpt": "**Trecho usado:**",
+      "understood": "**O que entendi:** {text}",
+      "verification": "**Verificação:**",
+      "howVerified": "**Como verifiquei:** {text}"
+    }
+  },
+  "selfLevels": {
+    "0": {
+      "title": "Ainda não comecei",
+      "description": "Não tive contato com o tema."
+    },
+    "1": {
+      "title": "Reconheço",
+      "description": "Sei do que se trata, mas não conseguiria explicar sem consultar."
+    },
+    "2": {
+      "title": "Explico",
+      "description": "Consigo explicar o mecanismo com minhas palavras e dar um exemplo."
+    },
+    "3": {
+      "title": "Implemento",
+      "description": "Consigo implementar ou investigar sozinho(a) e interpretar o resultado."
+    },
+    "4": {
+      "title": "Depuro e ensino",
+      "description": "Consigo diagnosticar falhas, prever casos-limite e ensinar a outra pessoa."
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "documentTitle": "Revisão: {title}",
+  "breadcrumb": {
+    "team": "Time",
+    "review": "Revisão"
+  },
+  "requestedBy": "Pedida por {name} em {date}",
+  "reviewer": "Revisora/revisor: {name}",
+  "claim": "Assumir revisão",
+  "question": {
+    "label": "Pergunta",
+    "prefix": "Pergunta:"
+  },
+  "evidence": {
+    "title": "Evidência",
+    "aiAssistance": "Assistência de IA registrada:"
+  },
+  "feedback": {
+    "title": "Feedback",
+    "empty": "Ainda sem feedback."
+  },
+  "closed": "Este pedido foi encerrado.",
+  "form": {
+    "reply": "Responder",
+    "give": "Dar feedback",
+    "requesterHint": "Responda às perguntas da revisão. Quem pede a revisão não aprova o próprio trabalho.",
+    "verdict": "Veredito",
+    "verdicts": {
+      "comment": "Comentar",
+      "changes_requested": "Pedir mudanças",
+      "accepted": "Aprovar"
+    },
+    "reviewerHint": "Examine raciocínio, invariantes e se a evidência sustenta as conclusões.",
+    "label": "Seu feedback",
+    "placeholder": "O que está bom, o que falta e uma pergunta para a pessoa pensar",
+    "send": "Enviar feedback"
+  },
+  "close": {
+    "title": "Encerrar pedido",
+    "confirmText": "Tem certeza? Encerrar o pedido fecha esta revisão: ninguém poderá enviar feedback depois.",
+    "confirm": "Confirmar",
+    "cancel": "Cancelar",
+    "hint": "Encerre quando a conversa terminou. O histórico de feedback continua visível.",
+    "action": "Encerrar pedido"
+  }
+}

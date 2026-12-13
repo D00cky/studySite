@@ -1,0 +1,64 @@
+# Overlay EN de content/languages/concepts/io-resources.yaml. Código, comando e saída não se traduzem.
+# Rascunho de agente: draft até revisão humana.
+id: io-resources
+title: "I/O and resources: buffers, closing and guaranteed release"
+mechanism: |
+  An open file is an **operating system resource** (a descriptor), not just memory: the number of descriptors per process is limited, and the garbage collector does not know when you are done with one. Two mechanisms show up in every language:
+
+  - **In-process buffer**: writing to a `FILE*`, a `BufferedWriter` or the file returned by Python's `open()` keeps the bytes in the process's memory. The kernel only receives them on a `flush`, on a `close`, or when the buffer fills up. Until then, another program (or a `stat`) sees a smaller file, and a process crash loses the data.
+  - **Guaranteed release**: the resource has to be closed on every exit from the block, including through an exception. C does it by hand (`goto` to the cleanup code); Java has `try-with-resources`; Python has `with`; JavaScript has `try/finally` and, in Node 24, also `using`. All of them close in **reverse order** of opening.
+
+  The examples only write to `/tmp`. None of them proves durability: after `close`, the data is in the kernel, not necessarily on disk (that requires `fsync`).
+
+  Experiment: predict the file size after each write operation and the order of the open and close messages when an error happens in the middle.
+compareQuestions:
+  - >-
+    After writing `linha 1` without a flush, the file has 0 bytes in C, Java and Python, but 8 bytes with `writeSync` in Node. Where are the bytes in each case?
+  - >-
+    In which order are resources closed by `try-with-resources`, `with`, `ExitStack` and `using`, and does the `catch`/`except` run before or after the closing?
+  - >-
+    If closing also fails during an exception, what happens to each error in Java (suppressed) and in Python (`__context__`)?
+  - >-
+    What happens to a descriptor left open in each language? When, if ever, is it closed?
+languages:
+  c:
+    semantics: >-
+      `FILE*` (stdio) keeps an in-process buffer: regular files are fully buffered, and the `write(2)` only happens on `fflush`, on `fclose`, or when the buffer is full.
+      `fclose` flushes and releases the descriptor, and can fail (a full disk, for example). There are no destructors or `finally`: the pattern is to centralize the release at the end
+      of the function and jump there with `goto` from each error path.
+    pitfall: >-
+      Returning in the middle of the function on an error path and forgetting `fclose` (a descriptor leak). Ignoring the return value of `fclose` and losing a write error
+      that only shows up in the final flush. Mixing `printf` with `write(2)` on the same descriptor and seeing the output out of order.
+  java:
+    semantics: >-
+      `try-with-resources` calls `close()` on each declared `AutoCloseable`, in reverse order, on every exit from the block and before the `catch`/`finally` of the same `try`.
+      If the body throws and `close` also throws, the exception from `close` is attached as *suppressed* (`getSuppressed()`) and the body's exception wins. `BufferedWriter` accumulates
+      8192 characters before writing. `Files.lines` returns a `Stream` that holds an open descriptor and also needs a `try`.
+    pitfall: >-
+      Forgetting to `close` a `BufferedWriter`: the end of the file stays in the buffer and is lost when the program exits. Relying on the garbage collector to close files:
+      there is no guarantee of when (or whether) that happens.
+  javascript:
+    semantics: >-
+      The `*Sync` functions of the `fs` module call the operating system directly, with no in-process buffer: each `writeSync` is a `write(2)`. Streams (`createWriteStream`)
+      queue the data and write it later, on libuv's thread pool; `write()` returns immediately, and the bytes are only guaranteed to be in the file after the `finish` event.
+      Guaranteed closing is `try/finally`; numeric descriptors are not closed by the garbage collector.
+    pitfall: >-
+      Reading the file right after `stream.write()` or `end()`, without waiting for `finish`, and finding incomplete content. Using a descriptor after closing it:
+      you get `EBADF` or, worse, you write to another file that reused the same number.
+  typescript:
+    semantics: >-
+      The runtime is Node's. The `using` declaration (Explicit Resource Management, supported by Node 24 and by `tsc`) calls `[Symbol.dispose]()` when the block exits,
+      on every exit and in reverse order of declaration, like `try-with-resources`. The `Disposable` type makes `tsc` require the object to have that method.
+      `await using` does the same with `[Symbol.asyncDispose]()`.
+    pitfall: >-
+      The type system does not track resources: creating a `Disposable` with `const` instead of `using` compiles without warning, and it is never closed. `using` only applies to
+      the block where it appears; returning the resource out of it hands over an object that has already been disposed.
+  python:
+    semantics: >-
+      `open()` returns an object with an in-process buffer; the bytes go to the kernel on `flush`, on `close`, or when the buffer is full. `with` calls `__enter__` and guarantees
+      `__exit__` on every exit, passing it the exception (if any); returning `True` from `__exit__` swallows the exception. Several managers in one `with`, and `ExitStack`,
+      close in reverse order. In CPython, reference counting usually closes a forgotten file as soon as it has no references left, but the language does not guarantee it.
+    pitfall: >-
+      Opening without `with` and counting on automatic closing: it works in CPython by accident and fails in other implementations (PyPy) or with reference cycles.
+      An `__exit__` that returns `True` by accident (the result of a comparison, for example) and swallows every exception.
+review: {status: draft}

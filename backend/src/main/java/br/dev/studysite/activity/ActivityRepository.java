@@ -67,10 +67,12 @@ public class ActivityRepository {
         return jdbc.sql("""
                 UPDATE exercise_attempt SET
                   prediction = coalesce(?, prediction), notes = coalesce(?, notes),
-                  ai_assistance = coalesce(?, ai_assistance), status = coalesce(?, status), updated_at = now()
+                  ai_assistance = coalesce(?, ai_assistance), status = coalesce(?, status), updated_at = now(),
+                  -- carimba só a transição para 'submitted'; salvar notas depois não muda o envio
+                  submitted_at = CASE WHEN ? = 'submitted' AND status <> 'submitted' THEN now() ELSE submitted_at END
                 WHERE id = ? AND user_id = ?
                 RETURNING """ + " " + ATTEMPT_COLS)
-                .params(prediction, notes, aiAssistance, status, id, userId).query(Attempt.class).optional();
+                .params(prediction, notes, aiAssistance, status, status, id, userId).query(Attempt.class).optional();
     }
 
     public Optional<Attempt> findAttempt(UUID userId, UUID id) {

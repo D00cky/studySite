@@ -1,0 +1,8 @@
+# Fixture do self-test: laço infinito precisa ser cortado pelo timeout.
+id: demo-timeout
+languages:
+  javascript:
+    example: examples/demo-timeout/javascript/main.js
+    run: node main.js
+    expectedOutput: |
+      nunca

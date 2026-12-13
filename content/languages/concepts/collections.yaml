@@ -1,0 +1,104 @@
+id: collections
+title: 'Coleções: array, lista dinâmica e mutabilidade'
+mechanism: |
+  Quase toda coleção sequencial é construída sobre um **bloco contíguo de memória**. Um *array fixo* é só esse bloco: o tamanho é definido na criação e o acesso por índice é O(1). Uma *lista dinâmica* é um bloco com folga (**capacidade** ≥ **tamanho**). Quando ele enche, a lista aloca um bloco maior (tipicamente de 1,5 a 2 vezes o anterior), copia tudo e libera o antigo, o que torna o `append` O(1) amortizado.
+
+  Duas perguntas separam as linguagens:
+
+  - **o que a coleção guarda**: os próprios valores (array de `int` em C, `int[]` em Java, typed arrays em JS) ou referências para objetos (listas Java, `Array` JS, `list` Python);
+  - **o que "imutável" quer dizer**: a coleção não muda de tamanho, os slots não mudam, ou os objetos referenciados também não mudam. Quase sempre vale só para o primeiro nível.
+
+  Experimento: antes de rodar, preveja em que momentos o exemplo em C realoca e qual é o conteúdo final de cada coleção nos outros exemplos.
+topics: [dynamic-arrays, c-arrays-structs]
+compareQuestions:
+  - O que acontece ao escrever fora dos limites em C, em Java, num `Array` JS e num `Uint8Array`? Quem detecta, e quando?
+  - O que impedem uma tupla Python, uma `List.of` Java, um `Object.freeze` JS e um `readonly number[]` TS? Em que momento (compilação ou execução)?
+  - Por que realocar a lista dinâmica invalida ponteiros para os elementos em C, mas não referências em Java ou Python?
+  - Em quais exemplos duas coleções compartilham elementos sem que isso apareça no código?
+languages:
+  c:
+    semantics: >-
+      Um array é um bloco contíguo de elementos do próprio tipo, e o tamanho fixo faz parte do tipo (`int[4]`). Não há checagem de limites
+      nem lista dinâmica na biblioteca padrão: ela é feita à mão com `malloc`/`realloc`, guardando tamanho e capacidade. `realloc` pode mover o bloco para outro endereço.
+    pitfall: >-
+      Guardar um ponteiro para um elemento e depois fazer um `push`: se o `realloc` mover o bloco, o ponteiro antigo aponta para memória liberada.
+      Escrever `v = realloc(v, n)`, que perde o bloco original (vazamento) quando o `realloc` falha e devolve `NULL`.
+    example: examples/collections/c/main.c
+    run: cc -std=c17 -Wall -Wextra -o /tmp/main main.c && /tmp/main
+    expectedOutput: |
+      fixo: 4 elementos, fixo[3] = 0
+        realocou: cap=1
+        realocou: cap=2
+        realocou: cap=4
+        realocou: cap=8
+      len=5 cap=8 ultimo=40
+  java:
+    semantics: >-
+      `int[]` e `String[]` são objetos de tamanho fixo, com checagem de limites na execução (`ArrayIndexOutOfBoundsException`). Arrays são covariantes
+      (um `String[]` é um `Object[]`), e o tipo real é checado em cada escrita. `ArrayList` é uma lista dinâmica sobre um array interno de referências.
+      Há três graus de imutabilidade: `List.of` e `List.copyOf` são imutáveis; `Arrays.asList` tem tamanho fixo e repassa as escritas para o array;
+      `Collections.unmodifiableList` é uma visão somente leitura de uma lista que ainda pode mudar.
+    pitfall: >-
+      Tratar `Arrays.asList` como uma lista independente: `add` lança `UnsupportedOperationException`, e `set` altera o array original.
+      Confiar que uma lista imutável protege os objetos mutáveis guardados nela.
+    example: examples/collections/java/Main.java
+    run: java Main.java
+    expectedOutput: |
+      array: fora dos limites
+      covariancia: ArrayStoreException
+      ArrayList: [1, 2, 3]
+      List.of: imutavel
+      base[0] apos visao.set: z
+      asList.add: tamanho fixo
+      copia: [z, b], visao: [z, y]
+  javascript:
+    semantics: >-
+      `Array` é uma lista dinâmica (na especificação, um objeto com chaves numéricas e `length`): cresce sozinho, aceita buracos, tem `length` gravável
+      e guarda valores de qualquer tipo. Os typed arrays (`Uint8Array`, `Float64Array`...) são o array fixo: tamanho e tipo de elemento fixos,
+      valores convertidos na escrita e escritas fora dos limites ignoradas. Vários métodos clássicos mutam o próprio array (`sort`, `reverse`, `splice`);
+      `toSorted`, `toReversed` e `toSpliced` devolvem cópias.
+    pitfall: >-
+      `[10, 9, 1].sort()` ordena como texto (`[1, 10, 9]`) e muta o array original. `Object.freeze` é raso, e `const` não congela nada.
+    example: examples/collections/javascript/main.js
+    run: node main.js
+    expectedOutput: |
+      length: 7 | 4 in a: false | a[4]: undefined
+      apos length = 2: [ 1, 2 ]
+      sort(): [ 1, 10, 9 ] | mesmo array: true
+      toSorted((x, y) => x - y): [ 1, 9, 10 ]
+      freeze raso: [ 80, 443 ]
+      Uint8Array: [ 5, 0 ] | length: 2
+  typescript:
+    semantics: >-
+      Na execução, tudo é o `Array` do JavaScript. O compilador acrescenta tuplas (tamanho e tipo por posição) e `readonly T[]`, `ReadonlyArray<T>` e `ReadonlyMap`,
+      que removem os métodos de escrita **do tipo**, não do objeto. Por padrão, `v[i]` tem o tipo do elemento mesmo fora dos limites;
+      a opção `noUncheckedIndexedAccess` muda esse tipo para `T | undefined`.
+    pitfall: >-
+      Confiar no tipo de um acesso por índice (`v[10]` é `number` para o compilador e `undefined` na execução) ou num `readonly`
+      que uma asserção (`as number[]`) ou outro alias contorna.
+    example: examples/collections/typescript/main.ts
+    run: node main.ts
+    expectedOutput: |
+      portas: 80,443,8080
+      par: http 80 | Array.isArray: true
+      v[10]: undefined | x + 1: NaN
+      Map size: 2 | get(chave): a
+      visao.size apos m.clear(): 0
+  python:
+    semantics: >-
+      `list` é um array dinâmico de **referências**: cresce com folga, e `append` é O(1) amortizado. `tuple` é uma sequência imutável de referências.
+      A imutabilidade é rasa: uma tupla não troca os objetos que guarda, mas esses objetos podem mudar. Fatiar uma `list` (`xs[:]`) cria uma lista nova
+      com os mesmos elementos (cópia rasa).
+    pitfall: >-
+      `[[0] * n] * m` cria `m` referências para a **mesma** lista interna. `t[1] += [4]` numa tupla muta a lista interna e depois lança `TypeError`.
+      Remover itens de uma lista enquanto se itera sobre ela pula elementos.
+    example: examples/collections/python/main.py
+    run: python3 main.py
+    expectedOutput: |
+      list: [1, 2, 3]
+      [[0]*2]*2 depois de grade[0][0] = 9: [[9, 0], [9, 0]]
+      compreensao: [[9, 0], [0, 0]]
+      tupla com lista dentro: (1, [2, 3])
+      t[1] += [4] lancou TypeError, mas t = (1, [2, 3, 4])
+      orig: [[1, 99], [2]] | fatia is orig: False
+      remover durante iteracao: [4, 7]

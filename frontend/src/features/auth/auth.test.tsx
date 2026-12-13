@@ -82,19 +82,21 @@ describe('estrutura do app', () => {
     renderApp('/')
     expect(await screen.findByRole('link', { name: 'Pular para o conteúdo' })).toHaveAttribute('href', '#conteudo')
     const nav = screen.getByRole('navigation', { name: 'Principal' })
-    for (const name of ['Início', 'Roadmap', 'Recursos', 'Projetos', 'Time', 'Meu registro', 'Como estudamos']) {
+    for (const name of ['Início', 'Roadmap', 'Cursos', 'Recursos', 'Projetos', 'Progresso', 'Histórico', 'Time', 'Como estudamos']) {
       expect(nav).toContainElement(screen.getByRole('link', { name }))
     }
   })
 
-  it('usa tema escuro por padrão e permite alternar para o claro', async () => {
+  it('usa o tema claro por padrão (sem preferência nem tema do sistema) e permite alternar para o escuro', async () => {
+    localStorage.removeItem('studysite-theme')
     server.use(...signedIn())
     const { user } = renderApp('/')
-    const toggle = await screen.findByRole('button', { name: 'Usar tema claro' })
-    expect(document.documentElement.dataset.theme).toBe('dark')
-    await user.click(toggle)
+    const toggle = await screen.findByRole('button', { name: 'Usar tema escuro' })
     expect(document.documentElement.dataset.theme).toBe('light')
-    expect(screen.getByRole('button', { name: 'Usar tema escuro' })).toBeInTheDocument()
+    await user.click(toggle)
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(screen.getByRole('button', { name: 'Usar tema claro' })).toBeInTheDocument()
+    localStorage.removeItem('studysite-theme')
   })
 
   it('mostra página de não encontrado para rotas desconhecidas', async () => {

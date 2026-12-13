@@ -1,5 +1,6 @@
 import type {
   ContinueView,
+  Course,
   Metrics,
   GroupDetail,
   Me,
@@ -15,21 +16,34 @@ export const me: Me = {
   email: 'lia@example.test',
   displayName: 'Lia',
   weeklyMode: 'compact',
+  locale: 'pt-BR',
   groups: [{ id: 'g1', name: 'Fundamentos', role: 'learner' }],
 }
 
+export const areas: Roadmap['areas'] = [
+  { id: 'cs', title: 'Ciência da Computação', description: 'Como a máquina e o software funcionam.' },
+  { id: 'se', title: 'Engenharia de Software', description: 'Construir e operar sistemas.' },
+  { id: 'cyber', title: 'Cybersecurity', description: 'Defesa e ataque autorizados.' },
+]
+
 export const roadmap: Roadmap = {
+  areas,
   stages: [
-    { id: 's01-tools', order: 1, kind: 'core', title: 'Ferramentas e execução', summary: 'Terminal e Git.', status: 'authored', dependsOn: [], mathThreads: [], crossCutting: [] },
-    { id: 's03-c-compilation', order: 3, kind: 'core', title: 'C e compilação', summary: 'Do fonte ao executável.', status: 'authored', dependsOn: ['s01-tools'], mathThreads: [], crossCutting: [] },
-    { id: 's07-operating-systems', order: 7, kind: 'core', title: 'Sistemas operacionais', summary: 'Processos e syscalls.', status: 'planned', dependsOn: ['s03-c-compilation'], mathThreads: [], crossCutting: [] },
-    { id: 'b-frontend', order: 101, kind: 'branch', title: 'Ramo: fundamentos de frontend', summary: 'HTML, CSS, JS.', status: 'planned', dependsOn: ['s01-tools'], mathThreads: [], crossCutting: [] },
+    { id: 's01-tools', order: 1, kind: 'core', title: 'Ferramentas e execução', summary: 'Terminal e Git.', area: 'cs', status: 'authored', dependsOn: [], mathThreads: [], crossCutting: [] },
+    { id: 's03-c-compilation', order: 3, kind: 'core', title: 'C e compilação', summary: 'Do fonte ao executável.', area: 'cs', status: 'authored', dependsOn: ['s01-tools'], mathThreads: [], crossCutting: [] },
+    { id: 's07-operating-systems', order: 7, kind: 'core', title: 'Sistemas operacionais', summary: 'Processos e syscalls.', area: 'cs', status: 'planned', dependsOn: ['s03-c-compilation'], mathThreads: [], crossCutting: [] },
+    { id: 'b-frontend', order: 101, kind: 'branch', title: 'Ramo: fundamentos de frontend', summary: 'HTML, CSS, JS.', area: 'se', status: 'planned', dependsOn: ['s01-tools'], mathThreads: [], crossCutting: [] },
+    // Red e Blue: ramos separados da área cyber, nunca dependem um do outro.
+    { id: 'b-red-team', order: 113, kind: 'branch', title: 'Ramo: ataque autorizado', summary: 'Escopo, IDOR e autenticação em lab local.', area: 'cyber', team: 'red', status: 'authored', dependsOn: ['s07-operating-systems'], mathThreads: [], crossCutting: [] },
+    { id: 'b-blue-team', order: 114, kind: 'branch', title: 'Ramo: detecção e resposta', summary: 'Logs, alertas e resposta a incidente.', area: 'cyber', team: 'blue', status: 'authored', dependsOn: ['s07-operating-systems'], mathThreads: [], crossCutting: [] },
   ],
   topics: [
     { id: 'terminal-shell', stage: 's01-tools', title: 'Terminal e shell', status: 'authored', objective: 'Usar o shell.', prerequisites: [], related: [] },
     { id: 'compilation-pipeline', stage: 's03-c-compilation', title: 'O pipeline de compilação', status: 'authored', objective: 'Separar cada etapa.', prerequisites: ['terminal-shell'], related: [] },
     { id: 'processes-syscalls', stage: 's07-operating-systems', title: 'Processos e syscalls', status: 'planned', objective: 'fork, exec e wait.', prerequisites: ['compilation-pipeline'], related: [] },
     { id: 'semantic-html-accessibility', stage: 'b-frontend', title: 'HTML semântico e acessibilidade', status: 'planned', objective: 'Estruturar páginas.', prerequisites: ['terminal-shell'], related: [] },
+    { id: 'idor-local-lab', stage: 'b-red-team', title: 'IDOR em lab local', status: 'authored', objective: 'Achar autorização por objeto quebrada.', prerequisites: ['processes-syscalls'], related: ['auth-log-triage'] },
+    { id: 'auth-log-triage', stage: 'b-blue-team', title: 'Triagem de logs de autenticação', status: 'authored', objective: 'Ler logs de login e separar ruído de ataque.', prerequisites: ['processes-syscalls'], related: ['idor-local-lab'] },
   ],
 }
 
@@ -190,4 +204,36 @@ export const emptyMetrics: Metrics = {
   byHour: Array(24).fill(0),
   byWeekday: Array(7).fill(0),
   topics: [],
+}
+
+/** Curso completo aberto, verificado, cobrindo o pipeline de compilação (etapa 3). */
+export const course: Course = {
+  id: 'cs50x',
+  title: 'CS50x: Introduction to Computer Science',
+  institution: 'Harvard',
+  platform: 'edx',
+  url: 'https://cs50.harvard.edu/x/',
+  altUrls: [],
+  language: 'en',
+  otherLanguages: [],
+  formats: ['video'],
+  access: 'open',
+  certificate: 'paid',
+  effort: '11 semanas, 10 a 20 horas por semana',
+  prerequisites: [],
+  stages: ['s03-c-compilation'],
+  topics: ['compilation-pipeline'],
+  units: [
+    { title: 'Week 1: C', url: 'https://cs50.harvard.edu/x/weeks/1/', topics: ['compilation-pipeline'] },
+    { title: 'Week 2: Arrays', topics: [] },
+  ],
+  why: 'C desde o primeiro dia, com problem sets corrigidos automaticamente.',
+  verification: { status: 'verified', checkedOn: '2026-12-01' },
+}
+
+/** Roadmap pedido em en sem nenhuma tradução: títulos e objetivos chegam em pt-BR, marcados `missing`. */
+export const roadmapMissingEn: Roadmap = {
+  ...roadmap,
+  stages: roadmap.stages.map((s) => ({ ...s, translation: { lang: 'en', status: 'missing' } })),
+  topics: roadmap.topics.map((t) => ({ ...t, translation: { lang: 'en', status: 'missing' } })),
 }

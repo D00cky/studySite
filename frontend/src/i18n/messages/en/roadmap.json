@@ -1,0 +1,64 @@
+{
+  "eyebrow": "CS, software engineering and security",
+  "title": "Roadmap",
+  "intro": "Stages, not months: move on when you can demonstrate what you learned. You can open any topic — if you're missing a foundation, the lesson shows where to start.",
+  "legend": "Legend",
+  "plannedLesson": "Planned lesson",
+  "next": "Next",
+  "nextSuggested": "suggested for you",
+  "filters": {
+    "search": "Search topics",
+    "searchPlaceholder": "grep pointer…",
+    "area": "Area",
+    "allAreas": "All areas",
+    "stage": "Stage",
+    "allStages": "All",
+    "authoredOnly": "Complete lessons only",
+    "view": "View",
+    "list": "List",
+    "trail": "Trail",
+    "graph": "Dependencies"
+  },
+  "topicCount_one": "{count} topic",
+  "topicCount_other": "{count} topics",
+  "groups": {
+    "core": "Core track",
+    "branch": "Optional branches"
+  },
+  "youAreHere": "You are here",
+  "overview": "Overview",
+  "demonstratedOf": "{demonstrated}/{total} demonstrated",
+  "details": "Details",
+  "detailsOf": "for {topic}",
+  "nodeLabel": "{topic} — {status}",
+  "nodePlanned": "planned lesson",
+  "trail": {
+    "label": "Core track trail",
+    "stageNumber": "Stage {order}: ",
+    "overview": " · overview"
+  },
+  "graph": {
+    "help": "Tab enters the graph; arrow keys move between topics (left and right switch stages); Enter or Space shows the dependencies.",
+    "label": "Dependency graph between topics",
+    "selected": "Selected topic",
+    "prerequisites": "Prerequisites",
+    "none": "None.",
+    "unlocks": "Unlocks",
+    "unlocksNone": "No topic depends directly on this one.",
+    "openTopic": "Open topic",
+    "empty": "Select a topic in the graph (click, or arrow keys + Enter) to see its dependencies."
+  },
+  "drawer": {
+    "close": "Close",
+    "closeHidden": "panel",
+    "stage": "Stage {order} · ",
+    "completeLesson": "Complete lesson",
+    "videos_one": "{count} video",
+    "videos_other": "{count} videos",
+    "whyItMatters": "Why it matters:",
+    "prerequisites": "Prerequisites",
+    "startWith": "Start with",
+    "openLesson": "Open lesson"
+  },
+  "areaTeam": "{area} · {team}"
+}

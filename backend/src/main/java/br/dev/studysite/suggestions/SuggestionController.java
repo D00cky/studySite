@@ -70,9 +70,9 @@ class SuggestionController {
     SuggestionRepository.Suggestion review(@AuthenticationPrincipal AppUser user, @PathVariable UUID id,
             @Valid @RequestBody ReviewInput b) {
         SuggestionRepository.Suggestion s = suggestions.find(id)
-                .orElseThrow(() -> ApiException.notFound("Sugestão não encontrada."));
+                .orElseThrow(() -> ApiException.notFound("Sugestão não encontrada.", "Suggestion not found."));
         if (access.role(s.groupId(), user.id()).isEmpty()) {
-            throw ApiException.notFound("Sugestão não encontrada.");
+            throw ApiException.notFound("Sugestão não encontrada.", "Suggestion not found.");
         }
         access.requireMentor(s.groupId(), user.id());
         suggestions.review(id, user.id(), b.status(), b.note());

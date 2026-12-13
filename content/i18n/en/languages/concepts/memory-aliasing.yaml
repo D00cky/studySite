@@ -1,0 +1,60 @@
+# Overlay EN de content/languages/concepts/memory-aliasing.yaml. Código, comando e saída não se traduzem.
+# Rascunho de agente: draft até revisão humana.
+id: memory-aliasing
+title: Memory and aliasing (references, copies and pointers)
+mechanism: |
+  A variable holds a value. When that value is an address (a pointer in C, a reference in the other languages), copying the variable copies the address, not the object. Both names become **aliases** of the same object, and a mutation made through one of them shows up through the other.
+
+  All five languages pass arguments **by value**. What differs is what that value is. In C, it can be an entire struct (which gets copied) or a pointer. In Java, JavaScript, TypeScript and Python, the value of an object is its reference, a model called *call by sharing*. That gives the rule that holds in all four: inside the function, **mutating** the object affects the caller, and **reassigning** the parameter does not.
+
+  A shallow copy (a new collection with the same elements) and a deep copy (everything duplicated) are explicit operations, never an effect of `=`.
+
+  Experiment: before running, draw boxes (variables) and arrows (references) for each line. Then check every line of the output against your drawing.
+compareQuestions:
+  - >-
+    In which language can a function make the caller see a different object, and not just the same object modified? Which mechanism makes that possible?
+  - >-
+    With `b = a`, why does `b += ["c"]` in Python change `a` when it is a list, but not when it is a tuple?
+  - >-
+    What exactly do `const` in JS and `Readonly<T>` in TS prevent? At what point (compile time or runtime), and through which access path?
+  - >-
+    What is duplicated when you copy a struct in C, and what is duplicated when you copy a JS object with spread?
+languages:
+  c:
+    semantics: >-
+      Every assignment and every argument pass copies bytes: a struct is copied whole, and a pointer copies only the address. Aliases exist only through explicit pointers (`&x`).
+      Arrays are the exception: as a parameter, an array decays to a pointer to its first element, so the function receives an alias, not a copy. Reassigning a pointer parameter changes only the local copy of the address.
+    pitfall: >-
+      Returning or storing the address of a local variable, which points to a stack area that stops being valid at `return`.
+      Or keeping two pointers to the same heap block and calling `free` through one of them: the other one dangles, and using it is undefined behavior.
+  java:
+    semantics: >-
+      Java passes everything by value; for objects, the value copied is the reference. Mutating the object through the parameter (`lista.add`) is visible to the caller,
+      and reassigning the parameter (`lista = new ArrayList<>()`) changes only the local copy. There are no pointers to variables and no pointer arithmetic,
+      and the garbage collector frees an object once no reachable reference points to it anymore.
+    pitfall: >-
+      Exposing an object's internal list (a `getItems()` that returns the field itself): the caller gets an alias and changes the state from outside.
+      It is also common to think that `new ArrayList<>(orig)` isolates the elements; it is a shallow copy.
+  javascript:
+    semantics: >-
+      As in Java, arguments are passed by value, and the value of an object is its reference (*call by sharing*). Primitives are immutable, so they never have an observable alias.
+      `const` prevents reassigning the name, not mutating the object. Spread (`{...o}`, `[...a]`) and `Object.assign` copy only the first level; `structuredClone` makes a deep copy.
+    pitfall: >-
+      Copying a piece of state with spread and then mutating a nested object: the change also shows up in the original (in React, this corrupts the previous state).
+      And thinking that `const` makes the object immutable.
+  typescript:
+    semantics: >-
+      Runtime behavior is JavaScript's. `readonly` and `Readonly<T>` restrict only **that access path**, and only at compile time: another, mutable alias changes the same object,
+      and the compiler accepts assigning a `Readonly<T>` to a mutable `T` variable. Immutability at runtime requires `Object.freeze`, which is shallow.
+    pitfall: >-
+      Treating `Readonly<T>` as a guarantee that the object does not change. It only stops *this* code from writing; the value it reads can still change,
+      because the object is shared with whoever holds a mutable alias.
+  python:
+    semantics: >-
+      Names are bound to objects. Assignment (`b = a`) and argument passing never copy; they only create one more reference. Mutating through the parameter is visible outside the function,
+      and rebinding the local name is not. `+=` depends on the type: on mutable objects (`list`), it calls `__iadd__` and mutates in place; on immutable ones (`tuple`, `int`, `str`),
+      it creates a new object and rebinds the name.
+    pitfall: >-
+      A mutable default argument (`def f(x, log=[])`): the default is evaluated once, when the function is defined, and the same list is shared by every call.
+      Use `None` as the default and create the list inside the function.
+review: {status: draft}

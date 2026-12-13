@@ -1,0 +1,41 @@
+{
+  "start": {
+    "label": "Start focus",
+    "verb": "Start",
+    "noun": "focus"
+  },
+  "kind": {
+    "focus": "Focus",
+    "break": "Break"
+  },
+  "tabTitle": "({time}) {kind} · StudySite",
+  "notice": {
+    "focusDone": "Block done: {count} min of focus.",
+    "breakDone": "Break's over.",
+    "focusStopped_one": "Block ended: {count} minute of focus counts toward your progress.",
+    "focusStopped_other": "Block ended: {count} minutes of focus count toward your progress.",
+    "breakStopped": "Break ended."
+  },
+  "sound": {
+    "label": "Sound when done",
+    "short": "Sound",
+    "rest": " when done"
+  },
+  "extend": "+5 min",
+  "stop": "End block",
+  "picker": {
+    "legend": "Block length",
+    "minutes": "{count} min",
+    "linkedTo": "Linked to: {title}",
+    "noTopic": "Open a topic first to link this time to it.",
+    "begin": "Start",
+    "cancel": "Cancel"
+  },
+  "next": {
+    "break": "5-minute break",
+    "oneMore": "One more block",
+    "backToFocus": "Back to focus",
+    "restartNote": "Leave a restart note",
+    "dismiss": "Dismiss notice"
+  }
+}

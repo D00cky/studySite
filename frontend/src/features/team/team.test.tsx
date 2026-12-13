@@ -89,6 +89,54 @@ describe('time — com grupo', () => {
     expect(await within(queue).findByRole('link', { name: 'Etapas do pipeline' })).toHaveAttribute('href', '/revisoes/r1')
   })
 
+  it('lista os seus pedidos de revisão com o status em texto', async () => {
+    setupGroup()
+    const mine: ReviewRequest = { ...review, id: 'r9', evidenceTitle: 'Minha CLI', requesterId: 'u-lia', requesterName: 'Lia', status: 'changes_requested' }
+    server.use(http.get('/api/me/review-requests', () => HttpResponse.json({ requested: [mine], toReview: [] } satisfies MyReviews)))
+    renderApp('/time')
+    const section = await screen.findByRole('region', { name: 'Seus pedidos de revisão' })
+    expect(await within(section).findByRole('link', { name: 'Minha CLI' })).toHaveAttribute('href', '/revisoes/r9')
+    expect(within(section).getByText('Mudanças pedidas')).toHaveClass('tag')
+  })
+
+  it('o status "Aguardando revisão" tem ícone além do texto', async () => {
+    setupGroup()
+    const mine: ReviewRequest = { ...review, id: 'r9', evidenceTitle: 'Minha CLI', requesterId: 'u-lia', requesterName: 'Lia' }
+    server.use(http.get('/api/me/review-requests', () => HttpResponse.json({ requested: [mine], toReview: [] } satisfies MyReviews)))
+    renderApp('/time')
+    const section = await screen.findByRole('region', { name: 'Seus pedidos de revisão' })
+    const tag = await within(section).findByText('Aguardando revisão')
+    expect(tag).toHaveClass('tag')
+    expect(tag.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+  })
+
+  it('seus pedidos de revisão mostram só os deste grupo', async () => {
+    setupGroup()
+    const here: ReviewRequest = { ...review, id: 'r9', evidenceTitle: 'Minha CLI', requesterId: 'u-lia', requesterName: 'Lia' }
+    const elsewhere: ReviewRequest = { ...here, id: 'r10', groupId: 'outro-grupo', evidenceTitle: 'Pedido em outro grupo' }
+    server.use(http.get('/api/me/review-requests', () => HttpResponse.json({ requested: [elsewhere, here], toReview: [] } satisfies MyReviews)))
+    renderApp('/time')
+    const section = await screen.findByRole('region', { name: 'Seus pedidos de revisão' })
+    expect(await within(section).findByRole('link', { name: 'Minha CLI' })).toBeInTheDocument()
+    expect(within(section).queryByRole('link', { name: 'Pedido em outro grupo' })).not.toBeInTheDocument()
+  })
+
+  it('seus pedidos de revisão mostram o erro quando a lista falha', async () => {
+    setupGroup()
+    server.use(http.get('/api/me/review-requests', () => HttpResponse.json({ detail: 'Falha ao carregar pedidos.' }, { status: 500 })))
+    renderApp('/time')
+    const section = await screen.findByRole('region', { name: 'Seus pedidos de revisão' })
+    expect(await within(section).findByRole('alert')).toBeInTheDocument()
+    expect(within(section).queryByText('Nenhum pedido de revisão ainda')).not.toBeInTheDocument()
+  })
+
+  it('sem pedidos próprios, explica como pedir revisão', async () => {
+    setupGroup()
+    renderApp('/time')
+    const section = await screen.findByRole('region', { name: 'Seus pedidos de revisão' })
+    expect(await within(section).findByText('Nenhum pedido de revisão ainda')).toBeInTheDocument()
+  })
+
   it('código de convite só aparece para mentores', async () => {
     setupGroup()
     renderApp('/time')
@@ -137,6 +185,15 @@ describe('time — com grupo', () => {
     expect(added).toEqual({ kind: 'want_help', body: 'Quero ajuda com realloc' })
   })
 
+  it('o corpo do sinal passa pelo markdown: crase vira código', async () => {
+    setupGroup()
+    server.use(http.get('/api/groups/g1/signals', () => HttpResponse.json([{ ...blocker, body: 'Segfault no `swap(a, b)`' }])))
+    renderApp('/time')
+    const region = await screen.findByRole('region', { name: 'Bloqueios e pedidos de ajuda' })
+    expect((await within(region).findByText('swap(a, b)')).tagName).toBe('CODE')
+    expect(region).not.toHaveTextContent('`')
+  })
+
   it('mostra progresso compartilhado por pessoa', async () => {
     setupGroup()
     renderApp('/time')
@@ -167,5 +224,34 @@ describe('time — com grupo', () => {
     expect(created).toEqual({ title: 'Casos-limite' })
     await screen.findByRole('heading', { level: 1, name: 'Casos-limite' })
     expect(router.state.location.pathname).toBe('/sessoes/ts2')
+  })
+})
+
+describe('time em inglês', () => {
+  it('título, sinais com plural e seções em inglês', async () => {
+    setupGroup(group, { locale: 'en' })
+    renderApp('/time')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Team: Fundamentos' })).toBeInTheDocument()
+    const signals = screen.getByRole('region', { name: 'Team signals' })
+    expect(signals).toHaveTextContent('1 open review')
+    expect(signals).toHaveTextContent('1 blocker')
+    expect(signals).toHaveTextContent('0 help requests')
+    expect(screen.getByRole('region', { name: 'Reviews waiting for you' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Your review requests' })).toBeInTheDocument()
+    const help = screen.getByRole('region', { name: 'Blockers and help requests' })
+    expect(await within(help).findByRole('button', { name: 'Mark as resolved' })).toBeInTheDocument()
+    expect(within(help).getAllByText('Blocker').length).toBeGreaterThan(0)
+    expect(screen.getByRole('region', { name: 'Team sessions' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Shared progress' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Members' })).toBeInTheDocument()
+  })
+
+  it('sem grupo: criar ou entrar, em inglês', async () => {
+    server.use(...signedIn({ groups: [], locale: 'en' }))
+    renderApp('/time')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Team' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Invite code')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Join group' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Create group' })).toBeInTheDocument()
   })
 })

@@ -1,0 +1,123 @@
+{
+  "title": "Time",
+  "titleWithGroup": "Time: {name}",
+  "groupSelect": "Grupo",
+  "asideLabel": "Grupo",
+  "signals": {
+    "title": "Sinais do time",
+    "summary": "{reviews} · {blockers} · {wantHelp} · {canHelp}",
+    "openReviews_one": "{count} revisão aberta",
+    "openReviews_other": "{count} revisões abertas",
+    "blockers_one": "{count} bloqueio",
+    "blockers_other": "{count} bloqueios",
+    "wantHelp_one": "{count} pedido de ajuda",
+    "wantHelp_other": "{count} pedidos de ajuda",
+    "canHelp_one": "{count} oferta de ajuda",
+    "canHelp_other": "{count} ofertas de ajuda"
+  },
+  "queue": {
+    "title": "Revisões esperando por você",
+    "empty": "Nada pendente.",
+    "claimedBy": "assumida por {name}"
+  },
+  "requests": {
+    "title": "Seus pedidos de revisão",
+    "emptyTitle": "Nenhum pedido de revisão ainda",
+    "emptyAction": "Escolher um tópico",
+    "emptyBody": "Registre uma evidência num tópico e use “Pedir revisão” para o grupo comentar.",
+    "with": "com {name}",
+    "unclaimed": "ninguém assumiu ainda"
+  },
+  "help": {
+    "title": "Bloqueios e pedidos de ajuda",
+    "kind": {
+      "blocker": "Bloqueio",
+      "want_help": "Quero ajuda",
+      "can_help": "Posso ajudar"
+    },
+    "resolve": "Marcar como resolvido",
+    "emptyTitle": "Nenhum sinal aberto",
+    "emptyBody": "Travou em algo ou pode ajudar alguém? Avise o time abaixo.",
+    "open": "Abrir um sinal",
+    "kindLabel": "Tipo de sinal",
+    "bodyLabel": "Descreva",
+    "bodyPlaceholder": "Ex.: travado no exercício de pipes; o filho não termina",
+    "send": "Enviar sinal"
+  },
+  "sessions": {
+    "title": "Sessões do time",
+    "emptyTitle": "Nenhuma sessão ainda",
+    "emptyBody": "Rotação de papéis: autor(a), desafiante, revisor(a), sintetizador(a). Marque a primeira abaixo.",
+    "new": "Nova sessão",
+    "titleLabel": "Título da sessão",
+    "agendaLabel": "Pauta (opcional)",
+    "agendaPlaceholder": "Ex.: revisar as evidências de pipes",
+    "create": "Criar sessão"
+  },
+  "projects": {
+    "title": "Projetos do grupo",
+    "milestones": "{done}/{total} marcos",
+    "contributions_one": "{count} contribuição",
+    "contributions_other": "{count} contribuições",
+    "startLabel": "Começar projeto",
+    "choose": "Escolha…",
+    "start": "Começar"
+  },
+  "shared": {
+    "title": "Progresso compartilhado",
+    "hint": "Mostra só evidências compartilhadas, revisões aprovadas e autoavaliações. Cada pessoa tem seu próprio progresso; trabalho em grupo não marca ninguém como proficiente.",
+    "nothing": "Nada compartilhado ainda."
+  },
+  "members": {
+    "title": "Membros",
+    "inviteCode": "Código de convite: {code}"
+  },
+  "suggestions": {
+    "title": "Sugestões de recursos",
+    "accept": "Aceitar",
+    "reject": "Recusar",
+    "hint": "Aceitar não publica o recurso: verifique o link e adicione-o em content/resources.yaml."
+  },
+  "noGroup": {
+    "body": "Você ainda não participa de um grupo. Crie um (você será mentor/a) ou entre com um código de convite."
+  },
+  "join": {
+    "codeLabel": "Código de convite",
+    "submit": "Entrar no grupo",
+    "nameLabel": "Nome do grupo",
+    "create": "Criar grupo",
+    "other": "Outro grupo"
+  },
+  "session": {
+    "breadcrumb": "Sessão",
+    "agenda": "Pauta",
+    "findings": "Achados",
+    "nextSteps": "Próximos passos",
+    "roles": {
+      "title": "Papéis",
+      "hint": "Cada participante implementa ou investiga algo e explica a própria contribuição.",
+      "empty": "Papéis ainda não distribuídos.",
+      "suggested": "Rotação sugerida: {list}",
+      "suggestedItem": "{role}: {name}",
+      "useSuggested": "Usar rotação sugerida",
+      "manual": "Distribuir papéis manualmente",
+      "manualForm": "Distribuir papéis",
+      "nobody": "Ninguém",
+      "save": "Salvar papéis"
+    },
+    "contribution": {
+      "label": "Sua contribuição como {role}",
+      "save": "Salvar contribuição",
+      "saved": "Contribuição salva."
+    },
+    "record": {
+      "title": "Registro da sessão",
+      "agendaPlaceholder": "- tópico 1\n- dúvida do time",
+      "findingsPlaceholder": "O que o time descobriu, com exemplos",
+      "findingsHint": "O que a evidência mostrou? Que casos-limite quebraram algo?",
+      "nextStepsPlaceholder": "- [ ] quem faz o quê até a próxima sessão",
+      "save": "Salvar registro da sessão",
+      "saved": "Registro salvo."
+    }
+  }
+}

@@ -1,0 +1,69 @@
+/* Cards de projeto. ------------------------------------------------------------------ */
+.project-group { margin-bottom: var(--space-6); }
+.card-grid { list-style: none; padding: 0; margin: var(--space-4) 0 0; display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
+.card-grid > li { display: flex; }
+.project-card { position: relative; flex: 1; display: flex; flex-direction: column; gap: var(--space-2); background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--accent-2); border-radius: var(--radius); padding: var(--space-3) var(--space-4); transition: border-color 0.15s, box-shadow 0.15s; }
+.project-card.track-build { border-top-color: var(--accent); }
+/* Direção B: o card levanta com sombra neutra; o brilho colorido fica só no botão primário. */
+.project-card:hover, .project-card:focus-within { border-color: var(--line); box-shadow: var(--shadow-2); }
+.project-card-file { margin: 0; font-size: var(--text-xs); color: var(--comment); }
+.project-card-title { margin: 0; font-size: 1.05rem; }
+.project-card-title::before { content: none !important; }
+.project-card-title a { color: var(--text); text-decoration: none; }
+.project-card-title a::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); }
+.project-card-title a:focus-visible { outline: none; }
+.project-card:has(a:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.project-card-question { margin: 0; color: var(--muted); font-size: 0.9rem; flex: 1; }
+.project-card .chip { font-size: var(--text-xs); color: var(--muted); }
+.chip-more { color: var(--comment); }
+.project-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-1); font-size: var(--text-xs); color: var(--comment); }
+
+/* Cards levantam no hover. */
+.project-card, .video-card, .trail-topic { transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease; }
+.project-card:hover, .video-card:hover { transform: translateY(-2px); }
+.trail-topic:hover:not(:disabled) { transform: translateX(2px); }
+
+/* Página do projeto: pergunta e CTA "Por onde começar". ------------------------------ */
+.project-question { font-weight: 500; }
+.project-start { margin-block: var(--space-5); }
+.project-start-actions { margin: 0; }
+.project-milestone-form { border-top: 1px solid var(--border); padding-top: var(--space-4); }
+.project-milestone-form > h3 { margin: 0; }
+
+/* Projeto do grupo. */
+.gp-milestone { justify-content: space-between; }
+.gp-milestone-status { width: auto; }
+.gp-contribution-form { margin-top: var(--space-5); }
+.gp-form-title { margin: 0; }
+
+/* Revisão. ------------------------------------------------------------------------- */
+.review-question { margin-top: var(--space-4); }
+.review-feedback-form { margin-top: var(--space-5); }
+/* Encerrar fica longe de "Enviar feedback", abaixo de um divisor, e pede confirmação inline. */
+.review-close { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.review-close-title { margin: 0 0 var(--space-2); font-size: var(--text-md); }
+.review-close > .hint { margin-bottom: var(--space-3); }
+.review-close-confirm { border: 1px solid var(--status-evidence-border); border-left: 3px solid var(--warn); background: var(--warn-soft); border-radius: var(--radius); padding: var(--space-3) var(--space-4); }
+.review-close-confirm > p { margin: 0 0 var(--space-3); }
+
+/* Tags de revisão (não são de progresso): ícone + texto + cor, como .status-warning/.status-accent
+   do mockup. As cores vêm de .tag-warning/.tag-accent/.tag-success em components.css. */
+.tag:has(> .review-icon) { padding-left: var(--space-2); }
+.review-icon { width: 0.95rem; height: 0.95rem; flex: none; }
+.review-icon .review-check { stroke: var(--surface); }
+
+/* Time. ---------------------------------------------------------------------------- */
+.team-header { justify-content: space-between; }
+.team-group-select { min-width: 14rem; }
+.team-flush { margin: 0; }
+.team-project-form { align-items: flex-end; }
+.team-project-select { flex: 1; min-width: 12rem; }
+.team-member { justify-content: space-between; }
+.team-invite { margin-top: var(--space-3); }
+.team-suggestion-actions { margin-top: var(--space-2); }
+.team-signal-body { margin: var(--space-1) 0; }
+.team-contribution-form { margin-top: var(--space-2); }
+.team-record-form { margin-top: var(--space-4); }
+/* Título do projeto com o selo de tradução ao lado. */
+.project-heading h1 { margin: 0; }
+.project-heading { margin-bottom: var(--space-2); }

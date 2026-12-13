@@ -1,0 +1,131 @@
+/* Roadmap, direção B "Caderno de estudo": folhas (--surface) com sombras --shadow-*,
+   estados com os tokens --status-<id>-*, espaçamento --space-* e mono só em código. */
+
+/* Legenda e marcadores ------------------------------------------------------------ */
+.next-marker { display: inline-flex; align-items: center; padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--highlight); color: var(--highlight-text); font-size: var(--text-xs); font-weight: 700; line-height: 1.6; }
+.topic-status { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-xs); font-weight: 600; white-space: nowrap; }
+.topic-status.status-not-started { color: var(--status-not-started-fg); }
+.topic-status.status-exploring { color: var(--status-exploring-fg); }
+.topic-status.status-practicing { color: var(--status-practicing-fg); }
+.topic-status.status-evidence { color: var(--status-evidence-fg); }
+.topic-status.status-demonstrated { color: var(--status-demonstrated-fg); }
+
+/* Trilha do roadmap -------------------------------------------------------------- */
+.trail-wrap { margin-top: var(--space-4); }
+.trail { list-style: none; padding: 0; margin: 0 0 var(--space-6); position: relative; }
+.trail::before { content: ""; position: absolute; top: 0; bottom: 0; left: 1.15rem; border-left: 2px dashed var(--line); opacity: 0.6; }
+.trail-branches::before { border-left-color: var(--border); opacity: 1; }
+.trail-branches-title { margin-top: var(--space-6); }
+.trail-stage { position: relative; padding-left: 3rem; margin-bottom: var(--space-6); }
+.trail-stage-node { position: relative; z-index: 1; display: flex; align-items: center; gap: var(--space-3); background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-3) var(--space-4); box-shadow: var(--shadow-1); }
+.trail-stage.branch .trail-stage-node { border-color: var(--border); box-shadow: none; }
+.trail-stage-node h3 { margin: 0; font-size: var(--text-base); }
+.trail-stage-meta { margin: var(--space-1) 0 0; font-size: var(--text-xs); color: var(--muted); }
+/* Número da etapa contornado: o único fundo sólido de --accent continua sendo o botão primário. */
+.trail-stage-num { flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--accent); border: 1px solid var(--line); font-family: var(--font-display); font-weight: 700; font-size: var(--text-base); }
+.trail-stage-node::before { content: ""; position: absolute; left: -2.3rem; top: 50%; width: 0.8rem; height: 0.8rem; transform: translateY(-50%); border-radius: 50%; background: var(--bg); border: 2px solid var(--line); }
+.trail-topics { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
+.trail-side { list-style: none; padding: 0 0 0 var(--space-4); margin: 0; display: grid; gap: var(--space-2); border-left: 1px dotted var(--line); }
+.trail-topic { width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-1) var(--space-2); text-align: left; font-family: var(--font); font-weight: 550; font-size: var(--text-sm); line-height: 1.3; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); }
+.trail-topic:hover:not(:disabled) { box-shadow: var(--shadow-2); }
+.trail-topic-meta { display: inline-flex; align-items: center; gap: var(--space-2); }
+.trail-topic.status-not-started { background: var(--surface); border-color: var(--status-not-started-border); }
+.trail-topic.status-exploring { background: var(--status-exploring-bg); border-color: var(--status-exploring-border); }
+.trail-topic.status-practicing { background: var(--status-practicing-bg); border-color: var(--status-practicing-border); }
+.trail-topic.status-evidence { background: var(--status-evidence-bg); border-color: var(--status-evidence-border); }
+.trail-topic.status-demonstrated { background: var(--status-demonstrated-bg); border-color: var(--status-demonstrated-border); }
+.trail-topic.planned { border-style: dashed; }
+.trail-topic.is-next { border-width: 2px; }
+.trail-topic.selected { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (min-width: 56rem) {
+  .trail::before { left: 50%; transform: translateX(-50%); }
+  .trail-stage { padding-left: 0; display: grid; align-items: center; column-gap: var(--space-6); grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem) minmax(0, 1fr); grid-template-areas: "left node right"; }
+  .trail-stage-node { grid-area: node; }
+  .trail-stage-node::before { display: none; }
+  .trail-topics { display: contents; }
+  .trail-side { position: relative; }
+  .trail-side.left { grid-area: left; justify-self: end; width: min(100%, 17rem); padding: 0 var(--space-4) 0 0; border-left: 0; border-right: 1px dotted var(--line); }
+  .trail-side.right { grid-area: right; justify-self: start; width: min(100%, 17rem); }
+  .trail-side.left::after, .trail-side.right::after { content: ""; position: absolute; top: 50%; width: var(--space-6); border-top: 1px dotted var(--line); }
+  .trail-side.left::after { right: calc(-1 * var(--space-6)); }
+  .trail-side.right::after { left: calc(-1 * var(--space-6)); }
+  .trail-side:empty { border: 0; }
+  .trail-side:empty::after { display: none; }
+}
+
+/* Painel lateral modal ------------------------------------------------------------ */
+/* O fundo esmaece com a própria cor da página (clareia no tema claro, escurece no escuro). */
+.drawer-backdrop { position: fixed; inset: 0; z-index: 40; background: color-mix(in srgb, var(--bg) 78%, transparent); }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 50; width: min(30rem, 100%); display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--border); box-shadow: var(--shadow-2); }
+.drawer-head { display: flex; justify-content: flex-end; padding: var(--space-3) var(--space-5) 0; }
+.drawer-body { flex: 1; overflow-y: auto; padding: var(--space-2) var(--space-5) var(--space-5); }
+.drawer-foot { padding: var(--space-3) var(--space-5); border-top: 1px solid var(--border); background: var(--surface); }
+.drawer-title { margin: var(--space-1) 0 0; font-size: var(--text-lg); }
+.drawer-objective { font-size: var(--text-base); font-weight: 550; }
+.drawer-start { margin: 0; }
+
+/* Lista do roadmap: etapas recolhidas, a atual aberta ------------------------------ */
+.stage-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-3); }
+details.stage-item { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-1); }
+details.stage-item.is-current { border-color: var(--line); border-left: 3px solid var(--accent); }
+details.stage-item > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-4); cursor: pointer; }
+.stage-header { flex: 1 1 16rem; display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; }
+.stage-header h3 { margin: 0; font-size: var(--text-md); }
+.here-marker { display: inline-flex; padding: 0 var(--space-2); border-radius: var(--radius-sm); border: 1px solid var(--accent); color: var(--accent); font-size: var(--text-xs); font-weight: 700; line-height: 1.6; }
+.stage-count { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--muted); white-space: nowrap; }
+/* Mini barra decorativa: o texto "X/Y demonstrados" ao lado é a informação. */
+.stage-meter { appearance: none; width: 4.5rem; height: 0.4rem; border: 0; border-radius: 999px; background: var(--track); overflow: hidden; }
+.stage-meter::-webkit-progress-bar { background: var(--track); border-radius: 999px; }
+.stage-meter::-webkit-progress-value { background: var(--bar); border-radius: 999px; }
+.stage-meter::-moz-progress-bar { background: var(--bar); border-radius: 999px; }
+.stage-summary { margin: 0; padding: var(--space-3) var(--space-4) 0; }
+.topic-list { list-style: none; padding: 0 var(--space-4) var(--space-2); margin: var(--space-2) 0 0; }
+.topic-list > li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-1) var(--space-4); padding: var(--space-2) 0; border-top: 1px solid var(--border); }
+.topic-list a { font-weight: 600; }
+.topic-list .objective { flex-basis: 100%; margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.topic-details { padding: var(--space-1) var(--space-2); font-size: var(--text-sm); }
+
+/* Grafo de dependências ------------------------------------------------------------ */
+.graph-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-1); }
+.graph-wrap svg { display: block; }
+.graph-node { cursor: pointer; }
+.graph-node rect { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; }
+.graph-node-title { fill: var(--text); font-size: var(--text-xs); font-weight: 550; }
+.graph-node-status { font-size: var(--text-xs); font-weight: 600; }
+.graph-node-next { fill: var(--highlight-text); font-size: var(--text-xs); font-weight: 700; }
+.graph-node.status-not-started rect { fill: var(--surface); stroke: var(--status-not-started-border); }
+.graph-node.status-exploring rect { fill: var(--status-exploring-bg); stroke: var(--status-exploring-border); }
+.graph-node.status-practicing rect { fill: var(--status-practicing-bg); stroke: var(--status-practicing-border); }
+.graph-node.status-evidence rect { fill: var(--status-evidence-bg); stroke: var(--status-evidence-border); }
+.graph-node.status-demonstrated rect { fill: var(--status-demonstrated-bg); stroke: var(--status-demonstrated-border); }
+.graph-node.status-not-started .graph-node-status { fill: var(--status-not-started-fg); }
+.graph-node.status-exploring .graph-node-status { fill: var(--status-exploring-fg); }
+.graph-node.status-practicing .graph-node-status { fill: var(--status-practicing-fg); }
+.graph-node.status-evidence .graph-node-status { fill: var(--status-evidence-fg); }
+.graph-node.status-demonstrated .graph-node-status { fill: var(--status-demonstrated-fg); }
+.graph-node.planned rect { stroke-dasharray: 4 3; }
+.graph-node.is-next rect { stroke-width: 2.2; }
+.graph-node.selected rect { stroke: var(--accent); stroke-width: 2.5; }
+.graph-node:focus-visible rect { stroke: var(--focus); stroke-width: 3; }
+.graph-node:focus { outline: none; }
+.graph-edge { stroke: var(--line); stroke-opacity: 0.55; fill: none; }
+.graph-arrow { fill: var(--line); }
+.graph-edge.highlight { stroke: var(--accent); stroke-opacity: 1; stroke-width: 2; }
+.graph-stage-label { fill: var(--muted); font-size: var(--text-xs); font-weight: 700; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-4); margin: 0; }
+.kv dt { color: var(--muted); font-size: var(--text-sm); }
+.kv dd { margin: 0; }
+
+/* Gaveta do roadmap desliza; fundo esmaece aos poucos (zerado por prefers-reduced-motion em base.css). */
+.drawer { animation: slide-in-right 0.28s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.drawer-backdrop { animation: fade-in 0.2s ease; }
+
+/* Áreas do roadmap (Ciência da Computação, Engenharia de Software, Cybersecurity) ------- */
+.area-group + .area-group { margin-top: var(--space-6); }
+.area-head { margin-bottom: var(--space-3); }
+.area-head h2 { margin: 0; }
+.area-description { margin: var(--space-1) 0 0; font-size: var(--text-sm); max-width: 70ch; }
+/* "Tronco comum" / "Ramos opcionais" dentro da área: rótulo discreto acima de cada lista. */
+.stage-group-label { margin: var(--space-4) 0 var(--space-2); font-size: var(--text-sm); font-weight: 600; color: var(--muted); }
+.trail-stage-area { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-1) 0 0; font-size: var(--text-xs); color: var(--muted); }
+.graph-area-label { fill: var(--muted); font-size: var(--text-xs); font-weight: 500; }

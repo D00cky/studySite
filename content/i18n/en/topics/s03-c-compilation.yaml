@@ -1,0 +1,376 @@
+# Overlay EN de content/topics/s03-c-compilation.yaml (Etapa 3 — C e compilação).
+# Só campos traduzíveis; listas na mesma contagem e ordem do original. Rascunho de agente: draft até revisão humana.
+# Nomes de arquivos, funções e macros de laboratório foram traduzidos de forma consistente dentro de cada tópico
+# (soma → add/sum, QUADRADO → SQUARE, sem_main.c → no_main.c); flags e comandos ficam iguais.
+
+- id: c-types-functions
+  title: Types, variables and functions in C
+  objective: Write C programs with explicit types and functions, explaining declaration, definition, pass-by-value parameters and return values.
+  whyItMatters: C exposes what higher-level languages hide (type sizes, copies of values, implicit conversions). That clarity helps you understand Java, JavaScript and the operating system itself.
+  explanation: |
+    In C, every value has a **type** that defines how many bytes it takes and how its bits are interpreted. `int`, `long`, `char`, `double` and the fixed-width types from `<stdint.h>` (`int32_t`, `uint8_t`) are the most common. `sizeof(type)` tells you the size on your platform.
+
+    A **declaration** tells the compiler that something exists and what its type is (`int add(int a, int b);`). A **definition** provides the body. The compiler must see the declaration before the use; that is why headers exist.
+
+    Parameters are passed **by value**: the function receives a copy. Changing the parameter does not change the caller's variable. The return value of `main` becomes the process's exit code.
+
+    Implicit conversions happen silently: `int x = 3.9;` stores 3. Always compile with `-Wall -Wextra` so the compiler points out these traps.
+  misconceptions:
+    - claim: int is always 32 bits.
+      correction: The standard only guarantees a minimum. Use `sizeof` or the `<stdint.h>` types when the size matters.
+    - claim: A function changes the variable it received as an argument.
+      correction: It receives a copy. To change the original, you have to pass a pointer.
+    - claim: The return value of main is useless.
+      correction: It becomes the exit code that the shell and scripts use to decide success or failure.
+  exercise:
+    title: Command-line calculator
+    prediction: Before running it, write down what `./calc 7 / 2` will print if the division uses `int`.
+    steps:
+      - Write `calc.c` with functions `add`, `subtract`, `multiply` and `divide`, declared before `main` and defined after it.
+      - Read the operands from `argv` with `strtol` and the operator as a string.
+      - Return 0 on success, 1 on incorrect usage and 2 on division by zero.
+      - Compile with `gcc -Wall -Wextra -std=c17 -o calc calc.c` and fix every warning.
+      - Test the exit codes with `echo $?`.
+    checks:
+      - There are no compiler warnings.
+      - Each error case returns a different, documented exit code.
+  experiment:
+    title: The compiler as an ally
+    steps:
+      - Remove the declaration of one of the functions and compile again. Read the warning or error.
+      - Pass a `double` to a function that expects an `int` and observe the warning with `-Wconversion`.
+      - Print the `sizeof` of `char`, `int`, `long`, `long long`, `float`, `double` and a pointer.
+    observe:
+      - The compiler messages for the missing declaration and the conversion.
+      - The sizes of the types on your machine.
+  reflectionQuestions:
+    - Why does the compiler need to know the signature before the call?
+    - What does "pass by value" mean, and how would you work around it?
+    - How would the calculator's exit code help in a script?
+  completionCriteria:
+    - The calculator compiles without warnings under -Wall -Wextra and handles invalid input.
+    - Explains declaration versus definition using their own code.
+    - Demonstrates pass by value with an example that shows the copy.
+  evidencePrompts:
+    - A link to the repository or the calculator's code, and the output of the error cases with `echo $?`.
+    - The list of warnings the compiler gave and how you resolved them.
+  firstAction: Write a `hello.c` whose `main` returns 3 and confirm it with `echo $?`.
+  kit:
+    - term: "gcc -Wall -Wextra -std=c17 -o prog prog.c"
+      use: "Compile with warnings on and fix each warning before running."
+    - term: "./prog; echo $?"
+      use: "Run the program and see the exit code that `main` returned (0 = success)."
+    - term: "int add(int a, int b);"
+      use: "Declare the prototype before `main` so the compiler knows the signature before the call."
+    - term: "sizeof(type) / int32_t, uint8_t"
+      use: "Check a type's real size and pin the width with `<stdint.h>` when it matters."
+    - term: "strtol(argv[1], &end, 10)"
+      use: "Convert command-line text to a number and detect invalid input through the `end` pointer."
+  deepDive:
+    - title: Undefined behavior and optimizations
+      why: When a program works at -O0 and breaks at -O2, or when reviewing security-critical C code.
+    - title: Integer promotion rules and the usual conversions
+      why: When mixing signed and unsigned values, or types of different sizes, in comparisons and bit arithmetic.
+    - title: A strict warning set (-Wconversion, -Wshadow, -Werror)
+      why: When setting up a project's build or CI in which warnings must block the merge.
+  review: {status: draft}
+
+- id: c-arrays-structs
+  title: Arrays and structs
+  objective: Organize data with arrays and structs, explaining their memory layout and what happens when an array is passed to a function.
+  whyItMatters: Database records, network packets and kernel data structures are structs. Knowing how arrays and structs occupy memory explains padding, expensive copies and why out-of-bounds indices corrupt data.
+  explanation: |
+    An **array** is a contiguous sequence of elements of the same type. `int v[5]` reserves `5 * sizeof(int)` consecutive bytes. C **does not check bounds**: `v[5]` accesses memory that does not belong to the array, and the result is undefined.
+
+    When you pass an array to a function, it "decays" into a pointer to its first element. The function does not know the size; that is why C functions take the size as a separate parameter.
+
+    A **struct** groups fields of different types. The compiler may insert **padding** between fields to align them, so `sizeof(struct)` can be larger than the sum of the fields. Structs are copied in full when passed by value.
+  misconceptions:
+    - claim: C warns me when I access an index outside the array.
+      correction: Not at run time. Tools like AddressSanitizer help detect it.
+    - claim: sizeof(array) inside the function gives the size of the array.
+      correction: Inside the function the parameter is a pointer; sizeof returns the size of the pointer.
+    - claim: The size of a struct is the sum of its fields.
+      correction: There may be padding for alignment; the order of the fields changes the size.
+  exercise:
+    title: Measure a struct's layout
+    prediction: Write down the `sizeof` you expect for `struct { char c; int i; char d; }` and for the version with the fields reordered.
+    steps:
+      - Declare both structs and print the `sizeof` of each.
+      - Use `offsetof` from `<stddef.h>` to print each field's offset.
+      - Write a function that takes an array of structs and its size and computes the average of one field.
+      - Show that changing a field of a struct passed by value does not change the original.
+    checks:
+      - You can explain where each byte of padding comes from.
+      - The function takes the size explicitly.
+  experiment:
+    title: Go past the bounds on purpose
+    steps:
+      - Declare two neighboring local variables, a small array and an integer, and write past the end of the array.
+      - Observe whether the integer changes (the result varies between compilers and flags).
+      - Recompile with `-fsanitize=address -g` and run it again. Read the report.
+    observe:
+      - The integer's value before and after the out-of-bounds write.
+      - What AddressSanitizer reports, and on which line.
+  reflectionQuestions:
+    - Why doesn't C check array bounds automatically?
+    - How does padding affect the size of millions of records in memory?
+    - Why do C functions usually take a pointer and a size together?
+  completionCriteria:
+    - Predicts and explains the sizeof and the offsets of structs with padding.
+    - Demonstrates an out-of-bounds write detected by AddressSanitizer.
+    - Writes a function over arrays that takes the size explicitly.
+  evidencePrompts:
+    - The sizeof/offsetof output with an explanation of the padding.
+    - The AddressSanitizer report with the error line highlighted.
+  firstAction: Print `sizeof(int[10])` and explain the number.
+  kit:
+    - term: "int v[N];  /* indices 0 .. N-1 */"
+      use: "Declare a contiguous block and access only valid indices; C does not check bounds."
+    - term: "sizeof v / sizeof v[0]"
+      use: "Count the elements where the array was declared (as a parameter it has already become a pointer)."
+    - term: "void f(const int *v, size_t n)"
+      use: "Pass the array together with its size, because the function only receives the address of the first element."
+    - term: "struct student { char name[32]; int grade; };"
+      use: "Group a record's fields; passing it by value copies the whole struct."
+    - term: "sizeof(struct t) / offsetof(struct t, field)"
+      use: "Measure a struct's size and padding instead of guessing."
+    - term: "gcc -g -fsanitize=address"
+      use: "Catch an out-of-bounds array access on the exact line where it happens."
+  deepDive:
+    - title: Alignment, strict aliasing and type punning
+      why: When serializing structs to disk or the network, or reinterpreting bytes as another type.
+    - title: Data layout and the cache (array of structs vs struct of arrays)
+      why: When traversing millions of records gets slow and memory locality starts to matter.
+    - title: VLAs, flexible array members and multidimensional arrays
+      why: When reading kernel or library code that uses `struct { size_t n; int data[]; }` or matrices passed to functions.
+  review: {status: draft}
+
+- id: c-preprocessor
+  title: Preprocessor and headers
+  objective: Explain what the preprocessor does with `#include`, `#define` and conditional compilation, by inspecting its output.
+  whyItMatters: Badly organized headers cause "redefinition" errors, macros cause subtle bugs and build flags enable different code in each environment. Knowing how to read the preprocessor's output turns these errors into problems you can diagnose.
+  explanation: |
+    Before compiling, the **preprocessor** transforms the file's text. It does not understand C; it works on text and tokens.
+
+    `#include "x.h"` pastes the contents of `x.h` in place of the directive. `#define N 10` replaces `N` with `10` in the rest of the file. `#ifdef DEBUG ... #endif` keeps or removes sections depending on definitions, which can come from the command line with `-DDEBUG`.
+
+    The result is a single **translation unit**: what the compiler actually sees. `gcc -E file.c` shows that result.
+
+    Headers usually have **include guards** (`#ifndef X_H / #define X_H / ... #endif`) so they are not pasted twice. Macros with parameters are text substitution: `#define TWICE(x) x*2` turns `TWICE(1+2)` into `1+2*2`.
+  misconceptions:
+    - claim: "#include imports an already compiled library."
+      correction: It only pastes the header's text (declarations). The compiled code comes in at the linking stage.
+    - claim: Macros are like functions.
+      correction: They are text substitution, with no type checking and with precedence and double-evaluation traps.
+    - claim: The compiler sees the .c file I wrote.
+      correction: It sees the already preprocessed translation unit, which can be thousands of lines long.
+  exercise:
+    title: Read what the compiler sees
+    prediction: Estimate how many lines `gcc -E hello.c` will produce for a hello world with `#include <stdio.h>`.
+    steps:
+      - Run `gcc -E hello.c | wc -l` and compare it with your estimate.
+      - Find the declaration of `printf` in the output.
+      - Create `util.h` with a function declaration and an include guard; include it twice and see that there is no error.
+      - Remove the guard and observe the error (if the header has a type definition).
+    checks:
+      - You can locate the declaration of printf in the preprocessor's output.
+      - You can explain the role of the include guard.
+  experiment:
+    title: The macro that lies
+    steps:
+      - Define `#define SQUARE(x) x*x` and print `SQUARE(1+2)`.
+      - Look at the expansion with `gcc -E` and explain the result.
+      - Fix it with parentheses and test `SQUARE(i++)` to see the double evaluation.
+      - Compile the same file with and without `-DDEBUG`, using an `#ifdef DEBUG` block.
+    observe:
+      - The macro's textual expansion in each version.
+      - The difference in the program's output with and without -DDEBUG.
+  reflectionQuestions:
+    - Why should headers contain declarations and not function definitions?
+    - When is a `static inline` function preferable to a macro?
+    - How can flags like -DDEBUG make production code differ from the code you tested?
+  completionCriteria:
+    - Shows and interprets the output of gcc -E.
+    - Explains and fixes a macro with a precedence problem.
+    - Organizes a header with an include guard and explains why it exists.
+  evidencePrompts:
+    - An excerpt of the gcc -E output with the declaration of printf.
+    - The expansions of the SQUARE macro before and after the fix.
+  firstAction: Run `gcc -E hello.c | tail -n 20` and look for your own code at the end of the output.
+  kit:
+    - term: "gcc -E prog.c | less"
+      use: "See the translation unit the compiler receives, with includes and macros already expanded."
+    - term: "#include \"my.h\" / #include <stdio.h>"
+      use: "Paste in declarations from project headers (quotes) or system headers (angle brackets)."
+    - term: "#ifndef MY_H / #define MY_H / #endif"
+      use: "Protect each header with an include guard so it is not pasted twice."
+    - term: "#define SQUARE(x) ((x) * (x))"
+      use: "Write macros with parentheses around each argument and around the whole; never pass `i++` to one."
+    - term: "#ifdef DEBUG ... #endif + gcc -DDEBUG"
+      use: "Turn sections (such as debug logs) on or off from the command line."
+  deepDive:
+    - title: "Advanced macros: `#`, `##`, variadics and `do { } while (0)`"
+      why: When reading or writing logging/assert macros in libraries and in the kernel.
+    - title: "`_Generic` and type-aware macros"
+      why: When you want a single interface for several types without losing the compiler's checks.
+    - title: Build feature flags and per-platform configuration
+      why: When porting code between Linux and macOS, or maintaining debug and release builds with different `-D` flags.
+  review: {status: draft}
+
+- id: compilation-pipeline
+  title: The compilation pipeline
+  objective: Separate and observe each stage (preprocessing, compilation to assembly, assembly into an object file, linking and execution) and explain what each one produces.
+  whyItMatters: Telling a compile error from a link error and a runtime error saves hours. The same model explains bytecode in Java, bundlers in JavaScript and container images.
+  explanation: |
+    `gcc program.c -o program` looks like a single step, but it is four:
+
+    1. **Preprocessing** (`gcc -E`): resolves `#include` and macros → translation unit.
+    2. **Compilation** (`gcc -S`): translates C into **assembly** for your architecture → `.s` file.
+    3. **Assembly** (`gcc -c`): turns assembly into machine code in an **object file** `.o`, which still has unresolved references (such as `printf`).
+    4. **Linking**: combines object files and libraries, resolves the symbols and produces the **executable**.
+
+    Compiling is not running. A function defined outside `main` is compiled normally and becomes code in the `.o`, but it only runs if someone calls it. A file without `main` compiles with `-c` without errors; only linking an executable requires a `main`.
+
+    **Execution** is a separate phase: the operating system loads the executable, creates a process and starts running from the entry point.
+  misconceptions:
+    - claim: Compiling a program also runs it.
+      correction: Compiling produces a file. Running it is a separate step, carried out by the operating system when you execute the binary.
+    - claim: A function outside main is not compiled.
+      correction: It is compiled and shows up in the object file; it is just never called if nothing references it.
+    - claim: Every .c file needs a main.
+      correction: Only the final program needs a main. Library files compile with -c without one.
+  exercise:
+    title: Stop at each stage
+    prediction: For each command (`-E`, `-S`, `-c`, no flag), write down which file will be produced and whether it can be executed.
+    steps:
+      - Write `sum.c` with a function `int sum(int, int)` defined outside `main` and a `main` that calls it.
+      - "Produce each stage: `gcc -E sum.c -o sum.i`, `gcc -S sum.c`, `gcc -c sum.c` and `gcc sum.o -o sum`."
+      - Run `file` on each generated file and `nm sum.o` to list the symbols.
+      - Find the `sum` function in the `.s` and in the `nm` output.
+      - Create `no_main.c` with only a function and compile it with `gcc -c`. Then try to produce an executable and read the error.
+    checks:
+      - You can explain each file's type according to `file`.
+      - You can identify which stage complained about the missing main.
+  experiment:
+    title: Compare optimization levels in the assembly
+    steps:
+      - Generate assembly for `sum.c` with `-O0` and with `-O2` and compare the size and the instructions.
+      - Paste the function into Compiler Explorer and look at the assembly side by side with the code.
+      - Write a function whose result is constant and see what -O2 does with it.
+    observe:
+      - How many instructions the sum function has at each level.
+      - Whether the compiler removed or simplified code at -O2.
+  reflectionQuestions:
+    - How do you tell a compile error from a link error by the message?
+    - What exists in an object file that does not exist in the executable yet, and vice versa?
+    - Why does a function that is defined and never called still show up in the object file?
+  completionCriteria:
+    - Produces and identifies the files of every stage of the pipeline.
+    - Explains why a file without main compiles with -c and fails at linking.
+    - Distinguishes compilation from execution with an example of their own.
+  evidencePrompts:
+    - The commands for each stage, with the output of `file` and `nm`.
+    - The link error message for the file without main, with your explanation.
+  firstAction: Run `gcc -c hello.c` and `file hello.o`. Write down what file says.
+  kit:
+    - term: "gcc -E / -S / -c prog.c"
+      use: "Stop at each stage and produce `.i`, `.s` and `.o` to see what each one generates."
+    - term: "gcc a.o b.o -o prog"
+      use: "Link the object files into an executable; this is where `main` becomes required."
+    - term: "file somefile / nm somefile.o"
+      use: "Find out the type of a generated file and list the symbols it defines or uses."
+    - term: "prog.c:12: error  vs  undefined reference"
+      use: "Tell the stage from the message: file and line means compilation; `undefined reference` means the linker."
+    - term: "-O0 -g  vs  -O2"
+      use: "Debug with `-O0 -g`, and compare or measure optimizations with `-O2`."
+    - term: "godbolt.org (Compiler Explorer)"
+      use: "See a function's assembly side by side with the C code."
+  deepDive:
+    - title: What each optimization level does (inlining, LTO, dead code)
+      why: When investigating performance differences or bugs that only show up in release builds.
+    - title: Reading x86-64 assembly and the calling convention
+      why: When debugging crashes without source code, analyzing fine-grained performance or studying security (exploits).
+    - title: The ELF format, sections and the entry point (`_start` before `main`)
+      why: When studying loaders, minimal containers or how tools like strace and gdb work inside.
+    - title: Compilers from the inside (lexing, parsing, IR)
+      why: When you reach the interpreters stage, or want to understand error messages and lint tools.
+  review: {status: draft}
+
+- id: linking-object-files
+  title: Object files, symbols and linking
+  objective: Build a program from several files and a library, explaining defined and undefined symbols, static and dynamic linking, and the most common errors.
+  whyItMatters: Errors like "undefined reference" and "multiple definition", and shared-library failures at deploy time, come from linking. The same dependency model reappears in Java modules and npm packages.
+  explanation: |
+    Each object file has a **symbol table**: names it **defines** (functions and global variables with a body) and names it **uses without defining** (undefined). `nm` shows this: `T` for defined code, `U` for undefined.
+
+    The **linker** combines object files and tries to match each undefined symbol with exactly one definition. If it finds none: *undefined reference*. If it finds two: *multiple definition*.
+
+    Libraries can come in two ways. **Static** ones (`.a`) have their code copied into the executable. **Dynamic** ones (`.so`) stay outside; the executable records only the dependency, and the *dynamic loader* loads the library when the program starts. `ldd` lists those dependencies.
+
+    `static` on a global function limits the symbol to its own file, avoiding name collisions.
+  misconceptions:
+    - claim: If the header was included, the function will work.
+      correction: The header only declares. Without the object file or library that has the definition, the linker complains.
+    - claim: Link errors are syntax errors.
+      correction: The code may be correct; the problem is which definitions are available when the parts are put together.
+    - claim: The executable contains all the code it uses.
+      correction: With dynamic linking, parts such as libc are loaded from external files at run time.
+  exercise:
+    title: A program in three files and a Makefile
+    prediction: Predict which symbols will show up as U and as T in each object file.
+    steps:
+      - Split the calculator into `main.c`, `ops.c` and `ops.h`.
+      - Compile each `.c` with `-c` and inspect it with `nm`.
+      - Link by hand, then write a `Makefile` with correct dependencies.
+      - Change only `ops.c` and confirm that `make` recompiles only what is needed.
+    checks:
+      - The symbol prediction matches nm, or the differences are explained.
+      - The Makefile recompiles only what changed.
+  experiment:
+    title: Trigger the three classic errors
+    steps:
+      - Remove `ops.o` from the link and read the "undefined reference".
+      - Define the same function in two files and read the "multiple definition".
+      - Create a static library with `ar rcs libops.a ops.o` and use it when linking.
+      - Run `ldd` on the executable and identify the dynamic libraries.
+    observe:
+      - The exact linker messages in each case.
+      - The size difference between linking with and without the static library, and the ldd output.
+  reflectionQuestions:
+    - Why does the linker need exactly one definition for each symbol used?
+    - What are the advantages and risks of dynamic linking in a deploy?
+    - How does a Makefile model a dependency graph?
+  completionCriteria:
+    - Builds a multi-file program with a working Makefile.
+    - Reproduces and explains undefined reference and multiple definition.
+    - Explains the difference between a static and a dynamic library using nm and ldd.
+  evidencePrompts:
+    - A link to the repository with the Makefile, and the nm output for each object file.
+    - The messages of the errors you triggered, with an explanation of each.
+  firstAction: Run `nm` on an object file you already have and find a U symbol.
+  kit:
+    - term: "gcc -c main.c ops.c && gcc main.o ops.o -o calc"
+      use: "Compile each `.c` separately and put everything together at link time."
+    - term: "nm file.o  (T defined, U undefined)"
+      use: "Check who defines and who only uses each symbol before blaming the code."
+    - term: "undefined reference / multiple definition"
+      use: "Read the linker error: a definition is missing (a forgotten `.o` or `-l`) or there are two."
+    - term: "static int helper(void)"
+      use: "Restrict internal functions to their own `.c` and avoid name collisions."
+    - term: "ar rcs libops.a ops.o  +  -L. -lops"
+      use: "Package object files into a static library and link against it."
+    - term: "ldd ./prog"
+      use: "List the dynamic `.so` libraries the executable needs in order to run."
+    - term: "make  (Makefile: target: dependencies)"
+      use: "Recompile only what changed, following the dependency graph between `.c`, `.h` and `.o`."
+  deepDive:
+    - title: Relocations and how the linker works inside
+      why: When facing strange link errors, writing linker scripts or studying binary security.
+    - title: Shared libraries, PIC, soname and symbol visibility
+      why: When publishing a `.so` library, versioning an ABI or fixing deploy failures caused by a missing library.
+    - title: Library order, `-L`/`-l`, `rpath` and `LD_LIBRARY_PATH`
+      why: When a program links on your machine and cannot find the `.so` on another.
+    - title: Modern build systems (CMake, Meson) and automatic header dependencies
+      why: When the project outgrows a hand-written Makefile or needs to build on several platforms.
+  review: {status: draft}

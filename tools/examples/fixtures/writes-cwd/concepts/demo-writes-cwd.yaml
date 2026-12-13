@@ -1,0 +1,8 @@
+# Fixture do self-test: o exemplo só pode escrever em /tmp; gravar o binário no cwd falha.
+id: demo-writes-cwd
+languages:
+  c:
+    example: examples/demo-writes-cwd/c/main.c
+    run: gcc -o main main.c && ./main
+    expectedOutput: |
+      ok

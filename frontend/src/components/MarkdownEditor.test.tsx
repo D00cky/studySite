@@ -24,6 +24,31 @@ describe('editor markdown', () => {
   })
 })
 
+describe('abas do editor', () => {
+  it('seguem o padrão tablist: setas trocam e selecionam a aba, só a ativa entra no Tab', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    const write = screen.getByRole('tab', { name: 'Escrever' })
+    const preview = screen.getByRole('tab', { name: 'Visualizar' })
+    expect(write).toHaveAttribute('tabindex', '0')
+    expect(preview).toHaveAttribute('tabindex', '-1')
+    write.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(preview).toHaveAttribute('aria-selected', 'true')
+    expect(preview).toHaveFocus()
+    expect(screen.getByRole('tabpanel', { name: 'Visualizar' })).toBeVisible()
+    await user.keyboard('{ArrowRight}')
+    expect(write).toHaveAttribute('aria-selected', 'true')
+    expect(write).toHaveFocus()
+    await user.keyboard('{End}')
+    expect(preview).toHaveFocus()
+    await user.keyboard('{Home}')
+    expect(write).toHaveFocus()
+    await user.keyboard('{ArrowLeft}')
+    expect(preview).toHaveAttribute('aria-selected', 'true')
+  })
+})
+
 describe('janela de editor', () => {
   it('mostra linhas e caracteres numa linha de status que acompanha a digitação', async () => {
     const user = userEvent.setup()

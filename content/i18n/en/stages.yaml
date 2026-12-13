@@ -1,0 +1,102 @@
+# Overlay EN de content/stages.yaml (só title e summary). Rascunho de agente: draft até revisão humana.
+# Os ramos b-red-team e b-blue-team ainda não têm overlay (caem como missing).
+
+- id: s01-tools
+  title: Tools and execution
+  summary: Terminal, filesystem, permissions, Git, processes, stdin/stdout/stderr and exit codes. The foundation for observing any running program.
+  review: {status: draft}
+
+- id: s02-data-machine
+  title: Data and the machine
+  summary: Binary, hexadecimal, text encoding, overflow, floating point, CPU, RAM and caches. How bits become numbers, text and performance.
+  review: {status: draft}
+
+- id: s03-c-compilation
+  title: C and compilation
+  summary: Types, functions, arrays, structs, preprocessing, compilation, assembly, object files and linking. From source code to executable, step by step.
+  review: {status: draft}
+
+- id: s04-memory-runtime
+  title: Memory and runtime
+  summary: Pointers, ownership, lifetime, stack and heap, allocation, strings and memory debugging.
+  review: {status: draft}
+
+- id: s05-algorithms-basics
+  title: Algorithms and basic data structures
+  summary: Complexity, searching, sorting, dynamic arrays, lists, stacks and queues — implemented by hand and measured.
+  review: {status: draft}
+
+- id: s06-trees-hashing-graphs
+  title: Trees, hashing, heaps and graphs
+  summary: Implementation, collisions, resizing, traversals and dependency modeling.
+  review: {status: draft}
+
+- id: s07-operating-systems
+  title: Operating systems
+  summary: Processes, syscalls, file descriptors, signals, filesystems and virtual memory.
+  review: {status: draft}
+
+- id: s08-concurrency
+  title: Concurrency
+  summary: Threads, synchronization, race conditions, deadlocks and bounded queues.
+  review: {status: draft}
+
+- id: s09-networking
+  title: Networking
+  summary: DNS, IP, TCP/UDP, sockets, HTTP, TLS concepts, timeouts and caching.
+  review: {status: draft}
+
+- id: s10-data-modeling-sql
+  title: Data modeling and SQL
+  summary: Constraints, relationships, joins, aggregation and transactions.
+  review: {status: draft}
+
+- id: s11-database-internals
+  title: Database internals
+  summary: Indexes, query plans, isolation, locks and pagination.
+  review: {status: draft}
+
+- id: s12-software-engineering
+  title: Software engineering
+  summary: Requirements, modularity, interfaces, testing, refactoring, architecture and CI.
+  review: {status: draft}
+
+- id: s13-distributed-systems
+  title: Distributed systems
+  summary: Partial failure, retries, idempotency, queues, delivery semantics and consistency.
+  review: {status: draft}
+
+- id: s14-security
+  title: Security
+  summary: Authentication, authorization, sessions, validation, secrets and threat modeling.
+  review: {status: draft}
+
+- id: s15-observability-performance
+  title: Observability and performance
+  summary: Logs, metrics, traces, profiling, benchmarks, p95/p99 and diagnosis.
+  review: {status: draft}
+
+- id: s16-infra-applied-ai
+  title: Infrastructure and applied AI
+  summary: Containers, deploy, health checks, rollback, evaluation, structured outputs and fallbacks.
+  review: {status: draft}
+
+- id: b-frontend
+  title: "Branch: frontend fundamentals"
+  summary: Semantic HTML, CSS, JavaScript, browser behavior, accessibility, rendering, performance and testing. Frameworks are not required milestones.
+  review: {status: draft}
+
+- id: b-backend-java
+  title: "Branch: backend with Java and PostgreSQL"
+  summary: Modern Java, HTTP APIs, data access with PostgreSQL and integration tests.
+  review: {status: draft}
+
+- id: b-interpreters
+  title: "Branch: languages and interpreters"
+  summary: Tokenization, parsing, evaluation, scope and error messages.
+  review: {status: draft}
+
+- id: b-systems
+  title: "Branch: systems programming"
+  summary: Low-level I/O, memory allocators and concurrency close to the hardware.
+  review: {status: draft}

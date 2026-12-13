@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { useFocusCalendar } from '../../api/queries'
-import { formatMinutes, plural } from '../../lib/format'
+import { useFormat, useT } from '../../i18n'
+import { useDates } from '../../lib/format'
 
 const DAY = 86_400_000
-const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
-const WEEKDAY_LABELS = ['Seg', '', 'Qua', '', 'Sex', '', '']
+/** 2024-01-01 foi uma segunda-feira: base para os nomes dos dias da semana. */
+const MONDAY = Date.UTC(2024, 0, 1)
+/** Linhas com rótulo na coluna dos dias (segunda, quarta e sexta), como no GitHub. */
+const LABELED_WEEKDAYS = new Set([0, 2, 4])
+/** "out." → "out": abreviação do Intl sem o ponto final. */
+const noDot = (s: string) => s.replace(/\.$/, '')
+const capitalized = (s: string) => s.replace(/^./, (c) => c.toLocaleUpperCase())
 
 // Datas como dias UTC à meia-noite: o servidor já agrupou no fuso de quem pede.
 const toMs = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)))
 const toIso = (ms: number) => new Date(ms).toISOString().slice(0, 10)
-const brDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 /** 0 = sem estudo; 1 até 24 min; 2 até 49; 3 até 99; 4 a partir de 100 min. */
 const level = (minutes: number) => (minutes <= 0 ? 0 : minutes < 25 ? 1 : minutes < 50 ? 2 : minutes < 100 ? 3 : 4)
 
@@ -18,16 +23,17 @@ const level = (minutes: number) => (minutes <= 0 ? 0 : minutes < 25 ? 1 : minute
  * tempo de foco. Mostra quantos dias tiveram estudo, nunca "dias seguidos".
  */
 export function StudyCalendar() {
+  const t = useT()
   const [year, setYear] = useState<number | null>(null)
   const { data } = useFocusCalendar(year)
 
   return (
     <section className="panel calendar-panel" aria-labelledby="calendar-title">
       <div className="calendar-head">
-        <h2 id="calendar-title">Calendário de estudo</h2>
-        <div className="segmented" role="group" aria-label="Período do calendário">
+        <h2 id="calendar-title">{t('progress.calendar.title')}</h2>
+        <div className="segmented" role="group" aria-label={t('progress.calendar.period')}>
           <button type="button" aria-pressed={year === null} onClick={() => setYear(null)}>
-            Últimos 12 meses
+            {t('progress.calendar.last12Months')}
           </button>
           {[...(data?.years ?? [])].reverse().map((y) => (
             <button key={y} type="button" aria-pressed={year === y} onClick={() => setYear(y)}>
@@ -42,6 +48,15 @@ export function StudyCalendar() {
 }
 
 function CalendarGrid({ from, to, days }: { from: string; to: string; days: { date: string; minutes: number }[] }) {
+  const t = useT()
+  const f = useFormat()
+  const { minutes: formatMinutes } = useDates()
+  // Nomes de mês e de dia da semana vêm do Intl, no idioma da interface (UTC: o dia não se desloca).
+  const monthName = (ms: number) => noDot(f.date(ms, { month: 'short', timeZone: 'UTC' }))
+  const weekdayLabels = [0, 1, 2, 3, 4, 5, 6].map((i) =>
+    LABELED_WEEKDAYS.has(i) ? capitalized(noDot(f.date(MONDAY + i * DAY, { weekday: 'short', timeZone: 'UTC' }))) : '',
+  )
+  const dayName = (ms: number) => f.date(ms, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' })
   const minutesByDay = new Map(days.map((d) => [d.date, d.minutes]))
   const first = toMs(from)
   const last = toMs(to)
@@ -53,14 +68,12 @@ function CalendarGrid({ from, to, days }: { from: string; to: string; days: { da
     const ms = start + i * DAY
     cells.push({ iso: toIso(ms), inRange: ms >= first && ms <= last })
   }
-  const months: { label: string; column: number }[] = []
+  // Uma casa por semana na linha dos meses: o rótulo fica na semana em que o mês começa.
+  const monthOfWeek: string[] = []
   for (let w = 0; w < weeks; w++) {
     const week = cells.slice(w * 7, w * 7 + 7).filter((c) => c.inRange)
-    const firstOfMonth = week.find((c) => c.iso.endsWith('-01'))
-    if (firstOfMonth || w === 0) {
-      const ref = firstOfMonth ?? week[0]
-      if (ref) months.push({ label: MONTHS[Number(ref.iso.slice(5, 7)) - 1]!, column: w + 1 })
-    }
+    const ref = week.find((c) => c.iso.endsWith('-01')) ?? (w === 0 ? week[0] : undefined)
+    monthOfWeek.push(ref ? monthName(toMs(ref.iso)) : '')
   }
   const scroller = useRef<HTMLDivElement>(null)
   // Em telas estreitas, abre já mostrando as semanas mais recentes (à direita).
@@ -70,50 +83,51 @@ function CalendarGrid({ from, to, days }: { from: string; to: string; days: { da
   }, [from, to])
   const studied = days.filter((d) => d.minutes > 0)
   const total = studied.reduce((sum, d) => sum + d.minutes, 0)
-  const summary = `${plural(studied.length, 'dia com estudo', 'dias com estudo')}, ${formatMinutes(total)} de foco`
+  const summary = t('progress.calendar.gridSummary', {
+    days: t('progress.calendar.studyDays', { count: studied.length }),
+    minutes: formatMinutes(total),
+  })
 
   return (
     <>
       <p className="calendar-summary">
-        <strong>{plural(studied.length, 'dia', 'dias')}</strong> com estudo · <strong>{formatMinutes(total)}</strong> de foco
-        no período
+        {t.rich('progress.calendar.summary', {
+          days: <strong>{t('progress.calendar.days', { count: studied.length })}</strong>,
+          minutes: <strong>{formatMinutes(total)}</strong>,
+        })}
       </p>
-      <div className="calendar-scroll" ref={scroller} tabIndex={0} role="group" aria-label="Dias do calendário">
-        <div className="calendar" style={{ ['--weeks' as string]: weeks }}>
+      <div className="calendar-scroll" ref={scroller} tabIndex={0} role="group" aria-label={t('progress.calendar.scrollLabel')}>
+        <div className="calendar">
           <div className="calendar-months" aria-hidden="true">
-            {months.map((m) => (
-              <span key={`${m.label}-${m.column}`} style={{ gridColumn: m.column }}>
-                {m.label}
-              </span>
+            {monthOfWeek.map((label, w) => (
+              <span key={w}>{label}</span>
             ))}
           </div>
           <div className="calendar-weekdays" aria-hidden="true">
-            {WEEKDAY_LABELS.map((d, i) => (
+            {weekdayLabels.map((d, i) => (
               <span key={i}>{d}</span>
             ))}
           </div>
-          <div className="calendar-grid" role="img" aria-label={`Calendário de estudo: ${summary}`}>
+          <div className="calendar-grid" role="list" aria-label={t('progress.calendar.gridLabel', { summary })}>
             {cells.map((c) => {
-              if (!c.inRange) return <span key={c.iso} className="calendar-cell out" />
+              if (!c.inRange) return <span key={c.iso} className="calendar-cell out" aria-hidden="true" />
               const minutes = minutesByDay.get(c.iso) ?? 0
-              return (
-                <span
-                  key={c.iso}
-                  className="calendar-cell"
-                  data-level={level(minutes)}
-                  title={minutes > 0 ? `${formatMinutes(minutes)} em ${brDate(c.iso)}` : `Sem estudo em ${brDate(c.iso)}`}
-                />
-              )
+              const date = dayName(toMs(c.iso))
+              const name =
+                minutes > 0
+                  ? t('progress.calendar.dayWithFocus', { minutes: formatMinutes(minutes), date })
+                  : t('progress.calendar.dayEmpty', { date })
+              return <span key={c.iso} role="listitem" className="calendar-cell" data-level={level(minutes)} aria-label={name} title={name} />
             })}
           </div>
         </div>
       </div>
       <div className="calendar-legend" aria-hidden="true">
-        <span>menos</span>
+        <span>{t('progress.calendar.less')}</span>
         {[0, 1, 2, 3, 4].map((l) => (
           <span key={l} className="calendar-cell" data-level={l} />
         ))}
-        <span>mais</span>
+        <span>{t('progress.calendar.more')}</span>
       </div>
     </>
   )

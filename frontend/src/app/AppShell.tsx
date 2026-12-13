@@ -1,26 +1,34 @@
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { useLogout, useMe } from '../api/queries'
+import { NavLink, Outlet, useNavigate } from 'react-router'
+import { useContinue, useLogout, useMe } from '../api/queries'
 import { useTheme } from '../lib/theme'
+import { LanguageSwitch } from '../components/LanguageSwitch'
+import { useT } from '../i18n'
 import { FocusDock } from '../features/focus/FocusDock'
 import { CommandPalette } from './CommandPalette'
 
+// "Progresso" (onde estou) e "Histórico" (o que fiz) ficam curtos e sem o "Meu" em comum,
+// para não se confundirem lado a lado. Rótulos em app.nav.* (i18n/messages/<idioma>/app.json).
 const NAV = [
-  { to: '/', label: 'Início', end: true },
-  { to: '/roadmap', label: 'Roadmap' },
-  { to: '/recursos', label: 'Recursos' },
-  { to: '/projetos', label: 'Projetos' },
-  { to: '/time', label: 'Time' },
-  { to: '/registro', label: 'Meu registro' },
-  { to: '/como-estudamos', label: 'Como estudamos' },
+  { to: '/', label: 'home', end: true },
+  { to: '/roadmap', label: 'roadmap' },
+  { to: '/cursos', label: 'courses' },
+  { to: '/recursos', label: 'resources' },
+  { to: '/projetos', label: 'projects' },
+  { to: '/linguagens', label: 'languages' },
+  { to: '/progresso', label: 'progress' },
+  { to: '/registro', label: 'log' },
+  { to: '/time', label: 'team' },
+  { to: '/como-estudamos', label: 'policies' },
 ]
 
 export function AppShell() {
+  const t = useT()
   const { data: me } = useMe()
   const logout = useLogout()
   const navigate = useNavigate()
   const { theme, toggle } = useTheme()
-  const { pathname } = useLocation()
+  const reviewsToGive = useContinue().data?.reviewsToGive ?? 0
   const [menuOpen, setMenuOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const returnFocus = useRef<HTMLElement | null>(null)
@@ -50,18 +58,18 @@ export function AppShell() {
   return (
     <>
       <a className="skip-link" href="#conteudo">
-        Pular para o conteúdo
+        {t('app.skipLink')}
       </a>
       <header className="site-header">
         <div className="header-inner">
           <NavLink to="/" className="brand" end>
             <span className="brand-mark" aria-hidden="true">
-              S
+              §
             </span>
-            StudySite
+            <span className="brand-name">StudySite</span>
           </NavLink>
           <button type="button" className="button-quiet search-trigger" onClick={openPalette}>
-            <span>Buscar</span>
+            <span>{t('app.search')}</span>
             <kbd aria-hidden="true">Ctrl K</kbd>
           </button>
           <button
@@ -71,31 +79,45 @@ export function AppShell() {
             aria-controls="menu-principal"
             onClick={() => setMenuOpen((open) => !open)}
           >
-            Menu
+            {t('app.menu')}
           </button>
-          <nav aria-label="Principal" id="menu-principal" className={menuOpen ? 'site-nav open' : 'site-nav'}>
+          {/* No celular, o seletor de idioma abre o menu (no topo); no desktop fica junto da conta. */}
+          <div className={menuOpen ? 'header-language open' : 'header-language'}>
+            <LanguageSwitch />
+          </div>
+          <nav aria-label={t('app.nav.label')} id="menu-principal" className={menuOpen ? 'site-nav open' : 'site-nav'}>
             <ul className="nav-list">
               {NAV.map((item) => (
                 <li key={item.to}>
                   <NavLink to={item.to} end={item.end} onClick={() => setMenuOpen(false)}>
-                    {item.label}
+                    {t(`app.nav.${item.label}`)}
+                    {item.to === '/time' && reviewsToGive > 0 && (
+                      <>
+                        {' '}
+                        <span className="nav-count" aria-hidden="true">
+                          {reviewsToGive}
+                        </span>
+                        <span className="visually-hidden">({t('app.nav.reviewsToGive', { count: reviewsToGive })})</span>
+                      </>
+                    )}
                   </NavLink>
                 </li>
               ))}
             </ul>
           </nav>
+          <FocusDock />
           <div className="account">
             <button
               type="button"
               className="button-quiet theme-toggle"
               onClick={toggle}
-              aria-label={theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}
-              title={theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}
+              aria-label={t(theme === 'dark' ? 'app.theme.useLight' : 'app.theme.useDark')}
+              title={t(theme === 'dark' ? 'app.theme.useLight' : 'app.theme.useDark')}
             >
               <span aria-hidden="true">{theme === 'dark' ? '☀' : '☾'}</span>
             </button>
             {me && (
-              <NavLink to="/progresso" className="account-name" title="Meu progresso">
+              <NavLink to="/progresso" className="account-name" title={t('app.account.progressTitle')}>
                 {me.displayName}
               </NavLink>
             )}
@@ -104,7 +126,7 @@ export function AppShell() {
               className="button-quiet"
               onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/entrar') })}
             >
-              Sair
+              {t('app.account.signOut')}
             </button>
           </div>
         </div>
@@ -112,15 +134,7 @@ export function AppShell() {
       <main id="conteudo" tabIndex={-1} className="page">
         <Outlet />
       </main>
-      <FocusDock />
       {paletteOpen && <CommandPalette onClose={closePalette} />}
-      <footer className="status-bar">
-        <div className="status-bar-inner">
-          <span className="status-branch">main</span>
-          <span>~{decodeURI(pathname)}</span>
-          <span className="status-right">UTF-8 · pt-BR · {theme === 'dark' ? 'escuro' : 'claro'}</span>
-        </div>
-      </footer>
     </>
   )
 }

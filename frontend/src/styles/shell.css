@@ -1,0 +1,143 @@
+/* Cabeçalho ---------------------------------------------------------------------- */
+/* Cabeçalho fixo: Tab e âncoras param abaixo dele (uma linha até 60rem, duas depois). */
+html { scroll-padding-top: 4.75rem; }
+.site-header {
+  position: sticky; top: 0; z-index: 30;
+  background: var(--surface); /* opaco: nada do conteúdo transparece sob o cabeçalho e o pomodoro */
+  border-bottom: 1px solid var(--border);
+}
+.header-inner {
+  max-width: 78rem; margin: 0 auto; padding: var(--space-2) var(--space-4);
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3);
+}
+.brand {
+  display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text); text-decoration: none;
+  font-family: var(--font-display); font-weight: 700; font-size: var(--text-md); letter-spacing: -0.01em;
+}
+.brand-mark {
+  display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%;
+  background: var(--accent); color: var(--accent-text); font-family: var(--font-display); font-weight: 800; font-size: 1rem;
+}
+
+/* Links do menu: corpo em sans; a página atual ganha fundo e sublinhado na tinta azul. */
+.nav-list { display: flex; flex-wrap: wrap; gap: var(--space-1); list-style: none; margin: 0; padding: 0; }
+.nav-list a {
+  display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0 var(--space-3); border-radius: var(--radius-sm);
+  color: var(--muted); text-decoration: none; font-size: var(--text-sm);
+}
+.nav-list a:hover { color: var(--text); background: var(--surface-2); }
+.nav-list a.active { color: var(--text); background: var(--surface-2); box-shadow: inset 0 -2px 0 var(--accent); }
+/* Contagem de revisões a dar no "Time" (o número em texto vai num span só para leitor de tela). */
+.nav-count {
+  display: inline-grid; place-items: center; min-width: 1.35rem; height: 1.35rem; padding: 0 0.3rem; margin-left: var(--space-1);
+  border-radius: 999px; background: var(--accent); color: var(--accent-text);
+  font-size: var(--text-xs); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1;
+}
+.account { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; color: var(--muted); font-size: var(--text-sm); }
+
+/* Busca e menu: alvos de 44px, contornados com --line como os botões discretos. */
+.search-trigger, .menu-toggle { min-height: var(--target-min); font-size: var(--text-sm); }
+.search-trigger { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: auto; color: var(--text); }
+.search-trigger kbd { display: none; }
+.menu-toggle { color: var(--text); order: 2; }
+/* Telas bem estreitas: marca só com o selo, para marca, Buscar, Foco e Menu caberem numa linha.
+   O nome continua para leitor de tela (mesmo recorte do .visually-hidden). */
+@media (max-width: 24.99rem) {
+  .header-inner { gap: var(--space-2); }
+  .brand-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
+/* Abaixo de 60rem: a navegação vira uma lista que abre pelo botão "Menu". */
+.site-nav { display: none; flex-basis: 100%; order: 3; }
+.site-nav.open { display: block; }
+.site-nav .nav-list { flex-direction: column; padding: var(--space-2) 0 var(--space-1); border-top: 1px solid var(--border); }
+.site-nav .nav-list a { display: flex; min-height: var(--target-min); }
+.account { order: 5; flex-basis: 100%; justify-content: flex-end; }
+/* Seletor de idioma: no menu aberto, primeira linha (antes dos links), separada por um fio. */
+.header-language { display: none; order: 3; flex-basis: 100%; padding-top: var(--space-2); border-top: 1px solid var(--border); }
+.header-language.open { display: block; }
+.header-language.open + .site-nav .nav-list { border-top: 0; }
+.header-language .language-options { right: auto; left: 0; }
+.site-nav:not(.open) ~ .account { display: none; }
+
+/* A partir de 60rem (cabe em 1024px): marca, busca e conta na primeira linha; o menu inteiro
+   na segunda. Nove links não cabem numa linha só ao lado da busca e da conta. */
+@media (min-width: 60rem) {
+  html { scroll-padding-top: 7.5rem; }
+  .menu-toggle { display: none; }
+  .search-trigger kbd { display: inline; margin-left: var(--space-3); }
+  .site-nav, .site-nav:not(.open) { display: block; order: 3; flex-basis: 100%; }
+  .site-nav .nav-list { flex-direction: row; padding: 0; border-top: 0; margin-left: calc(-1 * var(--space-3)); }
+  .site-nav .nav-list a { display: inline-flex; min-height: 2.25rem; }
+  .account, .site-nav:not(.open) ~ .account { display: flex; order: 2; flex-basis: auto; }
+  .header-language, .header-language.open { display: block; order: 2; flex-basis: auto; padding-top: 0; border-top: 0; }
+  .header-language .language-options { right: 0; left: auto; }
+}
+
+.theme-toggle { font-size: 1rem; line-height: 1; min-width: var(--target-min); min-height: var(--target-min); }
+
+/* Seletor de idioma: botão discreto que abre a lista sob ele; o atual leva ✓ além do aria-pressed. */
+.language-switch { position: relative; }
+.language-trigger { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target-min); font-size: var(--text-sm); color: var(--text); }
+.language-icon { width: 1rem; height: 1rem; flex: none; color: var(--muted); }
+.language-options {
+  position: absolute; right: 0; top: calc(100% + var(--space-1)); z-index: 35; min-width: 10rem;
+  list-style: none; margin: 0; padding: var(--space-1); background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-2);
+}
+.language-options button {
+  display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--target-min);
+  padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm); background: none;
+  color: var(--text); font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer;
+}
+.language-options button:hover { background: var(--bg); }
+.language-options button[aria-pressed='true'] { font-weight: 600; }
+.language-check { width: 1em; color: var(--accent); }
+
+/* Nome no cabeçalho leva ao progresso. */
+.account-name { color: var(--muted); text-decoration: none; font-size: var(--text-sm); }
+.account-name:hover, .account-name.active { color: var(--accent); }
+
+/* Auth --------------------------------------------------------------------------- */
+.auth-page { min-height: 100vh; display: grid; place-items: center; padding: var(--space-6) var(--space-4); }
+.auth-card {
+  width: 100%; max-width: 27rem; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: var(--space-6) var(--space-5); box-shadow: var(--shadow-2);
+}
+.auth-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.auth-top .eyebrow { margin: 0; }
+.auth-card form + p { margin-top: 1.1rem; margin-bottom: 0; }
+
+/* 404. --------------------------------------------------------------------------- */
+.not-found { max-width: 44rem; margin: var(--space-6) auto; }
+.not-found code { word-break: break-all; }
+
+/* Histórico (features/log): detalhe logo abaixo da linha de cada registro. */
+.log-detail { margin: var(--space-1) 0 0; }
+
+/* Paleta de comandos. -------------------------------------------------------------- */
+.palette-backdrop {
+  position: fixed; inset: 0; z-index: 60; background: rgb(20 18 15 / 0.4);
+  display: flex; justify-content: center; align-items: flex-start; padding: 12vh var(--space-4) var(--space-4); animation: fade-in 0.15s ease;
+}
+.palette {
+  width: min(40rem, 100%); max-height: 70vh; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-2);
+  animation: pop-in 0.18s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.palette-input { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-4); border-bottom: 1px solid var(--border); }
+.palette-input input { border: 0; background: transparent; box-shadow: none; min-height: 3.2rem; font-size: var(--text-base); padding: 0; }
+.palette-input input:focus-visible { outline: none; box-shadow: none; }
+.palette-results { list-style: none; margin: 0; padding: var(--space-2); overflow-y: auto; }
+.palette-option {
+  display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.1rem var(--space-3); align-items: baseline;
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); cursor: pointer; border-left: 2px solid transparent;
+}
+.palette-option[aria-selected="true"] { background: var(--accent-soft); border-left-color: var(--accent); }
+.palette-kind { grid-row: span 2; font-size: var(--text-xs); font-weight: 600; color: var(--comment); }
+.kind-next { color: var(--accent); }
+.palette-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-option[aria-selected="true"] .palette-title { color: var(--accent); }
+.palette-external { color: var(--muted); font-weight: 400; }
+.palette-detail { grid-column: 2; font-size: var(--text-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-empty { margin: 0; padding: var(--space-3) var(--space-4); font-size: var(--text-sm); color: var(--comment); border-top: 1px solid var(--border); }

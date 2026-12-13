@@ -1,0 +1,97 @@
+id: concurrency-async
+title: 'Concorrência e assincronia: threads, event loop e GIL'
+mechanism: |
+  *Concorrência* é ter várias tarefas em andamento; *paralelismo* é executá-las ao mesmo tempo, em núcleos diferentes. A pergunta central é **em que ponto uma tarefa pode ser interrompida**:
+
+  - **Threads preemptivas** (C, Java, threads Python): o escalonador do sistema operacional pode trocar de thread entre quaisquer duas instruções. Um `contador++` (ler, somar, gravar) pode perder atualizações. A correção vem de exclusão mútua (mutex, `synchronized`, `Lock`) ou de operações atômicas.
+  - **Event loop cooperativo** (JavaScript, TypeScript, `asyncio`): uma única thread, e a troca de tarefa só acontece em pontos explícitos (`await`, fim de callback). Entre dois `await`, o código roda inteiro sem interrupção. Não há corrida de memória, mas há **corrida lógica**: ler um estado, dar `await` e gravar com base no que foi lido.
+  - **GIL** (CPython padrão): várias threads do sistema operacional, mas só uma executa bytecode Python por vez. Isso limita o paralelismo de CPU, mas não dispensa locks.
+
+  Os exemplos só imprimem resultados cuja ordem é garantida: depois de `join`/`await`, ou pela regra que roda microtasks antes de timers.
+
+  Experimento: rode cada exemplo várias vezes e confirme que a saída não muda. Depois remova o mutex do exemplo em C, rode de novo algumas vezes e observe o total de `mutex` variar entre execuções.
+topics: [threads-basics, race-conditions-synchronization, javascript-browser]
+compareQuestions:
+  - Em quais modelos `contador += 1` pode perder incrementos, e qual é o ponto de interrupção em cada um (instrução de máquina, bytecode, `await`)?
+  - Por que os dois depósitos com `await` no meio dão 10, e não 20, em JS e em Python, sem nenhuma thread envolvida?
+  - O GIL torna `contador += 1` seguro em Python? O que muda no build free-threaded?
+  - Em que ordem o event loop roda código síncrono, microtasks e timers? Por que essa ordem é determinística e a ordem entre threads não é?
+languages:
+  c:
+    semantics: >-
+      C11 traz `<threads.h>` e `<stdatomic.h>`; em Linux, o usual são as POSIX threads (`pthread`). As threads são do sistema operacional, preemptivas e paralelas.
+      Dois acessos concorrentes ao mesmo dado sem sincronização, em que ao menos um é escrita, formam um *data race*, que é comportamento indefinido no modelo de memória do C11.
+      A correção vem de `pthread_mutex_t`, de atômicos ou de não compartilhar (cada thread com o seu slot).
+    pitfall: >-
+      Proteger a escrita e esquecer a leitura, ou ler o resultado antes do `pthread_join`. Um contador sem trava pode dar o valor certo em testes com poucas iterações
+      e errar em produção; compile com `-fsanitize=thread` para detectar a corrida.
+    example: examples/concurrency-async/c/main.c
+    run: cc -std=c17 -Wall -Wextra -pthread -o /tmp/main main.c && /tmp/main
+    expectedOutput: |
+      mutex: 400000
+      atomico: 400000
+      slots privados: 400000
+  java:
+    semantics: >-
+      Threads Java são do sistema operacional (plataforma) ou virtuais (Java 21+, multiplexadas sobre poucas threads do sistema), e as duas rodam em paralelo, sem GIL.
+      O Java Memory Model define quando uma escrita fica visível para outra thread (*happens-before*): `synchronized`, `volatile`, as classes de
+      `java.util.concurrent.atomic`, `Thread.start` e `join` criam essa relação.
+    pitfall: >-
+      Achar que virtual threads dispensam sincronização: elas mudam o custo de criar e bloquear threads, não o modelo de memória.
+      Usar `volatile` num contador: garante visibilidade, mas `x++` continua não atômico.
+    example: examples/concurrency-async/java/Main.java
+    run: java Main.java
+    expectedOutput: |
+      plataforma, synchronized: 400000
+      plataforma, AtomicLong: 400000
+      10000 virtual threads: 10000
+  javascript:
+    semantics: >-
+      Uma thread por event loop, e cada callback ou trecho entre `await`s roda até o fim (*run-to-completion*). A ordem é definida: o código síncrono termina,
+      a fila de **microtasks** (promises, `queueMicrotask`) esvazia por completo, e só então roda a próxima **macrotask** (timers, I/O).
+      Paralelismo real exige Workers, que não compartilham objetos (só memória via `SharedArrayBuffer`).
+    pitfall: >-
+      Ler um estado, dar `await` e gravar com base no valor lido: outra tarefa intercala no `await`, e uma das atualizações se perde.
+      Bloquear o event loop com trabalho síncrono pesado: timers e I/O ficam esperando.
+    example: examples/concurrency-async/javascript/main.js
+    run: node main.js
+    expectedOutput: |
+      1 sincrono
+      2 sincrono, fim do script
+      3 microtask (then)
+      4 microtask (queueMicrotask)
+      5 macrotask (setTimeout 0)
+      6 dois depositos com await no meio: 10
+      7 dois depositos sem await: 20
+  typescript:
+    semantics: >-
+      O event loop é o do JavaScript. Os tipos descrevem o que uma promise entrega (`Promise<T>`, tuplas em `Promise.all`), não quando nem em que ordem.
+      `Promise.all` devolve os resultados na ordem de entrada, qualquer que seja a ordem de conclusão; `Promise.race` resolve com a primeira que terminar,
+      e as perdedoras continuam rodando.
+    pitfall: >-
+      Esquecer o `await`: `const p = tarefa()` compila, porque `p` é só uma `Promise<string>`, e o erro de tipo só aparece se `p` for usado como string.
+      Regras de lint como `no-floating-promises` (typescript-eslint) cobrem o que o compilador não cobre.
+    example: examples/concurrency-async/typescript/main.ts
+    run: node main.ts
+    expectedOutput: |
+      terminou rapida
+      terminou media
+      terminou lenta
+      Promise.all: lenta,rapida,media
+      terminou y
+      terminou x
+      Promise.race: y
+      sem await: true
+      terminou esquecida
+  python:
+    semantics: >-
+      `threading` cria threads do sistema operacional, mas no CPython padrão o GIL deixa só uma executar bytecode por vez: threads ajudam em I/O, não em CPU
+      (para CPU, `multiprocessing` ou o build free-threaded). A troca entre threads pode cair entre os bytecodes de `x += 1`, então `Lock` continua necessário.
+      `asyncio` é um event loop cooperativo como o do JS, que só troca de tarefa em `await`.
+    pitfall: >-
+      Concluir que o GIL torna operações compostas atômicas e dispensar o `Lock`. No `asyncio`, repetir o erro do JS: ler, dar `await` e gravar perde atualizações.
+    example: examples/concurrency-async/python/main.py
+    run: python3 main.py
+    expectedOutput: |
+      threads com Lock: 400000
+      asyncio, dois depositos com await no meio: 10

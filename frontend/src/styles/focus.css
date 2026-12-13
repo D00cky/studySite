@@ -1,0 +1,72 @@
+/* Pomodoro no cabeçalho. ----------------------------------------------------------------
+   Vive dentro do cabeçalho fixo (AppShell), nunca flutua sobre o conteúdo: parado é um
+   botão na primeira linha; rodando, escolhendo a duração ou avisando o fim, é uma faixa
+   própria do cabeçalho, que ocupa espaço em vez de cobrir a página. */
+/* Com a faixa aberta o cabeçalho cresce; Tab e âncoras param abaixo dela. */
+html:has(.focus-dock:not(.idle)) { scroll-padding-top: 9rem; }
+@media (min-width: 60rem) { html:has(.focus-dock:not(.idle)) { scroll-padding-top: 10.5rem; } }
+.focus-dock { order: 4; flex-basis: 100%; min-width: 0; }
+.focus-dock.idle { order: 1; flex-basis: auto; }
+.focus-dock:not(.idle) {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0 var(--space-1); border-top: 1px solid var(--border);
+}
+.focus-dock.running { box-shadow: inset 0 2px 0 var(--accent); border-top-color: transparent; }
+.focus-dock.on-break { box-shadow: inset 0 2px 0 var(--accent-2); }
+.focus-dock fieldset { border: 0; padding: 0; margin: 0; }
+.focus-dock legend { float: left; padding: 0; margin-right: var(--space-2); font-size: var(--text-xs); color: var(--muted); line-height: 2; }
+.focus-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.focus-actions .button, .focus-actions button { font-size: var(--text-xs); padding: 0.3rem 0.65rem; min-height: 2rem; }
+.focus-start { min-height: var(--target-min); font-size: var(--text-sm); }
+.focus-sound { font-size: var(--text-xs); padding: 0.3rem 0.65rem; min-height: 2rem; }
+.focus-sound[aria-pressed="false"] { text-decoration: line-through; color: var(--comment); }
+.focus-dismiss { min-width: 2rem; }
+
+/* Rodando: tipo, relógio, barra, tópico e ações numa linha (quebra em telas estreitas). */
+.focus-running, .focus-picker, .focus-idle { display: contents; }
+.focus-head { display: flex; align-items: baseline; gap: var(--space-2); }
+.focus-kind { font-size: var(--text-xs); font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; }
+.on-break .focus-kind { color: var(--accent-2); }
+.focus-time { font-family: var(--font-display); font-size: var(--text-lg); font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.1; }
+
+/* Barra de progresso do bloco: um <progress> sem a aparência nativa. */
+.focus-bar {
+  appearance: none; display: block; flex: 1 1 6rem; min-width: 4rem; max-width: 14rem; height: 4px; margin: 0;
+  border: 0; border-radius: 999px; background: var(--track); color: var(--accent); overflow: hidden;
+}
+.focus-bar::-webkit-progress-bar { background: var(--track); }
+.focus-bar::-webkit-progress-value { background: var(--accent); }
+.focus-bar::-moz-progress-bar { background: var(--accent); }
+.on-break .focus-bar { color: var(--accent-2); }
+.on-break .focus-bar::-webkit-progress-value { background: var(--accent-2); }
+.on-break .focus-bar::-moz-progress-bar { background: var(--accent-2); }
+
+.focus-topic { margin: 0; flex: 1 1 8rem; min-width: 0; font-size: var(--text-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.focus-durations { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.focus-duration { position: relative; }
+.focus-duration input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.focus-duration span {
+  display: inline-block; font-size: var(--text-xs); font-variant-numeric: tabular-nums;
+  padding: 0.25rem 0.55rem; border: 1px solid var(--line); border-radius: var(--radius-sm);
+}
+.focus-duration input:checked + span { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.focus-duration input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+.focus-hint { margin: 0; font-size: var(--text-xs); color: var(--comment); }
+
+/* Aviso de fim de bloco (role="status"): vazio enquanto o bloco corre, então some. */
+.focus-status:empty { display: none; }
+.focus-status .success { font-size: var(--text-sm); }
+.focus-notice { display: contents; }
+.focus-dock .error { flex-basis: 100%; }
+
+/* Telas estreitas: o botão parado diz só "Foco" (o nome acessível continua "Iniciar foco").
+   No picker, a legenda fica só para leitor de tela (os 5 chips cabem numa linha e continuam
+   com o nome do grupo) e a dica some: a faixa aberta não passa de ~150px de cabeçalho. */
+@media (max-width: 29.99rem) {
+  .focus-start-verb { display: none; }
+  .focus-start { text-transform: capitalize; }
+  .focus-dock legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; float: none; margin: 0; }
+  .focus-hint { display: none; }
+  .focus-sound-rest { display: none; }
+  .focus-dock:not(.idle) { row-gap: var(--space-1); }
+}

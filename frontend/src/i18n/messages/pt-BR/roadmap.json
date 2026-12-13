@@ -1,0 +1,64 @@
+{
+  "eyebrow": "CS, engenharia de software e segurança",
+  "title": "Roadmap",
+  "intro": "Etapas, não meses: avance quando conseguir demonstrar o que aprendeu. Você pode abrir qualquer tópico — se faltar base, a lição mostra por onde começar.",
+  "legend": "Legenda",
+  "plannedLesson": "Lição planejada",
+  "next": "Próximo",
+  "nextSuggested": "sugerido para você",
+  "filters": {
+    "search": "Buscar tópico",
+    "searchPlaceholder": "grep ponteiro…",
+    "area": "Área",
+    "allAreas": "Todas as áreas",
+    "stage": "Etapa",
+    "allStages": "Todas",
+    "authoredOnly": "Só lições completas",
+    "view": "Visualização",
+    "list": "Lista",
+    "trail": "Trilha",
+    "graph": "Dependências"
+  },
+  "topicCount_one": "{count} tópico",
+  "topicCount_other": "{count} tópicos",
+  "groups": {
+    "core": "Tronco comum",
+    "branch": "Ramos opcionais"
+  },
+  "youAreHere": "Você está aqui",
+  "overview": "Visão geral",
+  "demonstratedOf": "{demonstrated}/{total} demonstrados",
+  "details": "Detalhes",
+  "detailsOf": "de {topic}",
+  "nodeLabel": "{topic} — {status}",
+  "nodePlanned": "lição planejada",
+  "trail": {
+    "label": "Trilha do tronco comum",
+    "stageNumber": "Etapa {order}: ",
+    "overview": " · visão geral"
+  },
+  "graph": {
+    "help": "Tab entra no grafo; setas andam entre os tópicos (esquerda e direita trocam de etapa); Enter ou Espaço mostra as dependências.",
+    "label": "Grafo de dependências entre tópicos",
+    "selected": "Tópico selecionado",
+    "prerequisites": "Pré-requisitos",
+    "none": "Nenhum.",
+    "unlocks": "Libera",
+    "unlocksNone": "Nenhum tópico depende diretamente deste.",
+    "openTopic": "Abrir tópico",
+    "empty": "Selecione um tópico no grafo (clique, ou setas + Enter) para ver as dependências."
+  },
+  "drawer": {
+    "close": "Fechar",
+    "closeHidden": "painel",
+    "stage": "Etapa {order} · ",
+    "completeLesson": "Lição completa",
+    "videos_one": "{count} vídeo",
+    "videos_other": "{count} vídeos",
+    "whyItMatters": "Por que importa:",
+    "prerequisites": "Pré-requisitos",
+    "startWith": "Comece por",
+    "openLesson": "Abrir lição"
+  },
+  "areaTeam": "{area} · {team}"
+}

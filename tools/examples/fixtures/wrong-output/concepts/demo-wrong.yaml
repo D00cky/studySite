@@ -1,0 +1,8 @@
+# Fixture do self-test: a saída real difere da esperada, então o gate deve falhar.
+id: demo-wrong
+languages:
+  python:
+    example: examples/demo-wrong/python/main.py
+    run: python3 main.py
+    expectedOutput: |
+      a == b: False

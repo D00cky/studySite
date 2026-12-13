@@ -1,0 +1,59 @@
+{
+  "title": "History",
+  "intro": "Your personal records, each kind kept apart. Only you see what's private — not even mentors. What you share is visible to your group.",
+  "asideLabel": "Notes and preferences",
+  "emptyAction": "Pick a topic",
+  "mode": {
+    "survival": "Survival",
+    "compact": "Compact",
+    "standard": "Standard",
+    "expansion": "Expansion",
+    "rescue": "Rescue"
+  },
+  "sessions": {
+    "title": "Study sessions",
+    "empty": "No sessions yet.",
+    "running": "In progress",
+    "restartNote": "Restart note:",
+    "nextAction": "Next action:"
+  },
+  "attempts": {
+    "title": "Exercise attempts",
+    "empty": "No attempts yet.",
+    "prediction": "Prediction: {text}"
+  },
+  "evidence": {
+    "title": "Evidence",
+    "empty": "No evidence yet.",
+    "project": "project {id}"
+  },
+  "assessments": {
+    "title": "Self-assessments",
+    "empty": "No self-assessments yet."
+  },
+  "resources": {
+    "title": "Resources used",
+    "hint": "Using a resource gets recorded, but it doesn’t demonstrate mastery.",
+    "empty": "No resources recorded yet.",
+    "opened": "Opened {title}",
+    "read": "Read {title}",
+    "inTopic": "in {topic}"
+  },
+  "notes": {
+    "title": "Notes",
+    "makePrivate": "Make private",
+    "share": "Share with {group}",
+    "titleLabel": "Note title",
+    "bodyLabel": "Text",
+    "bodyPlaceholder": "Write in markdown",
+    "save": "Save note",
+    "hint": "New notes are private."
+  },
+  "pace": {
+    "title": "Pace",
+    "label": "Weekly pace",
+    "hint": "No daily targets, no hour tallies. Changing your pace resets nothing.",
+    "save": "Save pace",
+    "saved": "Pace updated."
+  }
+}

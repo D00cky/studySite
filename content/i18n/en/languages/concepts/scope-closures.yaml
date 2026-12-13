@@ -1,0 +1,68 @@
+# Overlay EN de content/languages/concepts/scope-closures.yaml. Código, comando e saída não se traduzem.
+# Rascunho de agente: draft até revisão humana.
+id: scope-closures
+title: "Scope and closures: where a name is valid and how long it lives"
+mechanism: |
+  Two concepts that are often confused:
+
+  - **Scope** is the region of the program *text* where a name is visible (block, function, module). All five languages use lexical scope: what matters is where the function was *written*, not where it was *called* from.
+  - **Lifetime** is how long the value exists during execution. A C local dies when the function returns; a variable captured by a closure lives as long as the closure exists.
+
+  A **closure** is a function together with the environment where it was created. The difference that causes the most bugs is **what exactly is captured**:
+
+  - the **variable** (JavaScript, TypeScript, Python): the closure sees changes made after it was created;
+  - the **value** (Java): only *effectively final* variables can be captured, so the difference never shows;
+  - **nothing** (C): there are no closures, and the environment becomes a struct passed by hand alongside the function pointer.
+
+  Experiment: in the loop examples, predict what each closure returns before running. Then swap `let` for `var` (JS) or remove `i=i` (Python) and explain the difference.
+compareQuestions:
+  - >-
+    Why do the `var` loop in JavaScript and the list comprehension with `lambda` in Python give `[2, 2, 2]`, while the Java loop does not compile without the `copia` variable?
+  - >-
+    Where is the counter's `n` stored after the `contador()` function returns, in Java (array), JavaScript and Python (cell)? And why does it need to be `static` or live in a struct in C?
+  - >-
+    Reading a variable before it is assigned gives `undefined`, `ReferenceError` or `UnboundLocalError` depending on the language and the declaration. Which rule produces each one?
+  - >-
+    Why does extracting a method (`const f = obj.metodo`) lose `this` in JS and TS, while `obj.metodo` extracted in Python stays bound to the object?
+languages:
+  c:
+    semantics: >-
+      Block and file scope, decided at compile time; an inner block can shadow an outer name. Lifetime is separate from scope: ordinary locals are automatic
+      (they die when the block exits), and `static` inside a function creates a variable visible only there but living for the whole program. There are no nested functions or closures
+      in the standard: the "environment" becomes a context parameter (`void *` or a struct), as in glibc's `qsort_r` and in callback APIs.
+    pitfall: >-
+      Returning the address of a local variable: the scope has ended and the memory will be reused (undefined behavior). Using a `static` local as hidden state,
+      which makes the function non-reentrant and unsafe across threads.
+  java:
+    semantics: >-
+      Lambdas and anonymous classes can only capture *effectively final* locals, and they capture the value (a copy); that is why the difference between capturing a value and capturing a variable never shows.
+      To have mutable captured state, the pattern is an object on the heap (a one-element array, an `AtomicInteger`, a field). Java forbids a local from shadowing another local in the same method.
+      Inside a lambda, `this` is the enclosing object; in an anonymous class, it is the anonymous instance itself.
+    pitfall: >-
+      Capturing the variable of a `for (int i...)` does not compile; the fix is to copy it into a local inside the loop. The workaround with a mutable `int[]` or `AtomicInteger`
+      reintroduces shared state, which stops being safe when the lambda runs on another thread.
+  javascript:
+    semantics: >-
+      `let` and `const` are block-scoped; `var` is function-scoped and hoisted with the value `undefined`. `let`/`const` are hoisted too, but stay in the *temporal dead zone*
+      until the declaration line, and reading them earlier gives `ReferenceError`. Closures capture the variable (the binding), not the value, and keep the environment alive as long as they exist.
+      In `for (let ...)`, each iteration creates a new binding.
+    pitfall: >-
+      The `var` loop with callbacks: every closure sees the final value. Long-lived closures (listeners, timers) that hold on to large environments and keep the garbage collector
+      from freeing memory.
+  typescript:
+    semantics: >-
+      The scoping and capture rules are JavaScript's. `tsc` adds two things: it does not let you use `let`/`const` before the declaration in the same scope
+      (when it can see that statically), and it tracks type narrowing inside closures, keeping it when the variable is not reassigned afterwards.
+      `this` is still decided at call time: only arrow functions capture it from where they were created.
+    pitfall: >-
+      Passing a method as a callback (`botao.onclick = obj.metodo`): `tsc` accepts it, and at runtime `this` becomes `undefined`. The fix is an arrow (`() => obj.metodo()`),
+      an arrow field on the class, or `bind`.
+  python:
+    semantics: >-
+      Function, module and class scope, with LEGB lookup (local, enclosing, global, builtins); `if`, `for` and `with` do not create a scope. An assignment anywhere
+      in a function makes the name local in the *entire* function, decided at compile time. Closures keep the variable in a *cell*: the value is read at call time (late binding).
+      To rebind an outer variable you have to declare it `nonlocal` (enclosing function) or `global` (module).
+    pitfall: >-
+      `[lambda: i for i in range(3)]` returns three functions that all return 2. Reading a global and assigning it further down in the same function gives `UnboundLocalError` on the read.
+      A mutable default parameter (`def f(x=[])`) is evaluated once, at definition time.
+review: {status: draft}

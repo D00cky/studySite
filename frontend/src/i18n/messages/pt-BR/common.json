@@ -1,0 +1,174 @@
+{
+  "progress": {
+    "not_started": "Não iniciado",
+    "exploring": "Explorando",
+    "practicing": "Praticando",
+    "evidence": "Com evidência",
+    "demonstrated": "Demonstrado"
+  },
+  "reviewStatus": {
+    "open": "Aberta",
+    "changes_requested": "Mudanças pedidas",
+    "accepted": "Aprovada",
+    "closed": "Encerrada"
+  },
+  "requestStatus": {
+    "open": "Aguardando revisão",
+    "changes_requested": "Mudanças pedidas",
+    "accepted": "Aprovada",
+    "closed": "Encerrada"
+  },
+  "verdict": {
+    "comment": "Comentário",
+    "changes_requested": "Pediu mudanças",
+    "accepted": "Aprovou"
+  },
+  "stageKind": {
+    "core": "Tronco comum",
+    "branch": "Ramo"
+  },
+  "team": {
+    "red": "Red Team",
+    "blue": "Blue Team"
+  },
+  "role": {
+    "mentor": "Mentor(a)",
+    "learner": "Aprendiz"
+  },
+  "sessionRole": {
+    "author": "Autor(a)",
+    "challenger": "Desafiante",
+    "reviewer": "Revisor(a)",
+    "synthesizer": "Sintetizador(a)"
+  },
+  "format": {
+    "book": "Livro",
+    "article": "Artigo",
+    "course": "Curso",
+    "documentation": "Documentação",
+    "video": "Vídeo",
+    "tool": "Ferramenta",
+    "lab": "Laboratório"
+  },
+  "difficulty": {
+    "intro": "Introdutório",
+    "intermediate": "Intermediário",
+    "advanced": "Avançado"
+  },
+  "access": {
+    "free": "Gratuito",
+    "paid": "Pago",
+    "mixed": "Parcialmente gratuito"
+  },
+  "language": {
+    "pt-BR": "Português",
+    "en": "Inglês"
+  },
+  "courseAccess": {
+    "open": "Aberto",
+    "free-enrollment": "Inscrição grátis",
+    "audit": "Auditoria grátis — confira as condições"
+  },
+  "certificate": {
+    "none": "Sem certificado",
+    "free": "Certificado grátis",
+    "paid": "Certificado pago"
+  },
+  "platform": {
+    "ocw": "MIT OpenCourseWare",
+    "mit-learn": "MIT Learn",
+    "edx": "edX",
+    "coursera": "Coursera",
+    "oli": "Open Learning Initiative",
+    "mooc-fi": "MOOC.fi",
+    "youtube": "YouTube",
+    "course-site": "site do curso",
+    "platform": "plataforma própria"
+  },
+  "attempt": {
+    "in_progress": "Em andamento",
+    "submitted": "Concluída",
+    "abandoned": "Abandonada"
+  },
+  "visibility": {
+    "group": "Compartilhada",
+    "private": "Privada"
+  },
+  "projectTrack": {
+    "lab": "Laboratório",
+    "build": "Construa o seu"
+  },
+  "duration": {
+    "minutes": "{minutes} min",
+    "hours": "{hours}h",
+    "hoursMinutes": "{hours}h{minutes}"
+  },
+  "loading": "Carregando…",
+  "newTab": "(abre em nova aba)",
+  "error": {
+    "generic": "Algo deu errado.",
+    "status": {
+      "400": "Confira os dados enviados e tente de novo.",
+      "401": "Sua sessão expirou. Entre de novo para continuar.",
+      "403": "Você não tem permissão para fazer isso.",
+      "404": "Não encontramos o que você procurava.",
+      "409": "Isso conflita com algo que já existe. Recarregue e tente de novo.",
+      "429": "Muitas tentativas. Aguarde alguns minutos e tente de novo."
+    },
+    "server": "O servidor teve um problema. Tente de novo em instantes."
+  },
+  "copy": {
+    "action": "Copiar",
+    "done": "Copiado",
+    "doneVisible": "✓ Copiado",
+    "code": "Copiar código",
+    "term": "Copiar {term}"
+  },
+  "editor": {
+    "status_one": "Ln {lines} · {count} caractere",
+    "status_other": "Ln {lines} · {count} caracteres",
+    "mode": "Modo do editor",
+    "write": "Escrever",
+    "preview": "Visualizar",
+    "emptyPreview": "Nada para visualizar ainda.",
+    "markdownHint": "Markdown: **negrito**, `código`, - listas, ```blocos```, [links](url)"
+  },
+  "markdown": {
+    "plainText": "texto"
+  },
+  "resource": {
+    "verifiedOn": "Link verificado em {date}",
+    "pending": "Aguardando verificação",
+    "whereToRead": "Onde ler:",
+    "open": "Abrir recurso",
+    "openNamed": ": {title} (abre em nova aba)",
+    "opened": "Abertura registrada. Abrir não conta como estudo concluído."
+  },
+  "video": {
+    "watch": "Assistir: {title}",
+    "startsAt": "▶ a partir de {time}",
+    "openYoutube": "Abrir no YouTube",
+    "open": "Abrir"
+  },
+  "kit": {
+    "title": "Kit mínimo",
+    "intro": "Com isto você já começa e resolve a maior parte do dia a dia; o resto vem com o tempo"
+  },
+  "deepDive": {
+    "summary": "Aprofundamento — para depois ({count})",
+    "intro": "Assuntos que valem a pena quando o essencial estiver firme ou quando o problema pedir.",
+    "when": "Quando: "
+  },
+  "translation": {
+    "draft": "Rascunho não revisado",
+    "missing": "Tradução pendente",
+    "page": {
+      "draft": "Tradução em rascunho, sem revisão",
+      "missing": "Tradução pendente: esta página segue em português"
+    },
+    "section": {
+      "draft": "As descrições desta seção são tradução em rascunho, sem revisão",
+      "missing": "As descrições desta seção estão em português (tradução pendente)"
+    }
+  }
+}

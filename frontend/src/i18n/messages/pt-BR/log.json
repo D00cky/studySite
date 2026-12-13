@@ -1,0 +1,59 @@
+{
+  "title": "Histórico",
+  "intro": "Seus registros pessoais, cada tipo separado. Só você vê o que é privado — nem mentores. O que você compartilha aparece para o grupo.",
+  "asideLabel": "Notas e preferências",
+  "emptyAction": "Escolher um tópico",
+  "mode": {
+    "survival": "Sobrevivência",
+    "compact": "Compacto",
+    "standard": "Padrão",
+    "expansion": "Expansão",
+    "rescue": "Resgate"
+  },
+  "sessions": {
+    "title": "Sessões de estudo",
+    "empty": "Nenhuma sessão ainda.",
+    "running": "Em andamento",
+    "restartNote": "Nota de retomada:",
+    "nextAction": "Próxima ação:"
+  },
+  "attempts": {
+    "title": "Tentativas de exercício",
+    "empty": "Nenhuma tentativa ainda.",
+    "prediction": "Previsão: {text}"
+  },
+  "evidence": {
+    "title": "Evidências",
+    "empty": "Nenhuma evidência ainda.",
+    "project": "projeto {id}"
+  },
+  "assessments": {
+    "title": "Autoavaliações",
+    "empty": "Nenhuma autoavaliação ainda."
+  },
+  "resources": {
+    "title": "Recursos consultados",
+    "hint": "Consumo de recurso fica registrado, mas não demonstra domínio.",
+    "empty": "Nenhum recurso registrado ainda.",
+    "opened": "Abriu {title}",
+    "read": "Leu {title}",
+    "inTopic": "em {topic}"
+  },
+  "notes": {
+    "title": "Notas",
+    "makePrivate": "Tornar privada",
+    "share": "Compartilhar com {group}",
+    "titleLabel": "Título da nota",
+    "bodyLabel": "Texto",
+    "bodyPlaceholder": "Escreva em markdown",
+    "save": "Salvar nota",
+    "hint": "Notas novas são privadas."
+  },
+  "pace": {
+    "title": "Ritmo",
+    "label": "Ritmo semanal",
+    "hint": "Sem metas diárias nem horas acumuladas. Mudar o ritmo não reinicia nada.",
+    "save": "Salvar ritmo",
+    "saved": "Ritmo atualizado."
+  }
+}

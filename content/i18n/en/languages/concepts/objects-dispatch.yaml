@@ -1,0 +1,67 @@
+# Overlay EN de content/languages/concepts/objects-dispatch.yaml. Código, comando e saída não se traduzem.
+# Rascunho de agente: draft até revisão humana.
+id: objects-dispatch
+title: "Objects and dispatch: vtables, interfaces, prototypes and duck typing"
+mechanism: |
+  Calling `f.area()` requires deciding **which function runs**. If the decision depends on the object's actual type at runtime, it is *dynamic dispatch*; if it depends only on the declared type, it is *static*. What changes between languages is **where the lookup happens**:
+
+  - **Per-class table (vtable)**: each object holds a pointer to its class's table of functions. This is what the JVM does for instance methods, and what you write by hand in C.
+  - **Prototype chain** (JavaScript): the property is looked up on the object and then on each prototype in the chain. Changing a prototype changes every object linked to it.
+  - **Dictionaries and MRO** (Python): look in the instance, then in the class and its bases, in MRO order. Special methods (`__len__`, `__add__`) are looked up directly on the type.
+  - **By shape, without inheritance**: duck typing in JS and Python (at runtime) and structural typing in TypeScript (at compile time).
+
+  Overloading (Java) and `switch` over unions or sealed classes are dispatch decided at compile time.
+
+  Experiment: for each call in the examples, say whether the choice of function is made at compile time or at runtime, and predict the output before running.
+compareQuestions:
+  - >-
+    In Java, `b.m()` uses the object's actual type and `descreve(o)` uses the declared type. Which of the two decisions is equivalent to reading a vtable at runtime?
+  - >-
+    Does replacing a method after the objects are created affect existing instances in C (vtable), JavaScript (prototype) and Python (class)? Why?
+  - >-
+    Why does `len(r)` ignore a `__len__` placed on the instance in Python, while `r.area` placed on the instance shadows the class method?
+  - >-
+    What does `tsc` accept through structural typing that `instanceof` rejects at runtime? How would Java avoid this mismatch?
+languages:
+  c:
+    semantics: >-
+      There are no objects or methods: only structs and function pointers. Dynamic dispatch is written by hand with a struct of function pointers (the vtable) shared
+      by all objects of a "type", and each object holds a pointer to it. The call is indirect (load the address, then jump), and the memory cost is one pointer
+      per object. It is the pattern used by the Linux kernel (`struct file_operations`) and by many libraries.
+    pitfall: >-
+      Nothing ties the object to the right table: a wrong or null vtable pointer compiles and only breaks at the call. The cast from "base object" to "derived"
+      is up to the caller, with no check at all.
+  java:
+    semantics: >-
+      Non-`final`/non-`private` instance methods are virtual: the JVM picks the implementation by the object's actual class. `static` methods have no dispatch:
+      they are chosen by the declared type, even when called through an instance. Overloading is also decided at compile time, by the static type of the arguments.
+      Interfaces can have `default` methods; `sealed` restricts the implementations, and a pattern `switch` over a sealed type is checked for exhaustiveness.
+    pitfall: >-
+      Expecting overloading to look at the actual type: `descreve(o)` with `Object o = "texto"` calls the `Object` version. Redeclaring a `static` method in the subclass looks like
+      overriding, but it is only hiding.
+  javascript:
+    semantics: >-
+      Objects delegate property lookup to their prototype (`[[Prototype]]`), along a chain. An own property shadows the prototype's. `class` is syntax over
+      this mechanism: methods live in `Class.prototype`, and changing the prototype affects instances already created. There are no interfaces: any object with the right method
+      will do (duck typing). `this` is decided at call time, by the object to the left of the dot.
+    pitfall: >-
+      Changing shared prototypes (especially built-in ones, such as `Array.prototype`) changes the behavior of code you did not even write.
+      Using `for...in`, which also walks inherited enumerable properties.
+  typescript:
+    semantics: >-
+      Runtime dispatch is JavaScript's (prototypes). `tsc` checks compatibility by shape: `implements` is optional and only asks the compiler to check the shape.
+      Interfaces and types disappear at runtime, so `instanceof` only works with classes. For checked dispatch, the idiomatic approach is a discriminated union with `switch`
+      and a `never` in the `default`, which turns a missing case into a compile error.
+    pitfall: >-
+      A class with the same public shape passes as another in `tsc`, but `instanceof` gives `false` at runtime. `private` or `#private` fields make the class nominal
+      (only the class itself is compatible), which prevents this accidental swap.
+  python:
+    semantics: >-
+      `obj.attr` looks in the instance's `__dict__` and then in the classes, in MRO order (`Class.__mro__`). The exception is data descriptors on the class
+      (such as `property`), which come before the instance; functions are descriptors without `__set__`, which is why an instance attribute shadows them. Special methods used by operators
+      and built-in functions (`len`, `+`, `in`) are looked up directly on the type, ignoring the instance.
+      Duck typing is the norm; `typing.Protocol` describes the expected shape for the type checker, with no effect at runtime.
+    pitfall: >-
+      Putting a special method on the instance and expecting `len()` or `+` to use it. Multiple inheritance where two bases define the same method: MRO order wins,
+      not the order you imagine.
+review: {status: draft}

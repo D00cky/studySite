@@ -80,7 +80,8 @@ class ActivityController {
     @ResponseStatus(HttpStatus.CREATED)
     ActivityRepository.Attempt startAttempt(@AuthenticationPrincipal AppUser user, @Valid @RequestBody NewAttempt body) {
         Topic topic = curriculum.topic(body.topicId())
-                .orElseThrow(() -> ApiException.badRequest("Tópico desconhecido: " + body.topicId()));
+                .orElseThrow(() -> ApiException.badRequest("Tópico desconhecido: " + body.topicId(),
+                        "Unknown topic: " + body.topicId()));
         String exerciseId = body.exerciseId();
         if (topic.exercise() != null) {
             if (exerciseId == null) {
@@ -99,7 +100,7 @@ class ActivityController {
     ActivityRepository.Attempt updateAttempt(@AuthenticationPrincipal AppUser user, @PathVariable UUID id,
             @Valid @RequestBody AttemptUpdate body) {
         return activity.updateAttempt(user.id(), id, body.prediction(), body.notes(), body.aiAssistance(), body.status())
-                .orElseThrow(() -> ApiException.notFound("Tentativa não encontrada."));
+                .orElseThrow(() -> ApiException.notFound("Tentativa não encontrada.", "Attempt not found."));
     }
 
     @GetMapping("/attempts")
@@ -136,7 +137,7 @@ class ActivityController {
         curriculum.checkTopic(body.topicId());
         return activity.updateSession(user.id(), id, body.topicId(), body.summary(), body.restartNote(),
                         body.nextAction(), Boolean.TRUE.equals(body.end()))
-                .orElseThrow(() -> ApiException.notFound("Sessão não encontrada."));
+                .orElseThrow(() -> ApiException.notFound("Sessão não encontrada.", "Session not found."));
     }
 
     @GetMapping("/study-sessions")

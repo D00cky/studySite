@@ -1,17 +1,21 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
+import { useDocumentTitle } from '../../lib/useDocumentTitle'
 import { useCreateEvidence, useGroupProject, useSetMilestone } from '../../api/queries'
 import type { Evidence, GroupProjectDetail, MilestoneStatus } from '../../api/types'
 import { Select, TextArea, TextField } from '../../components/Field'
 import { MarkdownEditor } from '../../components/MarkdownEditor'
 import { EmptyState, ErrorMessage, Loading } from '../../components/Status'
+import { useT } from '../../i18n'
 
-const STATUS_LABEL: Record<MilestoneStatus['status'], string> = { todo: 'A fazer', in_progress: 'Em andamento', done: 'Concluído' }
+const STATUSES: MilestoneStatus['status'][] = ['todo', 'in_progress', 'done']
 
 export function GroupProjectPage() {
   const { groupProjectId = '' } = useParams()
   const { data, error, isPending } = useGroupProject(groupProjectId)
+  useDocumentTitle(data?.project.title)
   const setMilestone = useSetMilestone()
+  const t = useT()
   if (isPending) return <Loading />
   if (error) return <ErrorMessage error={error} />
   const { project, milestones, contributions, groupProject } = data
@@ -20,34 +24,35 @@ export function GroupProjectPage() {
   return (
     <div className="prose">
       <p className="muted small">
-        <Link to="/time">Time</Link> / Projeto do grupo
+        <Link to="/time">{t('projects.group.team')}</Link> / {t('projects.group.crumb')}
       </p>
       <h1>{project.title}</h1>
       <p className="callout">
-        Os marcos são compartilhados. Concluir um marco do grupo não marca ninguém como proficiente: cada pessoa registra a
-        própria contribuição e a explica na revisão. <Link to={`/projetos/${project.id}`}>Ver o projeto completo</Link>.
+        {t.rich('projects.group.callout', {
+          link: <Link to={`/projetos/${project.id}`}>{t('projects.group.fullProject')}</Link>,
+        })}
       </p>
       <section aria-labelledby="gp-milestones">
-        <h2 id="gp-milestones">Marcos</h2>
+        <h2 id="gp-milestones">{t('projects.group.milestones')}</h2>
         <ul className="list-plain">
           {project.milestones.map((m) => (
-            <li key={m.id} className="row" style={{ justifyContent: 'space-between' }}>
+            <li key={m.id} className="row gp-milestone">
               <span>
                 <strong>{m.title}</strong>
-                {m.minutes && <span className="muted small"> · ~{m.minutes} min</span>}
+                {m.minutes && <span className="muted small"> · {t('projects.page.minutes', { minutes: m.minutes })}</span>}
               </span>
               <label className="visually-hidden" htmlFor={`ms-${m.id}`}>
-                Status de {m.title}
+                {t('projects.group.statusOf', { milestone: m.title })}
               </label>
               <select
                 id={`ms-${m.id}`}
-                style={{ width: 'auto' }}
+                className="gp-milestone-status"
                 value={statusOf(m.id)}
                 onChange={(e) => setMilestone.mutate({ id: groupProject.id, milestoneId: m.id, status: e.target.value })}
               >
-                {Object.entries(STATUS_LABEL).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
+                {STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {t(`projects.group.status.${status}`)}
                   </option>
                 ))}
               </select>
@@ -57,9 +62,9 @@ export function GroupProjectPage() {
         <ErrorMessage error={setMilestone.error} />
       </section>
       <section aria-labelledby="gp-contributions">
-        <h2 id="gp-contributions">Contribuições</h2>
+        <h2 id="gp-contributions">{t('projects.group.contributions')}</h2>
         {contributions.length === 0 ? (
-          <EmptyState title="Ninguém registrou contribuição ainda">Registre o que você fez num marco no formulário abaixo.</EmptyState>
+          <EmptyState title={t('projects.group.emptyTitle')}>{t('projects.group.emptyBody')}</EmptyState>
         ) : (
           <ul className="list-plain">
             {contributions.map((c) => (
@@ -88,6 +93,7 @@ function ContributionForm({ detail }: { detail: GroupProjectDetail }) {
   const create = useCreateEvidence()
   const empty = { milestoneId: '', title: '', kind: 'text' as Evidence['kind'], url: '', body: '', aiAssistance: '' }
   const [form, setForm] = useState(empty)
+  const t = useT()
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -108,32 +114,32 @@ function ContributionForm({ detail }: { detail: GroupProjectDetail }) {
   }
 
   return (
-    <form onSubmit={submit} className="panel stack" aria-label="Registrar minha contribuição" style={{ marginTop: '1.5rem' }}>
-      <h2 style={{ margin: 0 }}>Registrar minha contribuição</h2>
-      <Select label="Marco" value={form.milestoneId} onChange={(e) => setForm({ ...form, milestoneId: e.target.value })}>
-        <option value="">Nenhum específico</option>
+    <form onSubmit={submit} className="panel stack gp-contribution-form" aria-label={t('projects.group.form')}>
+      <h2 className="gp-form-title">{t('projects.group.form')}</h2>
+      <Select label={t('projects.group.milestone')} value={form.milestoneId} onChange={(e) => setForm({ ...form, milestoneId: e.target.value })}>
+        <option value="">{t('projects.group.noMilestone')}</option>
         {detail.project.milestones.map((m) => (
           <option key={m.id} value={m.id}>
             {m.title}
           </option>
         ))}
       </Select>
-      <TextField label="Título" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-      <Select label="Tipo" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as Evidence['kind'] })}>
-        <option value="text">Texto</option>
-        <option value="repository">Repositório</option>
-        <option value="artifact">Artefato (link)</option>
+      <TextField label={t('projects.evidence.fieldTitle')} required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+      <Select label={t('projects.evidence.kind')} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as Evidence['kind'] })}>
+        <option value="text">{t('projects.evidence.kinds.text')}</option>
+        <option value="repository">{t('projects.evidence.kinds.repository')}</option>
+        <option value="artifact">{t('projects.evidence.kinds.artifact')}</option>
       </Select>
       {form.kind !== 'text' && (
-        <TextField label="Link" type="url" required value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} />
+        <TextField label={t('projects.evidence.link')} type="url" required value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} />
       )}
-      <MarkdownEditor label="O que você fez e o que observou" placeholder="O que você implementou, o que quebrou e a saída que comprova" rows={5} value={form.body} onChange={(body) => setForm({ ...form, body })} />
-      <TextArea label="Assistência de IA (se houve)" placeholder="Ex.: pedi uma revisão do parser" rows={2} value={form.aiAssistance} onChange={(e) => setForm({ ...form, aiAssistance: e.target.value })} />
+      <MarkdownEditor label={t('projects.evidence.body')} placeholder={t('projects.group.bodyPlaceholder')} rows={5} value={form.body} onChange={(body) => setForm({ ...form, body })} />
+      <TextArea label={t('projects.evidence.ai')} placeholder={t('projects.group.aiPlaceholder')} rows={2} value={form.aiAssistance} onChange={(e) => setForm({ ...form, aiAssistance: e.target.value })} />
       <ErrorMessage error={create.error} />
       <button type="submit" disabled={create.isPending}>
-        Registrar contribuição
+        {t('projects.group.submit')}
       </button>
-      {create.isSuccess && <p className="success small">Contribuição registrada.</p>}
+      {create.isSuccess && <p className="success small">{t('projects.group.saved')}</p>}
     </form>
   )
 }

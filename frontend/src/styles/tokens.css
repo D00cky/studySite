@@ -1,0 +1,149 @@
+/* =============================================================================
+   StudySite — tokens da direção B, "Caderno de estudo".
+   Papel quente, tinta azul, serifa nos títulos e números, corpo em sans, mono só
+   para código. O claro é o padrão; sem preferência salva, lib/theme.ts segue
+   prefers-color-scheme e grava [data-theme] antes do primeiro render.
+   - --border é divisória decorativa. Tudo que delimita controle (input, botão,
+     tag, segmento) usa --line (≥ 3:1 contra --bg, --surface e --surface-2).
+     --control-border é apelido de --line, mantido para as folhas que já o usam.
+   - Contrastes conferidos em tokens.test.ts: texto ≥ 4.5:1; --line, --focus,
+     --bar e bordas de status ≥ 3:1. Cor de contraste calculável precisa ser hex.
+   - Cada nome é declarado uma única vez por tema.
+   ========================================================================== */
+
+/* Claro — papel (padrão) ---------------------------------------------------- */
+:root,
+:root[data-theme="light"] {
+  --bg: #f6f3ec;              /* papel */
+  --bg-grid: transparent;     /* sem quadriculado: a página é calma */
+  --surface: #fffdf8;         /* folha */
+  --surface-2: #f0ebe1;       /* folha recuada (lista, pre) */
+  --surface-3: #e6dfd2;       /* code inline, trilho */
+  --text: #1f1c17;            /* tinta */
+  --muted: #5b554b;
+  --comment: #655e53;
+  --border: #e2dbcd;          /* divisória decorativa */
+  --line: #8b8272;            /* borda de controle */
+  --accent: #23578a;          /* tinta azul: links, ação primária */
+  --accent-2: #1d6b65;        /* verde-azulado: "explorando" */
+  --accent-soft: #e4ecf5;
+  --accent-2-soft: #e0efec;
+  --accent-text: #ffffff;
+  --warn: #8a5000;
+  --warn-soft: #f8ecd6;
+  --danger: #a3301e;
+  --danger-soft: #f8e4df;
+  --success: #2c6a3c;
+  --success-soft: #e3f0e4;
+  --focus: #b5400a;           /* anel de foco: laranja-lápis */
+  --glow: 0 0 0 1px rgba(35, 87, 138, 0.28), 0 6px 18px rgba(31, 28, 23, 0.07);
+  --highlight: #fbe7a6;       /* marca-texto da próxima ação */
+  --highlight-text: #2f2300;
+  --track: #e6dfd2;
+  --bar: #2c6a3c;
+  --status-not-started-fg: #5b554b;  --status-not-started-bg: #f3efe7;  --status-not-started-border: #8b8272;
+  --status-exploring-fg: #1d6b65;    --status-exploring-bg: #e0efec;    --status-exploring-border: #4f8f89;
+  --status-practicing-fg: #23578a;   --status-practicing-bg: #e4ecf5;   --status-practicing-border: #5b84ad;
+  --status-evidence-fg: #8a5000;     --status-evidence-bg: #f8ecd6;     --status-evidence-border: #b0802f;
+  --status-demonstrated-fg: #2c6a3c; --status-demonstrated-bg: #e3f0e4; --status-demonstrated-border: #4f8d5f;
+  --shadow-1: 0 1px 2px rgba(31, 28, 23, 0.06);
+  --shadow-2: 0 10px 28px rgba(31, 28, 23, 0.09);
+  /* Sintaxe (highlight.js). */
+  --syn-keyword: #8b2fc9; --syn-type: #1f5fbf; --syn-string: #2e7d32; --syn-number: #b4530a;
+  --syn-comment: #5d6778; --syn-func: #0a6f8a; --syn-builtin: #8a5300; --syn-meta: #0b6b8f;
+  --syn-deletion: #b42318; --syn-addition: #087a45;
+  /* Degraus 1–3 do calendário de foco, de --track a --bar (0 e 4 são os próprios). */
+  --heat-1: #aebca5; --heat-2: #809f7f; --heat-3: #55845d;
+  color-scheme: light;
+}
+
+/* Escuro — caderno à noite --------------------------------------------------- */
+:root[data-theme="dark"] {
+  --bg: #161512;
+  --surface: #1e1c18;
+  --surface-2: #262420;
+  --surface-3: #302d28;
+  --text: #ede8de;
+  --muted: #b4ac9f;
+  --comment: #a8a092;
+  --border: #35322c;
+  --line: #75705f;
+  --accent: #8fb9e8;
+  --accent-2: #7cc8bd;
+  --accent-soft: #1d2836;
+  --accent-2-soft: #1a2b29;
+  --accent-text: #0f1722;
+  --warn: #e8b866;
+  --warn-soft: #2e2617;
+  --danger: #f2907d;
+  --danger-soft: #331e1a;
+  --success: #8fcf98;
+  --success-soft: #1c2b1e;
+  --focus: #f2c14e;
+  --glow: 0 0 0 1px rgba(143, 185, 232, 0.30), 0 8px 22px rgba(0, 0, 0, 0.35);
+  --highlight: #3a3115;
+  --highlight-text: #fbe7a6;
+  --track: #34302a;
+  --bar: #8fcf98;
+  --status-not-started-fg: #b4ac9f;  --status-not-started-bg: #23211d;  --status-not-started-border: #75705f;
+  --status-exploring-fg: #7cc8bd;    --status-exploring-bg: #1a2b29;    --status-exploring-border: #4f8f87;
+  --status-practicing-fg: #8fb9e8;   --status-practicing-bg: #1d2836;   --status-practicing-border: #5a7ea6;
+  --status-evidence-fg: #e8b866;     --status-evidence-bg: #2e2617;     --status-evidence-border: #a3803f;
+  --status-demonstrated-fg: #8fcf98; --status-demonstrated-bg: #1c2b1e; --status-demonstrated-border: #5a9663;
+  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+  --shadow-2: 0 10px 28px rgba(0, 0, 0, 0.4);
+  --syn-keyword: #c792ea; --syn-type: #82aaff; --syn-string: #c3e88d; --syn-number: #f78c6c;
+  --syn-comment: #8a96a8; --syn-func: #7cc8bd; --syn-builtin: #ffcb6b; --syn-meta: #89ddff;
+  --syn-deletion: #f2907d; --syn-addition: #8fcf98;
+  /* O primeiro degrau é mais claro que a mistura linear: no escuro ele sumia no trilho. */
+  --heat-1: #587056; --heat-2: #6b8f6c; --heat-3: #7daf82;
+  color-scheme: dark;
+}
+
+/* Sem JS (antes de lib/theme.ts rodar) e com o sistema escuro: só o que aparece
+   numa página ainda vazia, para não piscar papel claro. Os valores repetem o
+   tema escuro (o teste confere); o resto chega com [data-theme]. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --bg: #161512;
+    --text: #ede8de;
+    color-scheme: dark;
+  }
+}
+
+/* Independentes do tema ------------------------------------------------------ */
+:root {
+  /* Inter e JetBrains Mono vêm de @fontsource-variable (main.tsx); a Source Serif 4
+     Variable, de index.css. O fallback cobre o intervalo até o woff2 carregar. */
+  --font: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Source Serif 4 Variable", "Source Serif 4", "IBM Plex Serif", Georgia, serif;
+  --mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  /* Borda de controles (input, select, textarea, checkbox): apelido de --line. */
+  --control-border: var(--line);
+
+  /* Escala de fonte (razão ~1.2); nada abaixo de 0.8rem. */
+  --text-xs: 0.8rem;     /* tags, metadados */
+  --text-sm: 0.875rem;   /* legendas, nav */
+  --text-base: 1rem;     /* corpo */
+  --text-md: 1.125rem;   /* lead, h3 */
+  --text-lg: 1.375rem;   /* h2 de seção */
+  --text-xl: 1.75rem;    /* números de destaque */
+  --text-2xl: clamp(1.75rem, 1.3rem + 1.8vw, 2.375rem); /* h1 */
+  --leading-tight: 1.2;
+  --leading-snug: 1.4;
+  --leading-body: 1.65;
+
+  /* Espaço (base 4px; 6 passos). */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2.5rem;
+
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 16px;
+  --measure: 68ch;
+  --target-min: 2.75rem; /* 44px: alvo confortável (WCAG 2.5.8 pede ≥ 24px) */
+}

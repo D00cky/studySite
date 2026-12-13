@@ -162,9 +162,9 @@ class ReviewController {
 
     private ReviewRepository.ReviewRequest requireRequestMember(UUID id, UUID userId) {
         ReviewRepository.ReviewRequest r = reviews.find(id)
-                .orElseThrow(() -> ApiException.notFound("Pedido de revisão não encontrado."));
+                .orElseThrow(() -> ApiException.notFound("Pedido de revisão não encontrado.", "Review request not found."));
         if (access.role(r.groupId(), userId).isEmpty()) {
-            throw ApiException.notFound("Pedido de revisão não encontrado.");
+            throw ApiException.notFound("Pedido de revisão não encontrado.", "Review request not found.");
         }
         return r;
     }

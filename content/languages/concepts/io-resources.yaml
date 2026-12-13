@@ -1,0 +1,115 @@
+id: io-resources
+title: 'E/S e recursos: buffers, fechamento e liberação garantida'
+mechanism: |
+  Um arquivo aberto é um **recurso do sistema operacional** (um descritor), não só memória: o número de descritores por processo é limitado, e o garbage collector não sabe quando você terminou de usá-lo. Dois mecanismos aparecem em todas as linguagens:
+
+  - **Buffer no processo**: escrever num `FILE*`, `BufferedWriter` ou no arquivo do `open()` do Python guarda os bytes na memória do processo. O kernel só os recebe num `flush`, num `close` ou quando o buffer enche. Até lá, outro programa (ou um `stat`) vê o arquivo menor, e uma queda do processo perde os dados.
+  - **Liberação garantida**: o recurso precisa ser fechado em qualquer saída do bloco, inclusive por exceção. C faz isso à mão (`goto` para a limpeza); Java tem `try-with-resources`; Python tem `with`; JavaScript tem `try/finally` e, no Node 24, também `using`. Todos fecham na **ordem inversa** da abertura.
+
+  Os exemplos escrevem só em `/tmp`. Nenhum deles prova durabilidade: depois do `close`, os dados estão no kernel, não necessariamente no disco (isso exige `fsync`).
+
+  Experimento: preveja o tamanho do arquivo depois de cada operação de escrita e a ordem das mensagens de abertura e fechamento quando um erro acontece no meio.
+topics: [file-descriptors, processes-streams-exit-codes, filesystems]
+compareQuestions:
+  - Depois de escrever `linha 1` sem flush, o arquivo tem 0 bytes em C, Java e Python, mas 8 bytes com `writeSync` no Node. Onde estão os bytes em cada caso?
+  - Em que ordem os recursos são fechados por `try-with-resources`, `with`, `ExitStack` e `using`, e o `catch`/`except` roda antes ou depois do fechamento?
+  - Se o fechamento também falhar durante uma exceção, o que acontece com cada erro em Java (suprimida) e em Python (`__context__`)?
+  - O que acontece com um descritor esquecido aberto em cada linguagem? Quando ele é fechado, se é que é?
+languages:
+  c:
+    semantics: >-
+      `FILE*` (stdio) mantém um buffer no processo: arquivos comuns são totalmente bufferizados, e o `write(2)` só acontece no `fflush`, no `fclose` ou com o buffer cheio.
+      `fclose` descarrega e libera o descritor, e pode falhar (disco cheio, por exemplo). Não há destrutores nem `finally`: o padrão é centralizar a liberação no fim
+      da função e saltar para lá com `goto` em cada caminho de erro.
+    pitfall: >-
+      Retornar no meio da função num caminho de erro e esquecer o `fclose` (vazamento de descritor). Ignorar o retorno de `fclose` e perder um erro de escrita
+      que só aparece no flush final. Misturar `printf` com `write(2)` no mesmo descritor e ver as saídas fora de ordem.
+    example: examples/io-resources/c/main.c
+    run: cc -std=c17 -Wall -Wextra -o /tmp/main main.c && /tmp/main
+    expectedOutput: |
+      depois de fputs: 0 bytes no arquivo
+      depois de fflush: 8 bytes
+      depois de fclose: 16 bytes
+      segundo fopen falhou; liberando o que ja abriu
+      a fechado
+  java:
+    semantics: >-
+      `try-with-resources` chama `close()` de cada `AutoCloseable` declarado, na ordem inversa, em qualquer saída do bloco e antes do `catch`/`finally` do mesmo `try`.
+      Se o corpo lança e o `close` também lança, a exceção do `close` é anexada como *suprimida* (`getSuppressed()`) e a do corpo prevalece. `BufferedWriter` acumula
+      8192 caracteres antes de escrever. `Files.lines` devolve um `Stream` que segura um descritor aberto e também precisa de `try`.
+    pitfall: >-
+      Esquecer o `close` de um `BufferedWriter`: o fim do arquivo fica no buffer e se perde quando o programa sai. Confiar no garbage collector para fechar arquivos:
+      não há garantia de quando (nem se) isso acontece.
+    example: examples/io-resources/java/Main.java
+    run: java Main.java
+    expectedOutput: |
+      antes do flush: 0 bytes
+      depois do flush: 8 bytes
+      abre A
+      abre B
+      fecha B
+      fecha A
+      catch: falha no meio
+      principal: corpo falhou | suprimida: close falhou
+      linhas: 1
+  javascript:
+    semantics: >-
+      As funções `*Sync` do módulo `fs` chamam o sistema operacional direto, sem buffer no processo: cada `writeSync` é um `write(2)`. Streams (`createWriteStream`)
+      enfileiram os dados e escrevem depois, no thread pool do libuv; `write()` devolve na hora, e os bytes só estão garantidos no arquivo após o evento `finish`.
+      O fechamento garantido é `try/finally`; descritores numéricos não são fechados pelo garbage collector.
+    pitfall: >-
+      Ler o arquivo logo depois de `stream.write()` ou `end()`, sem esperar `finish`, e encontrar o conteúdo incompleto. Usar um descritor depois de fechá-lo:
+      dá `EBADF`, ou, pior, escreve em outro arquivo que reaproveitou o mesmo número.
+    example: examples/io-resources/javascript/main.mjs
+    run: node main.mjs
+    expectedOutput: |
+      depois de writeSync: 8 bytes
+      fd fechado
+      usar o fd depois de fechar: EBADF
+      write() devolveu: true | bytesWritten: 0
+      depois de finish: bytesWritten = 8 | arquivo: 16 bytes
+  typescript:
+    semantics: >-
+      O runtime é o do Node. A declaração `using` (Explicit Resource Management, suportada pelo Node 24 e pelo `tsc`) chama `[Symbol.dispose]()` ao sair do bloco,
+      em qualquer saída e na ordem inversa das declarações, como `try-with-resources`. O tipo `Disposable` faz o `tsc` exigir que o objeto tenha esse método.
+      `await using` faz o mesmo com `[Symbol.asyncDispose]()`.
+    pitfall: >-
+      O sistema de tipos não rastreia recursos: criar um `Disposable` com `const` em vez de `using` compila sem aviso, e ele nunca é fechado. `using` só vale para
+      o bloco onde aparece; devolver o recurso para fora dele entrega um objeto já descartado.
+    example: examples/io-resources/typescript/main.ts
+    run: node main.ts
+    expectedOutput: |
+      abre io-a.txt
+      abre io-b.txt
+      fecha io-b.txt
+      fecha io-a.txt
+      abre io-a.txt
+      abre io-b.txt
+      fecha io-b.txt
+      fecha io-a.txt
+      catch depois dos dispose: falhou no meio
+  python:
+    semantics: >-
+      `open()` devolve um objeto com buffer no processo; os bytes vão para o kernel no `flush`, no `close` ou com o buffer cheio. `with` chama `__enter__` e garante
+      `__exit__` em qualquer saída, recebendo a exceção (se houver); devolver `True` em `__exit__` engole a exceção. Vários gerenciadores num `with` e o `ExitStack`
+      fecham na ordem inversa. No CPython, o contador de referências costuma fechar um arquivo esquecido assim que ele fica sem referências, mas a linguagem não garante isso.
+    pitfall: >-
+      Abrir sem `with` e contar com o fechamento automático: funciona no CPython por acaso e falha em outras implementações (PyPy) ou com ciclos de referência.
+      Um `__exit__` que devolve `True` sem querer (por exemplo, o resultado de uma comparação) e engole todas as exceções.
+    example: examples/io-resources/python/main.py
+    run: python3 main.py
+    expectedOutput: |
+      depois de write: 0 bytes
+      depois de flush: 8 bytes
+      abre A
+      abre B
+      fecha B | excecao: ValueError
+      fecha A | excecao: ValueError
+      except: falha no meio
+      abre x
+      abre y
+      todos abertos
+      fecha y | excecao: None
+      fecha x | excecao: None
+      linhas: 1
+      g.closed depois do with: True

@@ -1,0 +1,248 @@
+{
+  "breadcrumb": "You are here",
+  "stage": "Stage {order}: {title}",
+  "tabs": {
+    "label": "In this lesson",
+    "objective": "Objective",
+    "kit": "Kit",
+    "start": "Start",
+    "videos": "Videos",
+    "practice": "Practice",
+    "books": "Books"
+  },
+  "objective": {
+    "title": "Objective",
+    "why": "Why it matters:",
+    "firstAction": "A small first step:"
+  },
+  "planned": "The detailed lesson is still planned. Use the objective, the prerequisites and the resources to explore — and record what you find.",
+  "before": {
+    "title": "Before you start",
+    "intro": "You can go ahead, but these topics lay the groundwork. If you get stuck, come back to them:",
+    "startWith": "start with:"
+  },
+  "start": {
+    "title": "Start here",
+    "markRead": "Mark as read",
+    "readRecorded": "Reading recorded. Reading doesn't count as mastery either.",
+    "hint": "Opening or reading a resource doesn't count as mastery — record evidence when you practice."
+  },
+  "videos": {
+    "title": "Watch",
+    "intro": "For context before or after the reading — watching doesn't count as mastery."
+  },
+  "explanation": "Explanation",
+  "misconceptions": "Common misconceptions",
+  "exercise": {
+    "summary": "Exercise: {title}",
+    "check": "Check:"
+  },
+  "experiment": {
+    "summary": "Experiment: {title}",
+    "observe": "Observe:"
+  },
+  "reflection": "Questions to explain",
+  "done": {
+    "summary": "How do I know I am done",
+    "evidence": "Evidence to bring to review:"
+  },
+  "work": {
+    "title": "Your work on this topic"
+  },
+  "books": {
+    "title": "Reference books",
+    "intro": "To consolidate after the lesson. Paid books are often available through university digital libraries — check access through your institution.",
+    "chapter": "Chapter: {section}",
+    "recommended": "Recommended"
+  },
+  "more": {
+    "title": "Going further",
+    "intro": "More videos and library material on this topic — from university courses, books and trusted channels. Use them once the essentials are solid.",
+    "videos": "More videos ({count})",
+    "resources": "Readings and material ({count})"
+  },
+  "deeper": "More resources",
+  "links": {
+    "prerequisites": "Prerequisites",
+    "unlocks": "This topic unlocks",
+    "related": "Related"
+  },
+  "projects": "Projects that use this topic",
+  "courses": {
+    "title": "Courses covering this topic",
+    "intro": "Full, free courses to follow alongside; the topic shows where each one fits.",
+    "all": "See all courses"
+  },
+  "attempt": {
+    "titleActive": "Attempt in progress",
+    "title": "Exercise",
+    "completed": "Attempt finished. Record the evidence of what you did.",
+    "past": "Earlier attempts ({count})",
+    "pastPrediction": "Prediction:",
+    "exerciseIntro": "{title} Before touching any tool, write down what you expect.",
+    "freeName": "Practice name",
+    "freeNameHint": "In kebab-case, e.g. explore-dig",
+    "prediction": "Your prediction",
+    "predictionPlaceholder": "I expect that… because…",
+    "start": "Start exercise",
+    "yourPrediction": "Your prediction:",
+    "notes": "Notes",
+    "notesPlaceholder": "What actually happened, with the real output",
+    "notesHint": "What actually happened? Where was the prediction wrong?",
+    "ai": "AI assistance (if any)",
+    "aiPlaceholder": "E.g. I asked it to explain the error message",
+    "aiHint": "Record meaningful help: what you asked and how you checked it.",
+    "save": "Save notes",
+    "finish": "Finish attempt"
+  },
+  "evidence": {
+    "title": "Evidence",
+    "emptyTitle": "No evidence yet",
+    "emptyBody": "Evidence is what shows what you did: outputs, commands, commits. Record the first one in the form below.",
+    "requested": "Review requested.",
+    "viewRequest": "View review request",
+    "requestReview": "Request review",
+    "needGroup": "To request a review, join a group in {team}.",
+    "team": "Team",
+    "group": "Group",
+    "question": "What do you want reviewed?",
+    "questionPlaceholder": "E.g. is my explanation of the linker right?",
+    "questionHint": "Requesting a review shares this evidence with the group.",
+    "send": "Send request",
+    "cancel": "Cancel",
+    "form": "Record evidence",
+    "linkedTo": "It will be linked to your attempt from {date}.",
+    "linkedToAttempt": "It will be linked to your attempt at this exercise.",
+    "fieldTitle": "Title",
+    "kind": "Type",
+    "kinds": {
+      "text": "Text",
+      "repository": "Repository",
+      "artifact": "Artifact (link)"
+    },
+    "link": "Link",
+    "body": "What the evidence shows",
+    "bodyPlaceholder": "Paste the real output in a ``` block and explain in your own words what it shows",
+    "bodyHint": "Paste real outputs (in ``` blocks) and explain in your own words. Submitted code is never executed.",
+    "ai": "AI assistance (if any)",
+    "aiPlaceholder": "E.g. I asked for a hint about the error, not the solution",
+    "share": "Share with {group}",
+    "save": "Save evidence",
+    "saved": "Evidence saved"
+  },
+  "self": {
+    "title": "Self-assessment",
+    "latest": "Latest: {level} on {date}",
+    "question": "How would you rate your understanding?",
+    "note": "Comment (optional)",
+    "save": "Save self-assessment",
+    "saved": "Self-assessment recorded."
+  },
+  "ai": {
+    "title": "Ask an AI for help",
+    "locked": "Available after you start the exercise: write your prediction and click “Start exercise”. The site then builds a request with the right context for you to paste into ChatGPT, Gemini, Claude or another AI, and helps you check the answer.",
+    "intro": "Use any AI you like (ChatGPT, Gemini, Claude…), free or paid. The site sends nothing: it builds the request with the right context and, when you come back, helps you check and record what you used.",
+    "summary": "Build the request, paste the answer and check it",
+    "modesLegend": "1. What you want from the AI",
+    "modes": {
+      "hint": {
+        "label": "Next hint",
+        "description": "Only the next clue, not the solution.",
+        "ask": "Give me only the next clue, in one or two sentences. If I need more, I'll ask for the next one."
+      },
+      "error": {
+        "label": "Explain an error",
+        "description": "What the message means and where to look.",
+        "ask": "Explain what this message means, which stage or mechanism produces it and where I should look, without fixing the code for me."
+      },
+      "review": {
+        "label": "Review my attempt",
+        "description": "Gaps in my prediction and in what I tried.",
+        "ask": "Review my prediction and what I've tried so far. Point out what is wrong or missing and why, without rewriting it all for me."
+      },
+      "quiz": {
+        "label": "Quiz me",
+        "description": "Socratic practice before the review.",
+        "ask": "Ask me 3 questions about this topic, one at a time, waiting for my answer before the next. Correct each answer and explain why."
+      }
+    },
+    "otherTool": "Other",
+    "output": "Output or error (optional)",
+    "outputPlaceholder": "Paste the error message or the command output",
+    "promptLabel": "Prompt",
+    "copy": "Copy prompt",
+    "promptAria": "Prompt to copy",
+    "foundationsHint": "Foundations stage: the request rules out a ready-made solution. If the AI hands one over anyway, don't use it as evidence.",
+    "appliedHint": "Applied stage: the AI may suggest code, but validating it is still on you.",
+    "recordForm": "Record AI use",
+    "step2": "2. Bring back the answer",
+    "tool": "Where you asked",
+    "excerpt": "Part of the answer you used",
+    "excerptPlaceholder": "Paste only the part that helped, not the whole answer",
+    "understood": "In your own words, what you understood",
+    "understoodPlaceholder": "Explain it without copying the answer",
+    "checkLegend": "3. Check before you trust it",
+    "howVerified": "How you checked it",
+    "howVerifiedPlaceholder": "E.g. I ran gcc -c sum.c and the error went away; I checked section 3.2 of the manual",
+    "tooLong": "This attempt's AI log is full. Record this use in the evidence or start a new attempt.",
+    "recorded": "Use recorded in the attempt.",
+    "record": "Record AI use",
+    "checklist": {
+      "ran": "I ran or tested it and the result checks out",
+      "source": "I checked it against a lesson source or the official documentation",
+      "explain": "I can explain it without looking at the answer",
+      "noSolution": "The answer didn't hand me the exercise's ready-made solution",
+      "readLines": "I read and understood every line I'm going to use"
+    },
+    "prompt": {
+      "intro": "I'm studying computer science and I want help with method, not the ready-made answer.",
+      "context": "## Context",
+      "topic": "- Topic: {topic} (stage {order}: {stage})",
+      "objective": "- Topic objective: {objective}",
+      "exercise": "- Exercise: {exercise}",
+      "prediction": "- My prediction: {prediction}",
+      "notes": "- What I've tried: {notes}",
+      "output": "## Output or error",
+      "want": "## What I want",
+      "rules": "## Rules",
+      "ruleFoundations": "- Don't give me the full solution or the exercise's ready-made code: I'm practicing this skill.",
+      "ruleApplied": "- You may suggest code, but explain each part; I'll review and test it before using it.",
+      "language": "- Reply in English.",
+      "unsure": "- If you're not sure about something, say so.",
+      "end": "## At the end of your answer",
+      "verify": "1. How I can check what you said on my own (a command to run, a test or the section of the official documentation).",
+      "uncertain": "2. What in your answer is less certain or may vary (version, system, compiler)."
+    },
+    "entry": {
+      "heading": "### AI: {mode} ({tool}, {date})",
+      "request": "**Request:** {mode}, with a prompt built by the site.",
+      "requestWithOutput": "**Request:** {mode}, with a prompt built by the site; output sent: `{output}`.",
+      "excerpt": "**Excerpt used:**",
+      "understood": "**What I understood:** {text}",
+      "verification": "**Check:**",
+      "howVerified": "**How I checked:** {text}"
+    }
+  },
+  "selfLevels": {
+    "0": {
+      "title": "Not started yet",
+      "description": "I haven't come across this topic yet."
+    },
+    "1": {
+      "title": "Recognize",
+      "description": "I know what it is about, but couldn't explain it without looking it up."
+    },
+    "2": {
+      "title": "Explain",
+      "description": "I can explain the mechanism in my own words and give an example."
+    },
+    "3": {
+      "title": "Implement",
+      "description": "I can implement or investigate it on my own and interpret the result."
+    },
+    "4": {
+      "title": "Debug and teach",
+      "description": "I can diagnose failures, predict edge cases and teach someone else."
+    }
+  }
+}

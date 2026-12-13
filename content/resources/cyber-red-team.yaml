@@ -1,0 +1,262 @@
+# Recursos do ramo Red Team (segurança ofensiva em laboratório próprio e autorizado).
+# Links abertos e conferidos em 2026-12-13, salvo os marcados pending (não foi possível
+# confirmar o conteúdo nesta sessão). section só traz o que foi visto na própria página.
+
+# --- Escopo, autorização e regras de engajamento --------------------------------
+
+- id: nist-sp-800-115
+  title: "Technical Guide to Information Security Testing and Assessment (NIST SP 800-115)"
+  author: "NIST (National Institute of Standards and Technology)"
+  url: https://csrc.nist.gov/pubs/sp/800/115/final
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [red-team-scope-authorization]
+  why: "Guia de referência para planejar, executar e documentar testes de segurança (planejamento, execução e pós-execução); traz um modelo de Rules of Engagement para estruturar a autorização por escrito."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: rfc-9116-security-txt
+  title: "RFC 9116: A File Format to Aid in Security Vulnerability Disclosure (security.txt)"
+  author: "IETF (RFC 9116)"
+  url: https://www.rfc-editor.org/rfc/rfc9116.html
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [red-team-scope-authorization]
+  why: "Define o arquivo /.well-known/security.txt: um formato legível por máquina com Contact, Policy e Expires para que quem encontra uma falha saiba a quem e como reportar."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: cp-art-154a
+  title: "Código Penal (Decreto-Lei 2.848/1940), Art. 154-A — Invasão de dispositivo informático"
+  author: "Brasil — Presidência da República"
+  url: https://www.planalto.gov.br/ccivil_03/decreto-lei/del2848compilado.htm
+  language: pt-BR
+  format: documentation
+  difficulty: intro
+  topics: [red-team-scope-authorization]
+  why: "Texto da lei que pune invadir dispositivo informático de uso alheio sem autorização expressa ou tácita (reclusão de 1 a 4 anos e multa) — o motivo jurídico de todo teste exigir escopo por escrito."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: schellman-pentest-scope-video
+  title: "Setting Your Penetration Test Scope"
+  author: "Schellman"
+  url: https://www.youtube.com/watch?v=rnlYMjEgGgM
+  language: en
+  format: video
+  difficulty: intro
+  topics: [red-team-scope-authorization]
+  why: "Como definir o escopo de um pentest na prática: o que entra, o que fica de fora e por que isso precede qualquer teste."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+# --- Controle de acesso quebrado, IDOR e BOLA -----------------------------------
+
+- id: portswigger-access-control
+  title: "Access control vulnerabilities and privilege escalation"
+  author: "PortSwigger (Web Security Academy)"
+  url: https://portswigger.net/web-security/access-control
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [broken-access-control-idor]
+  why: "Visão geral de controle de acesso: escalonamento vertical e horizontal, IDOR e os princípios de defesa (deny by default, enforcement centralizado)."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: portswigger-idor
+  title: "Insecure direct object references (IDOR)"
+  author: "PortSwigger (Web Security Academy)"
+  url: https://portswigger.net/web-security/access-control/idor
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [broken-access-control-idor]
+  why: "IDOR explicado com exemplos (id de conta na URL, nome de arquivo sequencial) e os labs interativos em que se explora a falha."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: wstg-idor
+  title: "WSTG — Testing for Insecure Direct Object References"
+  author: "OWASP (Web Security Testing Guide)"
+  url: https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/05-Authorization_Testing/04-Testing_for_Insecure_Direct_Object_References/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [broken-access-control-idor]
+  why: "Procedimento padrão de teste de IDOR: mapear referências de objeto, trocar o identificador com dois usuários e observar se o objeto alheio volta."
+  section: "WSTG-ATHZ-04"
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: wstg-api-bola
+  title: "WSTG — API Broken Object Level Authorization (BOLA)"
+  author: "OWASP (Web Security Testing Guide)"
+  url: https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/12-API_Testing/02-API_Broken_Object_Level_Authorization
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [broken-access-control-idor]
+  why: "A mesma falha de IDOR no nível de objeto de uma API (BOLA), item nº 1 do OWASP API Security Top 10."
+  access: free
+  priority: optional
+  verification: { status: pending }
+
+- id: pwnfunction-idor-video
+  title: "Insecure Direct Object Reference (IDOR) Explained"
+  author: "PwnFunction"
+  url: https://www.youtube.com/watch?v=rloqMGcPMkI
+  language: en
+  format: video
+  difficulty: intro
+  topics: [broken-access-control-idor]
+  why: "Explicação visual e curta do mecanismo de IDOR: trocar o identificador e alcançar o objeto de outro usuário."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+# --- Ataques a autenticação -----------------------------------------------------
+
+- id: portswigger-authentication
+  title: "Authentication vulnerabilities"
+  author: "PortSwigger (Web Security Academy)"
+  url: https://portswigger.net/web-security/authentication
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [auth-attacks-lab]
+  why: "Panorama das falhas de autenticação: fatores, defesas fracas contra força bruta e falhas de lógica que permitem bypass."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: portswigger-password-based
+  title: "Vulnerabilities in password-based login"
+  author: "PortSwigger (Web Security Academy)"
+  url: https://portswigger.net/web-security/authentication/password-based
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [auth-attacks-lab]
+  why: "Força bruta, enumeração de usuário (por status, mensagem ou tempo) e os bypasses de proteção contra força bruta (lockout e rate limit mal feitos)."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: wstg-weak-lockout
+  title: "WSTG — Testing for Weak Lock Out Mechanism"
+  author: "OWASP (Web Security Testing Guide)"
+  url: https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/04-Authentication_Testing/03-Testing_for_Weak_Lock_Out_Mechanism/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [auth-attacks-lab]
+  why: "Como testar o mecanismo de lockout: limiar de falhas, janela, CAPTCHA e desbloqueio, e por onde a força bruta ainda passa."
+  section: "WSTG-ATHN-03"
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: owasp-authentication-cheatsheet
+  title: "Authentication Cheat Sheet"
+  author: "OWASP Cheat Sheet Series"
+  url: https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [auth-attacks-lab, red-team-scope-authorization]
+  why: "Defesas concretas: mensagens de erro genéricas, tempo constante, throttling de login, lockout contado por conta (não por IP), recuperação por reset e MFA."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: owasp-credential-stuffing-cheatsheet
+  title: "Credential Stuffing Prevention Cheat Sheet"
+  author: "OWASP Cheat Sheet Series"
+  url: https://cheatsheetseries.owasp.org/cheatsheets/Credential_Stuffing_Prevention_Cheat_Sheet.html
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [auth-attacks-lab]
+  why: "Defesas contra credential stuffing e password spraying: MFA, mitigação graduada por IP, multi-step login, detecção de bots e checagem de senha vazada."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: mitre-attack-t1110
+  title: "Brute Force (T1110) — MITRE ATT&CK"
+  author: "MITRE ATT&CK"
+  url: https://attack.mitre.org/techniques/T1110/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [auth-attacks-lab]
+  why: "Classificação das variações de adivinhação de credencial: password guessing (.001), cracking (.002), spraying (.003) e credential stuffing (.004)."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: cs50-cyber-securing-accounts-video
+  title: "CS50 Cybersecurity — Lecture 0 — Securing Accounts"
+  author: "CS50"
+  url: https://www.youtube.com/watch?v=kUovJpWqEMk
+  language: en
+  format: video
+  difficulty: intro
+  topics: [auth-attacks-lab]
+  why: "Aula introdutória de Harvard sobre proteção de contas: senhas, força bruta, dicionário e por que mensagens e tempos de resposta importam."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+# --- Plataformas de prática -----------------------------------------------------
+# Entram como recurso (não como curso) porque não foi possível confirmar na própria
+# página uma trilha gratuita completa; o caveat de preço vai no why.
+
+- id: overthewire-wargames
+  title: "OverTheWire: Wargames"
+  author: "OverTheWire community"
+  url: https://overthewire.org/wargames/
+  language: en
+  format: lab
+  difficulty: intro
+  topics: [red-team-scope-authorization, auth-attacks-lab]
+  why: "Wargames jogáveis no navegador/SSH (Bandit, Natas e outros) para praticar shell, web e exploração num ambiente autorizado e isolado. A página lista os jogos e aponta começar pelo Bandit; é mantido por comunidade (links de doação), mas não declara preço na página."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: tryhackme-platform
+  title: "TryHackMe"
+  author: "TryHackMe"
+  url: https://tryhackme.com/
+  language: en
+  format: lab
+  difficulty: intro
+  topics: [broken-access-control-idor, auth-attacks-lab]
+  why: "Salas guiadas de segurança no navegador. Há salas gratuitas (seção 'Free Rooms'), mas a página não lista quais trilhas são gratuitas; parte do conteúdo exige assinatura paga."
+  access: mixed
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: hackthebox-academy-platform
+  title: "Hack The Box Academy"
+  author: "Hack The Box"
+  url: https://academy.hackthebox.com/
+  language: en
+  format: lab
+  difficulty: intermediate
+  topics: [broken-access-control-idor, auth-attacks-lab]
+  why: "Módulos teórico-práticos de segurança ofensiva. Há um início gratuito ('Start for Free'), mas a página indica assinaturas pagas (Silver/Gold) e exames pagos; a trilha gratuita completa não é confirmada na página."
+  access: mixed
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }

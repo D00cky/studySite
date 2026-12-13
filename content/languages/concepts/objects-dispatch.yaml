@@ -1,0 +1,100 @@
+id: objects-dispatch
+title: 'Objetos e dispatch: vtables, interfaces, protótipos e duck typing'
+mechanism: |
+  Chamar `f.area()` exige decidir **qual função roda**. Se a decisão depende do tipo real do objeto em runtime, é *dispatch dinâmico*; se depende só do tipo declarado, é *estático*. O que muda entre as linguagens é **onde a busca acontece**:
+
+  - **Tabela por classe (vtable)**: cada objeto guarda um ponteiro para uma tabela de funções da sua classe. É o que a JVM faz para métodos de instância, e o que se escreve à mão em C.
+  - **Cadeia de protótipos** (JavaScript): a propriedade é procurada no objeto e depois em cada protótipo da cadeia. Mudar um protótipo muda todos os objetos ligados a ele.
+  - **Dicionários e MRO** (Python): procura na instância, depois na classe e nas bases, na ordem da MRO. Métodos especiais (`__len__`, `__add__`) são buscados direto no tipo.
+  - **Por forma, sem herança**: duck typing em JS e Python (em runtime) e tipagem estrutural em TypeScript (na compilação).
+
+  Sobrecarga (Java) e `switch` sobre uniões ou classes seladas são dispatch decidido na compilação.
+
+  Experimento: para cada chamada dos exemplos, diga se a escolha da função é feita na compilação ou na execução, e preveja a saída antes de rodar.
+topics: [interfaces-testing, java-fundamentals, c-types-functions]
+compareQuestions:
+  - Em Java, `b.m()` usa o tipo real do objeto e `descreve(o)` usa o tipo declarado. Qual das duas decisões equivale a ler uma vtable em runtime?
+  - Trocar um método depois de criar os objetos afeta as instâncias existentes em C (vtable), JavaScript (protótipo) e Python (classe)? Por quê?
+  - Por que `len(r)` ignora um `__len__` posto na instância em Python, enquanto `r.area` posto na instância sombreia o método da classe?
+  - O que o `tsc` aceita por tipagem estrutural e o `instanceof` recusa em runtime? Como Java evitaria essa divergência?
+languages:
+  c:
+    semantics: >-
+      Não há objetos nem métodos: só structs e ponteiros de função. Dispatch dinâmico é escrito à mão com uma struct de ponteiros de função (a vtable) compartilhada
+      por todos os objetos de um "tipo", e cada objeto guarda um ponteiro para ela. A chamada é indireta (lê o endereço, depois salta), e o custo em memória é um ponteiro
+      por objeto. É o padrão do kernel Linux (`struct file_operations`) e de muitas bibliotecas.
+    pitfall: >-
+      Nada liga o objeto à tabela certa: um ponteiro de vtable errado ou nulo compila e quebra só na chamada. O cast do "objeto base" para o "derivado" fica
+      por conta de quem chama, sem nenhuma checagem.
+    example: examples/objects-dispatch/c/main.c
+    run: cc -std=c17 -Wall -Wextra -o /tmp/main main.c && /tmp/main
+    expectedOutput: |
+      retangulo: 6.0
+      triangulo: 3.0
+      depois de trocar a vtable: retangulo 6.0
+      sizeof(Forma) = 24
+  java:
+    semantics: >-
+      Métodos de instância não `final`/`private` são virtuais: a JVM escolhe a implementação pela classe real do objeto. Métodos `static` não têm dispatch:
+      são escolhidos pelo tipo declarado, mesmo se chamados por uma instância. Sobrecarga também é decidida na compilação, pelo tipo estático dos argumentos.
+      Interfaces podem ter métodos `default`; `sealed` limita as implementações, e o `switch` com padrões sobre um tipo selado é checado quanto à exaustividade.
+    pitfall: >-
+      Esperar que a sobrecarga olhe o tipo real: `descreve(o)` com `Object o = "texto"` chama a versão `Object`. Redeclarar um método `static` na subclasse parece
+      sobrescrita, mas é só ocultação.
+    example: examples/objects-dispatch/java/Main.java
+    run: java Main.java
+    expectedOutput: |
+      retangulo: 6.0
+      forma: 3.0
+      b.m(): Filha.m
+      b.s(): Base.s
+      o = "texto": descreve(Object)
+      switch: tri 0.5
+  javascript:
+    semantics: >-
+      Objetos delegam a busca de propriedades ao protótipo (`[[Prototype]]`), em cadeia. Uma propriedade própria sombreia a do protótipo. `class` é sintaxe sobre
+      esse mecanismo: os métodos ficam em `Classe.prototype`, e mudar o protótipo afeta instâncias já criadas. Não há interfaces: qualquer objeto com o método certo
+      serve (duck typing). `this` é decidido na chamada, pelo objeto à esquerda do ponto.
+    pitfall: >-
+      Alterar protótipos compartilhados (principalmente os embutidos, como `Array.prototype`) muda o comportamento de código que você nem escreveu.
+      Usar `for...in`, que também percorre propriedades herdadas enumeráveis.
+    example: examples/objects-dispatch/javascript/main.js
+    run: node main.js
+    expectedOutput: |
+      Mia diz miau
+      fala e propria? false | som e propria? true
+      Donald diz quack
+      area: 6 | proto e Ret.prototype: true | typeof Ret: function
+      depois de trocar Ret.prototype.area: -1
+      soma das areas: 6
+  typescript:
+    semantics: >-
+      O dispatch em runtime é o de JavaScript (protótipos). O `tsc` checa compatibilidade pela forma: `implements` é opcional e só pede ao compilador para conferir a forma.
+      Interfaces e tipos somem em runtime, então `instanceof` só funciona com classes. Para dispatch checado, o idiomático é a união discriminada com `switch`
+      e um `never` no `default`, que faz a falta de um caso virar erro de compilação.
+    pitfall: >-
+      Uma classe com a mesma forma pública passa como outra no `tsc`, mas `instanceof` dá `false` em runtime. Campos `private` ou `#privados` tornam a classe nominal
+      (só ela mesma é compatível), o que evita essa troca acidental.
+    example: examples/objects-dispatch/typescript/main.ts
+    run: node main.ts
+    expectedOutput: |
+      soma: 13
+      instanceof Ret: true,false
+      areas: 3 4
+      r: Ret, mas instanceof Ret: false | r.area(): 42
+  python:
+    semantics: >-
+      `obj.attr` procura no `__dict__` da instância e depois nas classes, na ordem da MRO (`Classe.__mro__`). A exceção são os descritores de dados da classe
+      (como `property`), que vêm antes da instância; funções são descritores sem `__set__`, por isso um atributo da instância as sombreia. Métodos especiais usados por operadores e funções embutidas (`len`, `+`, `in`) são buscados direto no tipo, ignorando a instância.
+      Duck typing é o padrão; `typing.Protocol` descreve a forma esperada para o checador de tipos, sem efeito em runtime.
+    pitfall: >-
+      Pôr um método especial na instância e esperar que `len()` ou `+` o usem. Herança múltipla em que duas bases definem o mesmo método: vale a ordem da MRO,
+      não a ordem em que você imagina.
+    example: examples/objects-dispatch/python/main.py
+    run: python3 main.py
+    expectedOutput: |
+      [('Ret', 6), ('Tri', 3.0), ('Pato', 7)]
+      MRO de Tri: ['Tri', 'Ret', 'object']
+      r.area(): -1
+      len(r) com __len__ na instancia: TypeError
+      len(r) com __len__ na classe: 3

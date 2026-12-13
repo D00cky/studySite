@@ -2,6 +2,7 @@ package br.dev.studysite.progress;
 
 import br.dev.studysite.curriculum.Curriculum;
 import br.dev.studysite.curriculum.Model.Topic;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -58,6 +59,14 @@ public class ProgressService {
         return toMap(repo.topicCounts(userId));
     }
 
+    /**
+     * Estado de cada tópico como era em {@code before}: a mesma regra de {@link #forUser},
+     * aplicada só aos registros anteriores a esse instante.
+     */
+    public Map<String, TopicProgress> forUserBefore(UUID userId, OffsetDateTime before) {
+        return toMap(repo.topicCounts(userId, before));
+    }
+
     public Map<String, TopicProgress> sharedForMember(UUID memberId, UUID groupId) {
         return toMap(repo.sharedTopicCounts(memberId, groupId));
     }
@@ -66,11 +75,20 @@ public class ProgressService {
         return progress.getOrDefault(topicId, TopicProgress.empty(topicId));
     }
 
-    /** Pré-requisitos sem base suficiente, com uma sugestão de por onde começar. */
+    /** Pré-requisitos sem base suficiente, com uma sugestão de por onde começar (textos em pt-BR). */
     public List<PrerequisiteGuidance> missingPrerequisites(Topic topic, Map<String, TopicProgress> progress) {
+        return missingPrerequisites(topic, progress, curriculum);
+    }
+
+    /**
+     * Como {@link #missingPrerequisites(Topic, Map)}, com os textos (título, objetivo, primeira
+     * ação) tirados de {@code content}, a variante localizada do currículo. Os IDs são os mesmos.
+     */
+    public List<PrerequisiteGuidance> missingPrerequisites(Topic topic, Map<String, TopicProgress> progress,
+            Curriculum content) {
         return topic.prerequisites().stream()
                 .filter(id -> !topic(progress, id).foundationReady())
-                .map(id -> curriculum.topic(id).orElseThrow())
+                .map(id -> content.topic(id).orElseThrow())
                 .map(p -> new PrerequisiteGuidance(p.id(), p.title(), topic(progress, p.id()).status(),
                         p.objective(), p.firstAction()))
                 .toList();

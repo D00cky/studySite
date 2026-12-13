@@ -1,0 +1,34 @@
+{
+  "title": "Recursos",
+  "intro": "Akita para intuição e contexto, documentação e livros para precisão, laboratórios para verificar. Links marcados como “aguardando verificação” ainda não foram abertos por alguém do time.",
+  "filters": {
+    "search": "Buscar",
+    "searchPlaceholder": "grep título…",
+    "topic": "Tópico",
+    "language": "Idioma",
+    "format": "Formato",
+    "difficulty": "Dificuldade",
+    "all": "Todos",
+    "allFem": "Todas"
+  },
+  "count_one": "{count} recurso",
+  "count_other": "{count} recursos",
+  "topics": "Tópicos:",
+  "core": "Essencial",
+  "more": "Mostrar mais ({next} de {remaining} restantes)",
+  "suggest": {
+    "needGroup": "Entre num grupo em {team} para sugerir recursos.",
+    "team": "Time",
+    "summary": "Sugerir um recurso",
+    "form": "Sugerir recurso",
+    "hint": "A sugestão vai para o mentor de {group} revisar antes de entrar na biblioteca.",
+    "title": "Título",
+    "link": "Link",
+    "topic": "Tópico relacionado",
+    "none": "Nenhum",
+    "why": "Por que usar",
+    "whyPlaceholder": "Que lacuna do roadmap esse recurso cobre e em qual trecho",
+    "send": "Enviar sugestão",
+    "sent": "Sugestão enviada para revisão."
+  }
+}

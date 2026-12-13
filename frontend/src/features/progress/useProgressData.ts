@@ -13,6 +13,7 @@ export function useProgressData() {
   return {
     metrics,
     roadmap,
+    progress,
     next,
     evidence,
     topicTitle,

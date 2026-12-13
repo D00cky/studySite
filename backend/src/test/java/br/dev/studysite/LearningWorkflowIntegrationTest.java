@@ -156,6 +156,54 @@ class LearningWorkflowIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void deeperResourcesDoNotRepeatOtherListsOfTheTopicPage() {
+        ApiClient someone = register("SemRepetir");
+        JsonNode compilation = someone.get("/api/curriculum/topics/compilation-pipeline").expect(200).json();
+        assertThat(compilation.get("topic").get("resources").get("deeper").valueStream().map(JsonNode::asString))
+                .as("pré-condição: a lição cita capítulos que também são livros do tópico")
+                .contains("beej-c-hello-world", "csapp-1-2-programs-translated");
+        assertThat(compilation.get("books").findValuesAsString("id"))
+                .contains("beej-c-hello-world", "csapp-1-2-programs-translated");
+        assertThat(compilation.get("deeperResources").findValuesAsString("id"))
+                .as("o capítulo aparece só em books").doesNotContain("beej-c-hello-world", "csapp-1-2-programs-translated");
+
+        // Em todos os tópicos: nada de deeperResources se repete em outra lista, e nada citado pela lição some.
+        for (JsonNode summary : someone.get("/api/curriculum").expect(200).json().get("topics")) {
+            String id = summary.get("id").asString();
+            JsonNode page = someone.get("/api/curriculum/topics/" + id).expect(200).json();
+            java.util.Set<String> elsewhere = new java.util.HashSet<>();
+            if (page.hasNonNull("startResource")) elsewhere.add(page.get("startResource").get("id").asString());
+            for (String list : java.util.List.of("videos", "deepDiveResources", "books", "moreVideos", "moreResources")) {
+                page.get(list).forEach(r -> elsewhere.add(r.get("id").asString()));
+            }
+            java.util.List<String> deeper = page.get("deeperResources").findValuesAsString("id");
+            assertThat(deeper).as("deeperResources repetido em %s", id).doesNotContainAnyElementsOf(elsewhere);
+
+            // O item fica onde é lido primeiro: start/videos, depois deepDive, só então books.
+            java.util.Set<String> readBeforeBooks = new java.util.HashSet<>();
+            if (page.hasNonNull("startResource")) readBeforeBooks.add(page.get("startResource").get("id").asString());
+            page.get("deepDiveResources").forEach(r -> readBeforeBooks.add(r.get("id").asString()));
+            assertThat(page.get("books").findValuesAsString("id")).as("books repete start/deepDive em %s", id)
+                    .doesNotContainAnyElementsOf(readBeforeBooks);
+
+            // Nada citado pela lição (start, deeper, videos, pontos do aprofundamento) some da página.
+            java.util.Set<String> shown = new java.util.HashSet<>(elsewhere);
+            shown.addAll(deeper);
+            java.util.List<String> cited = new java.util.ArrayList<>();
+            JsonNode lesson = page.get("topic").get("resources");
+            if (lesson != null && !lesson.isNull()) {
+                if (lesson.hasNonNull("start")) cited.add(lesson.get("start").asString());
+                lesson.get("deeper").forEach(n -> cited.add(n.asString()));
+                lesson.get("videos").forEach(n -> cited.add(n.asString()));
+            }
+            page.get("topic").get("deepDive").forEach(d -> {
+                if (d.hasNonNull("resource")) cited.add(d.get("resource").asString());
+            });
+            assertThat(cited).as("recurso citado sumiu da página de %s", id).allMatch(shown::contains);
+        }
+    }
+
+    @Test
     void bookChaptersReplaceTheWholeBookOnATopicPage() {
         ApiClient someone = register("Leitor");
         JsonNode compilation = someone.get("/api/curriculum/topics/compilation-pipeline").expect(200).json().get("books");

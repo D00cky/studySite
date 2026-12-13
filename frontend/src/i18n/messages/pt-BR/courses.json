@@ -1,0 +1,40 @@
+{
+  "title": "Cursos",
+  "intro": "Cursos completos e gratuitos para seguir junto com o roadmap. O StudySite não substitui o curso: ele mostra onde cada curso encaixa nas etapas e nos tópicos, e o seu registro continua aqui.",
+  "stageName": "Etapa {order} · {title}",
+  "branchShort": "ramo {title}",
+  "filters": {
+    "label": "Filtrar cursos",
+    "stage": "Etapa",
+    "language": "Idioma",
+    "access": "Acesso",
+    "allFem": "Todas",
+    "all": "Todos",
+    "core": "Tronco comum",
+    "branches": "Ramos"
+  },
+  "loading": "Carregando cursos…",
+  "count_one": "{count} curso",
+  "count_other": "{count} cursos",
+  "emptyTitle": "Nenhum curso com esses filtros",
+  "emptyBody": "Tente outro idioma ou acesso, ou veja todas as etapas.",
+  "clearFilters": "Limpar filtros",
+  "currentStage": "Sua etapa atual",
+  "missing": "Algum curso faltando? Os cursos entram só depois de alguém do time abrir e conferir a página.",
+  "seeResources": "Ver também a biblioteca de recursos",
+  "card": {
+    "openNamed": "Abrir curso: {title} {newTab}",
+    "open": "Abrir curso",
+    "verifiedOn": "Verificado em {date}",
+    "notVerified": "Ainda não verificado",
+    "facts": "Sobre o curso",
+    "alsoIn": "Também em {languages}",
+    "effort": "Esforço:",
+    "before": "Antes de começar:",
+    "caveat": "Atenção:",
+    "units": "Unidades",
+    "unitNewTab": "({course}, abre em nova aba)",
+    "topics": "Tópicos do StudySite que o curso cobre",
+    "stages": "Etapas: {stages}"
+  }
+}

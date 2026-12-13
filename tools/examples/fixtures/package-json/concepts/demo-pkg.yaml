@@ -1,0 +1,8 @@
+# Fixture do self-test: package.json com "type" muda a semântica do Node; o gate recusa.
+id: demo-pkg
+languages:
+  javascript:
+    example: examples/demo-pkg/javascript/main.js
+    run: node main.js
+    expectedOutput: |
+      ok

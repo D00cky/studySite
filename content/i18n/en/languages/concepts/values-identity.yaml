@@ -1,0 +1,60 @@
+# Overlay EN de content/languages/concepts/values-identity.yaml. Código, comando e saída não se traduzem.
+# Rascunho de agente: draft até revisão humana.
+id: values-identity
+title: Values and identity
+mechanism: |
+  Every language answers two different questions: **are these two values equal?** and **do these two names refer to the same object?** The second one is *identity*, which in practice means the same memory address. The first is *value equality*, and each language decides what it means for each type.
+
+  The `==` (or `===`) operator answers one question or the other depending on the type of its operands. For scalars (`int`, `double`, `bool`), it compares the value. For objects accessed by reference, in most languages it compares identity. Value equality between compound types is a method (`equals`, `__eq__`) or code you write yourself.
+
+  Experiment: before running each example, write down your prediction for each `true`/`false` line, and only then compare it with the output.
+compareQuestions:
+  - >-
+    In which of the five languages does `==` between two strings with the same text compare their contents, and in which does it compare addresses?
+  - >-
+    Why is `Integer 127 == 127` `true` and `128 == 128` `false` in Java? Which similar mechanism makes `int('100') is int('100')` `True` in CPython?
+  - >-
+    A Java `record`, a Python `dataclass` and a JS object literal are each compared with another one that has the same fields. Which of them compare equal, and why?
+  - >-
+    What changes at runtime when TypeScript accepts a `Ponto` where a `Vetor` is expected?
+languages:
+  c:
+    semantics: >-
+      Everything is a value: scalars, structs and pointers. `==` compares scalars and pointers, and identity means comparing addresses.
+      There is no `==` for structs (it does not compile). An array used in an expression decays to the address of its first element, so comparing two arrays compares addresses.
+      Content equality is always explicit: `strcmp`, or a field-by-field comparison.
+    pitfall: >-
+      `if (s == "abc")` compares the address of `s` with that of a literal and is almost always false; gcc and clang warn about it with `-Wall`.
+      For structs, `memcmp` seems to work, but it also compares the padding bytes, whose value is indeterminate.
+  java:
+    semantics: >-
+      Primitive types (`int`, `double`, `boolean`...) are values, and `==` compares those values. Everything else is a reference: `==` compares identity,
+      and `equals` is the value-equality method. The default inherited from `Object.equals` is also identity. `String`, the wrappers (`Integer`...) and `record`
+      override `equals` and `hashCode` to compare contents.
+    pitfall: >-
+      Comparing `String` or `Integer` with `==`. It works in small tests because of literal interning and the `Integer.valueOf` cache (-128 to 127),
+      and fails with values read from input or larger than 127. Another mistake: overriding `equals` without `hashCode`, which breaks `HashMap` and `HashSet`.
+  javascript:
+    semantics: >-
+      Primitives (`number`, `string`, `boolean`, `bigint`, `symbol`, `undefined`, `null`) compare by value, strings included.
+      Objects, including arrays and functions, compare by identity under both `===` and `==`, and there is no default `equals`.
+      `===` has two numeric exceptions (`NaN !== NaN` and `0 === -0`) that `Object.is` does not have. `==` converts types before comparing.
+    pitfall: >-
+      Expecting `[1] === [1]` to be true, or using objects in a `Set` or as `Map` keys and assuming they are deduplicated by content.
+      Testing for `NaN` with `x === NaN`, which is always false; use `Number.isNaN`.
+  typescript:
+    semantics: >-
+      At runtime, JavaScript rules apply: types are erased, and `===` still compares primitives by value and objects by identity.
+      What changes is static checking. Types are **structural**: the same shape means a compatible type, with no nominal identity.
+      The compiler also rejects comparisons between types with no overlap (error TS2367).
+    pitfall: >-
+      Assuming that two type names prevent values from being mixed: `UserId` and `OrderId` declared as `string` are interchangeable.
+      To get nominal types, use a type-only *brand*, keeping in mind that at runtime the values are still plain strings.
+  python:
+    semantics: >-
+      Everything is an object and every name is a reference. `==` calls `__eq__` (value equality, defined by the type), and `is` compares identity (what `id()` shows).
+      Ordinary classes inherit `object`'s `__eq__`, which is identity; `@dataclass` generates an `__eq__` that compares the fields.
+    pitfall: >-
+      Using `is` to compare numbers or strings. In CPython, ints from -5 to 256 are preallocated and short strings may be interned,
+      so `is` gets small tests right and other values wrong. `is` is for singletons such as `None`, `True` and sentinels.
+review: {status: draft}

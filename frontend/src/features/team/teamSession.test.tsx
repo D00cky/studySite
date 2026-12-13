@@ -119,3 +119,20 @@ describe('sessão do time', () => {
     expect(body).toEqual({ agenda: '1. Demo 2. Casos-limite', findings: 'Exit code 2 não documentado.', nextSteps: 'Documentar no README.' })
   })
 })
+
+describe('sessão do time em inglês', () => {
+  it('papéis, contribuição e registro em inglês', async () => {
+    setup()
+    server.use(...signedIn({ locale: 'en' }))
+    renderApp('/sessoes/ts1')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Revisão do pipeline' })).toBeInTheDocument()
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Team' })).toHaveAttribute('href', '/time')
+    const roles = screen.getByRole('region', { name: 'Roles' })
+    expect(within(roles).getByText('Author')).toBeInTheDocument()
+    expect(await screen.findByLabelText('Your contribution as Challenger')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save contribution' })).toBeInTheDocument()
+    expect(screen.getByRole('form', { name: 'Session record' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Findings')).toBeInTheDocument()
+    expect(screen.getByLabelText('Next steps')).toBeInTheDocument()
+  })
+})

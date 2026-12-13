@@ -1,0 +1,79 @@
+{
+  "names": {
+    "c": "C",
+    "java": "Java",
+    "javascript": "JavaScript",
+    "typescript": "TypeScript",
+    "python": "Python"
+  },
+  "index": {
+    "title": "Linguagens",
+    "intro": "Os mesmos conceitos em C, Java, JavaScript, TypeScript e Python, lado a lado. Cada exemplo é um programa curto que você roda na sua máquina e compara com a saída esperada.",
+    "matrix": {
+      "title": "Conceitos",
+      "caption": "Conceitos por linguagem",
+      "concept": "Conceito",
+      "exampleIn": "Exemplo em {language}: {concept}",
+      "scroll": "Tabela de conceitos por linguagem",
+      "notApplicableIn": "Não se aplica em {language}",
+      "notApplicableReason": "Não se aplica em {language}: {reason}",
+      "notesTitle": "Onde não se aplica",
+      "note": "{language}: {reason}",
+      "legend": "✓ exemplo para rodar · — não se aplica à linguagem"
+    },
+    "tracks": {
+      "title": "Trilhas por linguagem",
+      "intro": "Cada trilha traz a ordem sugerida dos conceitos e a toolchain usada nos exemplos.",
+      "count_one": "{count} conceito",
+      "count_other": "{count} conceitos"
+    },
+    "empty": "Ainda não há conceitos publicados",
+    "emptyBody": "Enquanto isso, o roadmap tem os tópicos de cada etapa.",
+    "emptyAction": "Abrir o roadmap"
+  },
+  "track": {
+    "eyebrow": "Trilha de linguagem",
+    "back": "Todas as linguagens",
+    "toolchain": "Toolchain dos exemplos",
+    "order": "Ordem sugerida",
+    "orderIntro": "Cada conceito abre comparado com {other}; troque a comparação na própria página.",
+    "notFound": "Linguagem não encontrada",
+    "notFoundBody": "Não há trilha para “{lang}”. As trilhas são C, Java, JavaScript, TypeScript e Python.",
+    "all": "Ver todas as linguagens",
+    "progressIn": "Tópico ligado: {topic}"
+  },
+  "concept": {
+    "eyebrow": "Conceito comparado",
+    "back": "Voltar para Linguagens",
+    "breadcrumb": "Você está em",
+    "mechanism": "O mecanismo",
+    "questions": "Perguntas para comparar",
+    "practice": {
+      "title": "Registrar a prática",
+      "in": "Registrar a prática em:",
+      "body": "O progresso continua por tópico: registre a tentativa e a evidência no tópico ligado."
+    },
+    "local": "Os exemplos rodam na sua máquina: **o StudySite não executa código**. Copie o comando, rode e compare com a saída esperada.",
+    "picker": {
+      "label": "Linguagens comparadas",
+      "first": "Primeira linguagem",
+      "second": "Segunda linguagem"
+    },
+    "compare": "Comparação",
+    "semantics": "Como funciona",
+    "pitfall": "Armadilha comum",
+    "code": "Código em {language}: {file}",
+    "run": "Para rodar",
+    "copyRun": "Copiar o comando para rodar em {language}",
+    "copyCode": "Copiar o código em {language}",
+    "output": "Saída esperada",
+    "outputIn": "Saída esperada em {language}",
+    "notApplicable": "Não se aplica",
+    "tabs": "Linguagem exibida",
+    "runIn": "Comando para rodar em {language}"
+  },
+  "notice": {
+    "draft": "Textos em inglês são rascunho, sem revisão.",
+    "missing": "Tradução para o inglês pendente: os textos aparecem em português."
+  }
+}

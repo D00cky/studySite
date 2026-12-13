@@ -1,0 +1,79 @@
+{
+  "skipLink": "Skip to content",
+  "nav": {
+    "label": "Main",
+    "home": "Home",
+    "roadmap": "Roadmap",
+    "courses": "Courses",
+    "resources": "Resources",
+    "languages": "Languages",
+    "projects": "Projects",
+    "progress": "Progress",
+    "log": "History",
+    "team": "Team",
+    "policies": "How we study",
+    "reviewsToGive_one": "{count} review to give",
+    "reviewsToGive_other": "{count} reviews to give"
+  },
+  "search": "Search",
+  "menu": "Menu",
+  "theme": {
+    "useLight": "Use light theme",
+    "useDark": "Use dark theme"
+  },
+  "account": {
+    "progressTitle": "My progress",
+    "signOut": "Sign out"
+  },
+  "language": {
+    "label": "Language: {name}",
+    "options": "Interface languages"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "The address {path} doesn't exist or has moved. Pick a way to continue:",
+    "home": "Back to home",
+    "roadmap": "Open the roadmap"
+  },
+  "routes": {
+    "signIn": "Sign in",
+    "register": "Create account",
+    "home": "Home",
+    "roadmap": "Roadmap",
+    "courses": "Courses",
+    "topic": "Topic",
+    "review": "Review",
+    "team": "Team",
+    "resources": "Resources",
+    "languages": "Languages",
+    "languageTrack": "Language track",
+    "concept": "Concept",
+    "projects": "Projects",
+    "project": "Project",
+    "groupProject": "Group project",
+    "progress": "My progress",
+    "log": "History",
+    "policies": "How we study",
+    "teamSession": "Team session",
+    "notFound": "Page not found"
+  },
+  "palette": {
+    "title": "Search the site",
+    "input": "Search topics, projects and resources",
+    "placeholder": "Search topics, projects and resources…",
+    "suggestions": "Suggestions",
+    "results": "Results",
+    "kind": {
+      "next": "Next action",
+      "topic": "Topic",
+      "project": "Project",
+      "course": "Course",
+      "concept": "Concept",
+      "resource": "Resource"
+    },
+    "conceptDetail": "Compared in C, Java, JavaScript, TypeScript and Python",
+    "currentStage": "Current stage: {stage}",
+    "nothingFound": "Nothing found for “{query}”.",
+    "help": "Type part of a title to search. {up} {down} to choose, {enter} to open."
+  }
+}
