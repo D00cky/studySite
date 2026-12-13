@@ -1,6 +1,6 @@
 # StudySite v2
 
-O currículo organiza o acervo do StudySite em sete etapas de Ciência da Computação e Engenharia de Software. Cada etapa aponta para a primeira lição, a sequência sugerida, uma referência e um projeto. As 84 lições ficam distribuídas entre a trilha e as eletivas. Os complementos da [OSSU](https://cs.ossu.dev/) dão acesso a matemática de base, ética, paradigmas e aplicações.
+O currículo organiza o acervo do StudySite em sete etapas de Ciência da Computação e Engenharia de Software. Cada etapa apresenta um mapa de dependências obtido dos pré-requisitos do acervo. As setas mostram a ordem de estudo e os tópicos na mesma linha podem ser estudados em paralelo após cumprir seus pré-requisitos. Os requisitos de outras áreas aparecem em uma lista própria. Clique num tópico para abrir a lição correspondente. A referência e o projeto ficam abaixo do mapa. As 84 lições ficam distribuídas entre a trilha e as eletivas. Os complementos da [OSSU](https://cs.ossu.dev/) dão acesso a matemática de base, ética, paradigmas e aplicações.
 
 As lições e os projetos abrem na plataforma original. A prática guiada é um percurso opcional de 12 sessões no navegador para construir uma CLI de tarefas em C e evoluí-la até uma API. Os experimentos são feitos no terminal e em uma base local de laboratório.
 

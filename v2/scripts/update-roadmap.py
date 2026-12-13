@@ -78,7 +78,7 @@ def build():
 
     catalog = {
         "topics": {key: value["title"] for key, value in topics.items()},
-        "prerequisites": {key: prerequisites[key] for key in ordered},
+        "prerequisites": prerequisites,
         "projects": {key: projects[key]["title"] for key in sorted(project_ids)},
         "resources": {
             key: {field: resources[key][field] for field in ("title", "url")}

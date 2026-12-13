@@ -222,6 +222,7 @@ export const roadmap = [
 ];
 export const electives = [
   {
+    "id": "backend-java",
     "title": "Backend com Java e PostgreSQL",
     "topics": [
       "java-fundamentals",
@@ -231,6 +232,7 @@ export const electives = [
     ]
   },
   {
+    "id": "frontend",
     "title": "Frontend",
     "topics": [
       "semantic-html-accessibility",
@@ -241,6 +243,7 @@ export const electives = [
     ]
   },
   {
+    "id": "linguagens",
     "title": "Linguagens e interpretadores",
     "topics": [
       "tokenizing-parsing",
@@ -249,6 +252,7 @@ export const electives = [
     ]
   },
   {
+    "id": "sistemas",
     "title": "Programação de sistemas",
     "topics": [
       "systems-io-performance",
@@ -368,6 +372,12 @@ export const catalog = {
   },
   "prerequisites": {
     "terminal-shell": [],
+    "filesystem-permissions": [
+      "terminal-shell"
+    ],
+    "processes-streams-exit-codes": [
+      "terminal-shell"
+    ],
     "git-fundamentals": [
       "terminal-shell"
     ],
@@ -377,12 +387,22 @@ export const catalog = {
     "integer-representation-overflow": [
       "binary-hexadecimal"
     ],
-    "processes-streams-exit-codes": [
-      "terminal-shell"
+    "text-encoding": [
+      "binary-hexadecimal"
+    ],
+    "floating-point": [
+      "binary-hexadecimal",
+      "integer-representation-overflow"
+    ],
+    "cpu-memory-caches": [
+      "binary-hexadecimal"
     ],
     "c-types-functions": [
       "processes-streams-exit-codes",
       "integer-representation-overflow"
+    ],
+    "c-arrays-structs": [
+      "c-types-functions"
     ],
     "c-preprocessor": [
       "c-types-functions"
@@ -390,8 +410,8 @@ export const catalog = {
     "compilation-pipeline": [
       "c-preprocessor"
     ],
-    "c-arrays-structs": [
-      "c-types-functions"
+    "linking-object-files": [
+      "compilation-pipeline"
     ],
     "pointers": [
       "c-arrays-structs"
@@ -402,16 +422,12 @@ export const catalog = {
     "dynamic-allocation-ownership": [
       "stack-heap-lifetime"
     ],
-    "processes-syscalls": [
-      "processes-streams-exit-codes",
-      "stack-heap-lifetime"
+    "c-strings": [
+      "pointers",
+      "text-encoding"
     ],
-    "cpu-memory-caches": [
-      "binary-hexadecimal"
-    ],
-    "virtual-memory": [
-      "stack-heap-lifetime",
-      "cpu-memory-caches"
+    "memory-debugging": [
+      "dynamic-allocation-ownership"
     ],
     "complexity-analysis": [
       "dynamic-allocation-ownership",
@@ -428,7 +444,7 @@ export const catalog = {
       "pointers",
       "complexity-analysis"
     ],
-    "hash-tables": [
+    "stacks-queues": [
       "dynamic-arrays",
       "linked-lists"
     ],
@@ -436,13 +452,38 @@ export const catalog = {
       "searching-sorting",
       "linked-lists"
     ],
-    "stacks-queues": [
+    "hash-tables": [
       "dynamic-arrays",
       "linked-lists"
+    ],
+    "heaps-priority-queues": [
+      "binary-search-trees",
+      "dynamic-arrays"
     ],
     "graphs-traversal": [
       "stacks-queues",
       "hash-tables"
+    ],
+    "dependency-graphs": [
+      "graphs-traversal"
+    ],
+    "processes-syscalls": [
+      "processes-streams-exit-codes",
+      "stack-heap-lifetime"
+    ],
+    "file-descriptors": [
+      "processes-syscalls"
+    ],
+    "signals": [
+      "processes-syscalls"
+    ],
+    "filesystems": [
+      "file-descriptors",
+      "filesystem-permissions"
+    ],
+    "virtual-memory": [
+      "stack-heap-lifetime",
+      "cpu-memory-caches"
     ],
     "threads-basics": [
       "processes-syscalls",
@@ -454,23 +495,28 @@ export const catalog = {
     "deadlocks": [
       "race-conditions-synchronization"
     ],
+    "bounded-queues": [
+      "race-conditions-synchronization",
+      "stacks-queues"
+    ],
     "dns-ip": [
       "processes-streams-exit-codes",
       "binary-hexadecimal"
     ],
-    "file-descriptors": [
-      "processes-syscalls"
+    "error-detection": [
+      "binary-hexadecimal",
+      "integer-representation-overflow"
     ],
     "tcp-udp-sockets": [
       "dns-ip",
       "file-descriptors"
     ],
-    "text-encoding": [
-      "binary-hexadecimal"
-    ],
     "http-protocol": [
       "tcp-udp-sockets",
       "text-encoding"
+    ],
+    "tls-concepts": [
+      "http-protocol"
     ],
     "timeouts-caching": [
       "http-protocol"
@@ -496,8 +542,9 @@ export const catalog = {
       "transactions-basics",
       "deadlocks"
     ],
-    "linking-object-files": [
-      "compilation-pipeline"
+    "pagination": [
+      "indexes",
+      "query-plans"
     ],
     "requirements-modularity": [
       "linking-object-files",
@@ -513,24 +560,6 @@ export const catalog = {
     "architecture-ci": [
       "interfaces-testing",
       "processes-streams-exit-codes"
-    ],
-    "authentication-sessions": [
-      "http-protocol",
-      "relational-modeling-constraints"
-    ],
-    "authorization": [
-      "authentication-sessions"
-    ],
-    "filesystem-permissions": [
-      "terminal-shell"
-    ],
-    "secrets-threat-modeling": [
-      "authorization",
-      "filesystem-permissions"
-    ],
-    "bounded-queues": [
-      "race-conditions-synchronization",
-      "stacks-queues"
     ],
     "partial-failure-retries": [
       "timeouts-caching",
@@ -548,13 +577,33 @@ export const catalog = {
       "queues-delivery-semantics",
       "isolation-locks"
     ],
+    "authentication-sessions": [
+      "http-protocol",
+      "relational-modeling-constraints"
+    ],
+    "authorization": [
+      "authentication-sessions"
+    ],
+    "input-validation": [
+      "authentication-sessions",
+      "c-strings"
+    ],
+    "secrets-threat-modeling": [
+      "authorization",
+      "filesystem-permissions"
+    ],
     "logs-metrics-traces": [
       "http-protocol",
       "processes-streams-exit-codes"
     ],
-    "filesystems": [
-      "file-descriptors",
-      "filesystem-permissions"
+    "profiling-benchmarks": [
+      "cpu-memory-caches",
+      "complexity-analysis"
+    ],
+    "latency-percentiles-diagnosis": [
+      "logs-metrics-traces",
+      "profiling-benchmarks",
+      "query-plans"
     ],
     "containers-deployment": [
       "processes-syscalls",
@@ -564,6 +613,67 @@ export const catalog = {
     "health-checks-rollback": [
       "containers-deployment",
       "logs-metrics-traces"
+    ],
+    "ai-evaluation-structured-outputs": [
+      "interfaces-testing",
+      "partial-failure-retries"
+    ],
+    "semantic-html-accessibility": [
+      "terminal-shell"
+    ],
+    "css-layout": [
+      "semantic-html-accessibility"
+    ],
+    "javascript-browser": [
+      "semantic-html-accessibility",
+      "http-protocol"
+    ],
+    "rendering-performance": [
+      "javascript-browser",
+      "css-layout"
+    ],
+    "frontend-testing": [
+      "javascript-browser",
+      "interfaces-testing"
+    ],
+    "java-fundamentals": [
+      "dynamic-allocation-ownership",
+      "complexity-analysis"
+    ],
+    "spring-web-backend": [
+      "java-fundamentals",
+      "http-protocol"
+    ],
+    "jdbc-postgresql": [
+      "spring-web-backend",
+      "transactions-basics"
+    ],
+    "backend-testing-java": [
+      "jdbc-postgresql",
+      "interfaces-testing"
+    ],
+    "tokenizing-parsing": [
+      "binary-search-trees",
+      "c-strings"
+    ],
+    "tree-walk-evaluation": [
+      "tokenizing-parsing"
+    ],
+    "scope-environments": [
+      "tree-walk-evaluation",
+      "stack-heap-lifetime"
+    ],
+    "systems-io-performance": [
+      "file-descriptors",
+      "profiling-benchmarks"
+    ],
+    "memory-allocators": [
+      "dynamic-allocation-ownership",
+      "virtual-memory"
+    ],
+    "low-level-concurrency": [
+      "race-conditions-synchronization",
+      "cpu-memory-caches"
     ]
   },
   "projects": {
