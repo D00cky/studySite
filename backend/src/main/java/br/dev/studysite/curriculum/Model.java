@@ -54,22 +54,35 @@ public final class Model {
             List<String> dependsOn,
             List<String> mathThreads,
             List<String> crossCutting,
+            List<Section> sections,
             Translation translation) {
         public Stage(String id, int order, String kind, String title, String summary, String status, String area,
                 String team, List<String> dependsOn, List<String> mathThreads, List<String> crossCutting) {
-            this(id, order, kind, title, summary, status, area, team, dependsOn, mathThreads, crossCutting, null);
+            this(id, order, kind, title, summary, status, area, team, dependsOn, mathThreads, crossCutting, null,
+                    null);
         }
 
         public Stage {
             dependsOn = list(dependsOn);
             mathThreads = list(mathThreads);
             crossCutting = list(crossCutting);
+            sections = list(sections);
         }
+    }
+
+    /**
+     * Seção nomeada dentro de uma etapa (ex.: "Recon e enumeração" no ramo Red Team). Opcional: quando a
+     * etapa declara seções, todo tópico dela aponta para uma, e os tópicos de cada seção ficam contíguos
+     * na ordem da etapa, na ordem em que as seções foram declaradas. id é estável; title e summary
+     * são traduzíveis no overlay.
+     */
+    public record Section(String id, String title, String summary) {
     }
 
     public record Topic(
             String id,
             String stage,
+            String section,
             String title,
             String status,
             String objective,
@@ -94,8 +107,8 @@ public final class Model {
                 List<Misconception> misconceptions, TopicResources resources, Exercise exercise, Experiment experiment,
                 List<String> reflectionQuestions, List<String> completionCriteria, List<String> evidencePrompts,
                 String firstAction, List<DeepDivePoint> deepDive, List<KitItem> kit) {
-            this(id, stage, title, status, objective, whyItMatters, prerequisites, related, mathThreads, explanation,
-                    misconceptions, resources, exercise, experiment, reflectionQuestions, completionCriteria,
+            this(id, stage, null, title, status, objective, whyItMatters, prerequisites, related, mathThreads,
+                    explanation, misconceptions, resources, exercise, experiment, reflectionQuestions, completionCriteria,
                     evidencePrompts, firstAction, deepDive, kit, null);
         }
 

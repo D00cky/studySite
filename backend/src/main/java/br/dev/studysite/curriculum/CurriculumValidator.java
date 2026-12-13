@@ -74,6 +74,12 @@ final class CurriculumValidator {
             } else if (!areaIds.contains(s.area())) {
                 v.error(where + ": area inexistente '" + s.area() + "'");
             }
+            Set<String> sectionIds = v.ids(where + ": seção", s.sections(), Model.Section::id);
+            for (Model.Section section : s.sections()) {
+                if (sectionIds.contains(section.id())) {
+                    v.required(where + ", seção " + section.id(), "title", section.title());
+                }
+            }
             if (s.team() != null) {
                 v.oneOf(where, "team", s.team(), TEAMS);
                 if (!"branch".equals(s.kind()) || !TEAM_AREA.equals(s.area())) {
@@ -90,6 +96,9 @@ final class CurriculumValidator {
             v.topic(t, stageIds, topicIds, resourcesById, projectIds);
         }
         v.acyclic("pré-requisitos de tópicos", topics, Topic::id, Topic::prerequisites);
+        for (Stage s : stages) {
+            v.sections(s, topics.stream().filter(t -> s.id().equals(t.stage())).toList());
+        }
         for (Stage s : stages) {
             if (topics.stream().noneMatch(t -> s.id().equals(t.stage()))) {
                 v.error("etapa " + s.id() + " não tem nenhum tópico");
@@ -418,6 +427,47 @@ final class CurriculumValidator {
             required(where, "experiment.title", t.experiment().title());
             nonEmpty(where, "experiment.steps", t.experiment().steps());
             nonEmpty(where, "experiment.observe", t.experiment().observe());
+        }
+    }
+
+    /**
+     * Seções de uma etapa: sem seções declaradas, nenhum tópico aponta para uma; com seções, todo tópico
+     * aponta para uma existente, toda seção tem tópico, e cada seção forma um bloco contíguo na ordem
+     * dos tópicos, com os blocos na ordem declarada (a Trilha agrupa sem reordenar).
+     */
+    private void sections(Stage s, List<Topic> stageTopics) {
+        if (s.sections().isEmpty()) {
+            for (Topic t : stageTopics) {
+                if (t.section() != null) {
+                    error("tópico " + t.id() + ": section '" + t.section() + "', mas a etapa " + s.id()
+                            + " não declara sections");
+                }
+            }
+            return;
+        }
+        List<String> declared = s.sections().stream().map(Model.Section::id).distinct().toList();
+        List<String> runs = new ArrayList<>();
+        for (Topic t : stageTopics) {
+            if (t.section() == null || t.section().isBlank()) {
+                error("tópico " + t.id() + ": falta section (a etapa " + s.id() + " declara sections)");
+            } else if (!declared.contains(t.section())) {
+                error("tópico " + t.id() + ": section inexistente '" + t.section() + "' na etapa " + s.id());
+            } else if (runs.isEmpty() || !runs.getLast().equals(t.section())) {
+                runs.add(t.section());
+            }
+        }
+        for (String id : declared) {
+            long blocks = runs.stream().filter(id::equals).count();
+            if (blocks == 0) {
+                error("etapa " + s.id() + ": seção " + id + " não tem nenhum tópico");
+            } else if (blocks > 1) {
+                error("etapa " + s.id() + ": os tópicos da seção " + id + " não estão contíguos na ordem da etapa");
+            }
+        }
+        List<String> order = runs.stream().distinct().toList();
+        if (!order.equals(declared.stream().filter(order::contains).toList())) {
+            error("etapa " + s.id() + ": as seções aparecem na ordem " + order + ", diferente da ordem declarada "
+                    + declared);
         }
     }
 

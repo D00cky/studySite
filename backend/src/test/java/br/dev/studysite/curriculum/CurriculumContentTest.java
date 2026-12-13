@@ -77,6 +77,31 @@ class CurriculumContentTest {
     }
 
     @Test
+    void redAndBlueTeamBranchesAreSplitIntoNamedSections() {
+        assertThat(sectionIds("b-red-team")).containsExactly("foundations-lab", "recon", "web", "network-systems",
+                "binary-exploitation", "wrap-up");
+        assertThat(sectionIds("b-blue-team")).containsExactly("foundations", "logs-telemetry", "detection", "network",
+                "endpoint-forensics", "malware", "hardening-management", "threat-intel", "wrap-up");
+        for (String stage : List.of("b-red-team", "b-blue-team")) {
+            assertThat(curriculum.stage(stage).orElseThrow().sections())
+                    .allSatisfy(s -> assertThat(s.title()).as(s.id()).isNotBlank());
+            assertThat(curriculum.topics()).filteredOn(t -> t.stage().equals(stage))
+                    .allSatisfy(t -> assertThat(sectionIds(stage)).as("seção de %s", t.id()).contains(t.section()));
+        }
+        // Âncoras: o tópico certo em cada ponta de seção.
+        assertThat(curriculum.topic("broken-access-control-idor").orElseThrow().section()).isEqualTo("web");
+        assertThat(curriculum.topic("red-team-scope-authorization").orElseThrow().section()).isEqualTo("foundations-lab");
+        assertThat(curriculum.topic("memory-forensics").orElseThrow().section()).isEqualTo("endpoint-forensics");
+        // Nenhuma outra etapa ganhou seções inventadas.
+        assertThat(curriculum.stages()).filteredOn(s -> !s.sections().isEmpty()).extracting(Stage::id)
+                .containsExactlyInAnyOrder("b-red-team", "b-blue-team");
+    }
+
+    private static List<String> sectionIds(String stage) {
+        return curriculum.stage(stage).orElseThrow().sections().stream().map(Model.Section::id).toList();
+    }
+
+    @Test
     void redTeamBranchIsAuthoredAndIndependent() {
         Stage red = curriculum.stage("b-red-team").orElseThrow();
         assertThat(red.kind()).isEqualTo("branch");

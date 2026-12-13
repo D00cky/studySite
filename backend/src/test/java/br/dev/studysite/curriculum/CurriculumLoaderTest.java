@@ -238,6 +238,53 @@ class CurriculumLoaderTest {
     }
 
     @Test
+    void stageSectionsAreTranslatedByIdWithPortugueseFallback() throws IOException {
+        copyRealContent();
+        deleteOverlay();
+        Model.Stage blue = CurriculumLoader.load(dir).stage("b-blue-team").orElseThrow();
+        // Todas as seções aparecem (mesmos ids), em outra ordem; só "detection" ganha título e resumo.
+        StringBuilder sections = new StringBuilder();
+        for (Model.Section s : blue.sections().reversed()) {
+            sections.append("    - id: ").append(s.id()).append('\n');
+            if (s.id().equals("detection")) {
+                sections.append("      title: Detection\n      summary: SIEM, Sigma and detection engineering.\n");
+            }
+        }
+        Path en = dir.resolve("i18n/en");
+        Files.createDirectories(en);
+        Files.writeString(en.resolve("stages.yaml"), """
+                - id: b-blue-team
+                  title: "Branch: Blue Team"
+                  sections:
+                %s  review: { status: draft }
+                """.formatted(sections));
+
+        Curriculum pt = CurriculumLoader.load(dir);
+        Model.Stage english = pt.localized("en").stage("b-blue-team").orElseThrow();
+
+        assertThat(english.sections()).extracting(Model.Section::id).as("ordem e ids do original")
+                .containsExactlyElementsOf(blue.sections().stream().map(Model.Section::id).toList());
+        Model.Section detection = english.sections().stream().filter(s -> s.id().equals("detection")).findFirst().orElseThrow();
+        assertThat(detection.title()).isEqualTo("Detection");
+        assertThat(detection.summary()).isEqualTo("SIEM, Sigma and detection engineering.");
+        assertThat(english.sections().getFirst()).as("sem tradução fica em pt-BR").isEqualTo(blue.sections().getFirst());
+        assertThat(english.translation().fallback()).contains("summary", "sections[foundations].title",
+                "sections[foundations].summary").doesNotContain("sections[detection].title");
+        assertThat(pt.stage("b-blue-team").orElseThrow().sections()).as("pt-BR intacto").isEqualTo(blue.sections());
+
+        // Ids diferentes ou lista incompleta são erro, como nos marcos.
+        Files.writeString(en.resolve("stages.yaml"), """
+                - id: b-blue-team
+                  sections:
+                    - id: deteccao
+                      title: Detection
+                  review: { status: draft }
+                """);
+        assertThatThrownBy(() -> CurriculumLoader.load(dir)).isInstanceOf(CurriculumLoader.InvalidCurriculumException.class)
+                .hasMessageContaining("etapa b-blue-team").hasMessageContaining("sections");
+    }
+
+    @Test
     void overlayRejectsSourceOnlyFieldsAndOrphans() throws IOException {
         copyRealContent();
         deleteOverlay();

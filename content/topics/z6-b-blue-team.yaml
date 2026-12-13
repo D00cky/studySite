@@ -2,25 +2,13 @@
 # Todo IP de exemplo vem dos blocos de documentação da RFC 5737 (192.0.2.0/24,
 # 198.51.100.0/24, 203.0.113.0/24). Experimentos rodam na sua máquina ou VM de laboratório.
 
-# Organização do ramo em seções (pela ordem deste arquivo e pelos prerequisites):
-#   1. Fundamentos: soc-detection-response-model, attack-defend-frameworks, defensive-home-lab
-#   2. Logs e telemetria: auth-log-sources, linux-audit-telemetry, windows-event-sysmon,
-#      web-app-logs-normalization, cloud-audit-logs
-#   3. Detecção: alert-triage, siem-search-correlation, sigma-detection-rules, detection-engineering-hunting
-#   4. Rede: packet-capture-analysis, network-security-monitoring
-#   5. Endpoint e forense: host-triage-timeline, memory-forensics
-#   6. Malware: malware-triage-yara
-#   7. Hardening e gestão: hardening-least-privilege, vulnerability-management
-#   8. Threat intelligence: threat-intel-sharing
-#   9. Fechamento: incident-response-basics, incident-reporting-playbooks
+# As seções do ramo (title/summary) ficam em stages.yaml; cada tópico aponta para a sua em
+# section, e os tópicos de uma seção ficam juntos, na ordem em que as seções são declaradas.
 # Nenhum tópico daqui tem pré-requisito no ramo Red Team (o validador recusa).
-
-# ============================================================================
-# 1. Fundamentos: o SOC, os mapas e o laboratório próprio
-# ============================================================================
 
 - id: soc-detection-response-model
   stage: b-blue-team
+  section: foundations
   title: O SOC e o caminho de um evento até o caso fechado
   status: authored
   objective: Descrever o caminho de um evento até um caso fechado num SOC (fonte, coleta, normalização, armazenamento, regra, alerta, triagem, caso, resposta e ajuste), apontar onde cada etapa pode perder dados, medir o caminho com MTTD e MTTR e usar a Pyramid of Pain para escolher o que vale a pena detectar.
@@ -112,6 +100,7 @@
 
 - id: attack-defend-frameworks
   stage: b-blue-team
+  section: foundations
   title: ATT&CK, D3FEND e Kill Chain como mapas de cobertura
   status: authored
   objective: Ler uma técnica do MITRE ATT&CK a partir das seções de detecção e mitigação, ligá-la às fontes de log do seu lab e às contramedidas do D3FEND, e pintar uma camada no ATT&CK Navigator que separe "temos log", "temos regra" e "regra testada".
@@ -200,6 +189,7 @@
 
 - id: defensive-home-lab
   stage: b-blue-team
+  section: foundations
   title: Montar o laboratório defensivo e gerar a própria telemetria
   status: authored
   objective: Montar um laboratório isolado (uma ou duas VMs, ou containers) com coleta centralizada de logs, relógios sincronizados e snapshots, gerar eventos conhecidos de propósito e manter um inventário de telemetria que diga o que cada fonte registra, onde e por quanto tempo.
@@ -286,12 +276,9 @@
       why: Para a seção de threat intelligence, importar e cruzar indicadores com os seus logs.
       resource: misp-docker
 
-# ============================================================================
-# 2. Logs e telemetria
-# ============================================================================
-
 - id: auth-log-sources
   stage: b-blue-team
+  section: logs-telemetry
   title: Fontes de log de autenticação
   status: authored
   objective: Explicar quem escreve cada evento de autenticação no Linux (sshd, sudo e PAM via syslog até o journald e, se houver rsyslog, o auth.log) e no Windows (eventos 4624 e 4625), e ler os campos que importam para a triagem.
@@ -390,6 +377,7 @@
 
 - id: linux-audit-telemetry
   stage: b-blue-team
+  section: logs-telemetry
   title: Telemetria Linux com auditd
   status: authored
   objective: Escrever regras do auditd para execução de processos e alteração de arquivos sensíveis, ler os registros que um único evento gera (SYSCALL, EXECVE, PATH, PROCTITLE), atribuir a ação a quem fez login usando o auid e medir o custo em volume de cada regra.
@@ -481,6 +469,7 @@
 
 - id: windows-event-sysmon
   stage: b-blue-team
+  section: logs-telemetry
   title: Windows Event Log e Sysmon
   status: authored
   objective: Ler os Event IDs essenciais do log Security do Windows (logon, criação de processo, contas e grupos, limpeza de log), instalar o Sysmon com uma configuração explícita e usar os eventos 1, 3, 11 e 22 com o ProcessGuid para reconstruir o que um processo fez.
@@ -574,6 +563,7 @@
 
 - id: web-app-logs-normalization
   stage: b-blue-team
+  section: logs-telemetry
   title: Logs de aplicação e web, normalização e retenção
   status: authored
   objective: Configurar um access log estruturado (JSON) num servidor web, explicar o que cada campo prova e o que pode ser forjado (X-Forwarded-For, User-Agent), normalizar fontes diferentes para um esquema comum (ECS) e definir retenção com base em perguntas de investigação.
@@ -662,6 +652,7 @@
 
 - id: cloud-audit-logs
   stage: b-blue-team
+  section: logs-telemetry
   title: Logs de auditoria em nuvem
   status: authored
   objective: Explicar o que os logs de auditoria do plano de controle de uma nuvem registram (quem, que API, de onde, quando, resultado), o que fica de fora por padrão (data events, Data Access) e quanto custa ligar, e escrever três detecções sobre eventos de auditoria, como desligar a trilha ou criar chaves de acesso.
@@ -751,12 +742,9 @@
       why: Para praticar investigação sobre logs de nuvem prontos, sem montar conta.
       resource: cyberdefenders-blue-team-labs
 
-# ============================================================================
-# 3. Detecção
-# ============================================================================
-
 - id: alert-triage
   stage: b-blue-team
+  section: detection
   title: Triagem de alertas
   status: authored
   objective: Triar um alerta de muitas falhas de autenticação montando a linha do tempo a partir dos eventos brutos, buscando contexto, classificando como verdadeiro positivo, positivo benigno ou falso positivo e documentando a decisão.
@@ -851,6 +839,7 @@
 
 - id: siem-search-correlation
   stage: b-blue-team
+  section: detection
   title: SIEM, consultas e correlação
   status: authored
   objective: Escrever consultas que filtram, agregam por janela de tempo e correlacionam eventos de fontes diferentes por uma chave (IP, usuário, host), primeiro em SQL sobre os eventos normalizados do lab e depois na linguagem de um SIEM, e explicar por que o intervalo de tempo e a ordem dos eventos fazem parte da consulta.
@@ -947,6 +936,7 @@
 
 - id: sigma-detection-rules
   stage: b-blue-team
+  section: detection
   title: Regras Sigma
   status: authored
   objective: Ler e escrever regras Sigma (logsource, seleções, condição, falsos positivos, nível e tags do ATT&CK), avaliar à mão se uma regra casa um evento, testá-la contra eventos sintéticos positivos e negativos e convertê-la com o sigma-cli, verificando se os nomes de campo batem com o seu pipeline.
@@ -1039,6 +1029,7 @@
 
 - id: detection-engineering-hunting
   stage: b-blue-team
+  section: detection
   title: Detection engineering e threat hunting
   status: authored
   objective: Conduzir uma detecção pelo ciclo hipótese, verificação de dados, regra, teste com dados sintéticos, implantação, medição e ajuste, documentá-la no formato ADS (Alerting and Detection Strategy) e fazer uma caçada guiada por hipótese que termine em achado, em detecção nova ou em lacuna de visibilidade registrada.
@@ -1129,12 +1120,9 @@
       why: Para comparar o seu ciclo com o de uma equipe de detecção em produção.
       resource: bhis-detection-engineering-process
 
-# ============================================================================
-# 4. Rede
-# ============================================================================
-
 - id: packet-capture-analysis
   stage: b-blue-team
+  section: network
   title: Análise de tráfego com tcpdump e Wireshark
   status: authored
   objective: Capturar tráfego do próprio lab com tcpdump usando filtros de captura (BPF), analisá-lo no Wireshark com filtros de exibição, seguir streams, usar as estatísticas de conversas e endpoints e dizer o que dá e o que não dá para ver em tráfego cifrado.
@@ -1224,6 +1212,7 @@
 
 - id: network-security-monitoring
   stage: b-blue-team
+  section: network
   title: Monitoramento de rede com Zeek e Suricata, DNS e beaconing
   status: authored
   objective: Transformar um PCAP em logs de transação com o Zeek, escrever e testar uma regra do Suricata, e detectar beaconing calculando, por par de origem e destino, a regularidade dos intervalos e dos tamanhos das conexões, separando beacons maliciosos de periódicos legítimos.
@@ -1314,12 +1303,9 @@
       why: Para ver a lógica de priorização de quem mantém o RITA.
       resource: chris-brenton-beacon-analysis
 
-# ============================================================================
-# 5. Endpoint e forense
-# ============================================================================
-
 - id: host-triage-timeline
   stage: b-blue-team
+  section: endpoint-forensics
   title: Triagem de host, linha do tempo e cadeia de custódia
   status: authored
   objective: Fazer a triagem ao vivo de um host Linux seguindo a ordem de volatilidade, registrando cada comando com horário e hash da saída, montar uma linha do tempo de sistema de arquivos a partir dos horários MAC (com fls e mactime numa imagem) e manter um registro de cadeia de custódia.
@@ -1411,6 +1397,7 @@
 
 - id: memory-forensics
   stage: b-blue-team
+  section: endpoint-forensics
   title: Forense de memória com Volatility 3
   status: authored
   objective: Adquirir a memória de uma VM Linux de lab com o AVML, preparar a tabela de símbolos do kernel exato e usar plugins do Volatility 3 (banners, linux.pslist, linux.pstree, linux.bash, linux.ip.Addr, linux.malfind) para reconstruir processos, comandos e rede, comparando com o que o sistema mostrava ao vivo.
@@ -1503,12 +1490,9 @@
       why: Para praticar com imagens de incidentes que você não poderia gerar no lab.
       resource: cyberdefenders-blue-team-labs
 
-# ============================================================================
-# 6. Malware
-# ============================================================================
-
 - id: malware-triage-yara
   stage: b-blue-team
+  section: malware
   title: Triagem de malware e regras YARA
   status: authored
   objective: Fazer a triagem estática de um arquivo sem executá-lo (tipo, hashes, strings, cabeçalhos), saber quando e como a análise dinâmica exige uma sandbox isolada, escrever regras YARA testadas contra um conjunto limpo para medir falso positivo, e explicar a diferença entre IOC e TTP com o próprio experimento.
@@ -1605,12 +1589,9 @@
       why: Para ver uma regra sendo construída e refinada sobre amostras.
       resource: john-hammond-classify-malware-yara
 
-# ============================================================================
-# 7. Hardening e gestão
-# ============================================================================
-
 - id: hardening-least-privilege
   stage: b-blue-team
+  section: hardening-management
   title: Hardening, menor privilégio e linha de base
   status: authored
   objective: Reduzir a superfície de ataque de um servidor Linux do lab (serviços, SSH, sudo, SUID, isolamento de unidades do systemd), medir antes e depois com Lynis e systemd-analyze, usar um CIS Benchmark como referência e transformar a configuração endurecida numa linha de base monitorada.
@@ -1701,6 +1682,7 @@
 
 - id: vulnerability-management
   stage: b-blue-team
+  section: hardening-management
   title: Gestão de vulnerabilidades e patches (CVSS, EPSS, KEV)
   status: authored
   objective: Montar o ciclo de gestão de vulnerabilidades de um projeto próprio (inventário, identificação, priorização, correção e verificação) combinando CVSS (gravidade técnica), EPSS (probabilidade de exploração em 30 dias), o catálogo KEV (exploração confirmada) e o contexto do ativo, e comparar a priorização resultante com a de "ordenar por CVSS".
@@ -1787,12 +1769,9 @@
       why: Para calcular notas ambientais e entender por que duas fontes dão notas diferentes para a mesma CVE.
       resource: first-cvss-v4-spec
 
-# ============================================================================
-# 8. Threat intelligence
-# ============================================================================
-
 - id: threat-intel-sharing
   stage: b-blue-team
+  section: threat-intel
   title: Threat intelligence com critério (STIX, TAXII, MISP, TLP)
   status: authored
   objective: Representar um indicador com contexto em STIX 2.1 (objeto, padrão, validade, confiança, relação com técnica), marcar o compartilhamento com TLP, organizar eventos num MISP de lab e medir, contra os próprios logs, quanto um feed acerta e quanto gera de ruído.
@@ -1882,12 +1861,9 @@
       why: Para ver como um feed aberto descreve tipo, família, confiança e data de cada indicador.
       resource: abuse-ch-threatfox
 
-# ============================================================================
-# 9. Fechamento: resposta, relatório e playbooks
-# ============================================================================
-
 - id: incident-response-basics
   stage: b-blue-team
+  section: wrap-up
   title: Resposta a incidente básica
   status: authored
   objective: Conduzir uma resposta a incidente simples seguindo o NIST SP 800-61r3 (declarar, priorizar, analisar, conter, recuperar e aprender), preservando evidências e redigindo uma notificação no formato recomendado pelo CERT.br.
@@ -1987,6 +1963,7 @@
 
 - id: incident-reporting-playbooks
   stage: b-blue-team
+  section: wrap-up
   title: Playbooks, relatório de incidente e post-mortem blameless
   status: authored
   objective: Escrever um playbook para um tipo de incidente com pontos de decisão, responsáveis e evidências exigidas, testá-lo num exercício de mesa cronometrado e redigir o relatório pós-incidente no formato blameless, com linha do tempo em UTC, causas contribuintes e ações com dono e prazo que voltam para detecção, hardening e o próprio playbook.

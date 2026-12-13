@@ -116,8 +116,8 @@ export const findProject = (id: string, lang: ContentLang = 'pt-BR') => DATASETS
 export const topicsOfStage = (stageId: string) => data.topics.filter((t) => t.stage === stageId)
 
 function summary(t: Topic): TopicSummary {
-  const { id, stage, title, status, objective, prerequisites, related, translation } = t
-  return { id, stage, title, status, objective, prerequisites, related, translation }
+  const { id, stage, section, title, status, objective, prerequisites, related, translation } = t
+  return { id, stage, section, title, status, objective, prerequisites, related, translation }
 }
 
 export function projectSummary(p: Project): ProjectSummary {

@@ -24,12 +24,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/curriculum")
 class CurriculumController {
 
-    /** Resumo usado no mapa e na lista acessível do roadmap. */
-    record TopicSummary(String id, String stage, String title, String status, String objective,
+    /** Resumo usado no mapa e na lista acessível do roadmap. section é o id da seção da etapa (ou ausente). */
+    record TopicSummary(String id, String stage, String section, String title, String status, String objective,
             List<String> prerequisites, List<String> related, Model.Translation translation) {
         static TopicSummary of(Topic t) {
-            return new TopicSummary(t.id(), t.stage(), t.title(), t.status(), t.objective(), t.prerequisites(),
-                    t.related(), t.translation());
+            return new TopicSummary(t.id(), t.stage(), t.section(), t.title(), t.status(), t.objective(),
+                    t.prerequisites(), t.related(), t.translation());
         }
     }
 

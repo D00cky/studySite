@@ -232,6 +232,34 @@
   dependsOn: [s14-security, s09-networking, s07-operating-systems, s15-observability-performance]
   mathThreads: [probability]
   crossCutting: [debugging, secure-coding]
+  sections:
+    - id: foundations
+      title: Fundamentos
+      summary: SOC, ATT&CK, D3FEND e o laboratório próprio.
+    - id: logs-telemetry
+      title: Logs e telemetria
+      summary: Linux, Windows/Sysmon, aplicação e nuvem.
+    - id: detection
+      title: Detecção
+      summary: SIEM, Sigma e detection engineering.
+    - id: network
+      title: Rede
+      summary: PCAP, Zeek, Suricata e beaconing.
+    - id: endpoint-forensics
+      title: Endpoint e forense
+      summary: Triagem, timeline e memória.
+    - id: malware
+      title: Malware
+      summary: YARA, IOCs vs TTPs.
+    - id: hardening-management
+      title: Hardening e gestão
+      summary: CIS, CVSS, EPSS e KEV.
+    - id: threat-intel
+      title: Threat intelligence
+      summary: STIX e MISP.
+    - id: wrap-up
+      title: Fechamento
+      summary: Resposta, relatório e playbooks.
 
 - id: b-red-team
   order: 106
@@ -253,3 +281,22 @@
   dependsOn: [s14-security, s09-networking, s07-operating-systems, s04-memory-runtime, s03-c-compilation]
   mathThreads: [probability]
   crossCutting: [secure-coding, debugging]
+  sections:
+    - id: foundations-lab
+      title: Fundamentos e lab
+      summary: Escopo/RoE, montar o lab, metodologia PTES/WSTG/ATT&CK.
+    - id: recon
+      title: Recon e enumeração
+      summary: nmap, serviços e descoberta de conteúdo web.
+    - id: web
+      title: Web
+      summary: IDOR, autenticação, SQLi, XSS, CSRF, SSRF, path traversal/LFI, injeção de comando, JWT/sessão, API e lógica de negócio.
+    - id: network-systems
+      title: Rede e sistemas
+      summary: Cracking de senha, escalada de privilégio Linux/Windows/AD.
+    - id: binary-exploitation
+      title: Exploração binária introdutória
+      summary: Estouro de buffer.
+    - id: wrap-up
+      title: Fechamento
+      summary: Relatório de pentest.

@@ -1,12 +1,12 @@
 import { useState, type MouseEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import type { Area, Stage, TopicProgress, TopicSummary } from '../../api/types'
+import type { Area, Stage, StageSection, TopicProgress, TopicSummary } from '../../api/types'
 import { TeamTag } from '../../components/TeamTag'
 import { StageTitle } from '../../components/TopicTitle'
 import { useT } from '../../i18n'
 import { PROGRESS_TONE } from '../../lib/format'
 import { stageTitle } from '../../lib/stageTitle'
-import { contentLang } from '../../lib/translation'
+import { contentLang, type ContentLangOf } from '../../lib/translation'
 import { useMediaQuery } from '../../lib/useMediaQuery'
 import { branchAnchor } from './branchAnchor'
 import { useNodeLabel } from './nodeLabel'
@@ -194,12 +194,15 @@ function StageCard({
   children?: ReactNode
 }) {
   const t = useT()
-  const nodeLabel = useNodeLabel()
   const inStage = topics.filter((topic) => topic.stage === stage.id)
-  const demonstrated = inStage.filter((topic) => progress[topic.id]?.status === 'demonstrated').length
+  const demonstrated = countDemonstrated(inStage, progress)
   const done = inStage.length > 0 && demonstrated === inStage.length
   const isCore = stage.kind === 'core'
   const listId = `topicos-${stage.id}`
+  const langOf = contentLang(stage.translation)
+  const groups = sectionGroups(stage, inStage)
+  const sectioned = groups.some((g) => g.section)
+  const topicList = { progress, nextTopicId, selectedId, onSelect }
 
   return (
     <>
@@ -226,7 +229,7 @@ function StageCard({
             {stage.team && <TeamTag team={stage.team} />}
           </p>
           {children}
-          <p className="trail-stage-summary" lang={contentLang(stage.translation)('summary')}>
+          <p className="trail-stage-summary" lang={langOf('summary')}>
             {stage.summary}
           </p>
           <p className="trail-stage-meta">
@@ -246,43 +249,144 @@ function StageCard({
           </button>
         </div>
       </div>
-      <ul
-        id={listId}
-        className={`trail-topics${isCore ? '' : ' is-column'}`}
-        aria-label={t('roadmap.trail.topicsOf', { stage: stageTitle(stage) })}
-        hidden={!expanded}
-      >
-        {inStage.map((topic) => {
-          const status = progress[topic.id]?.status ?? 'not_started'
-          const isNext = topic.id === nextTopicId
-          const classes = [
-            'trail-topic',
-            PROGRESS_TONE[status],
-            topic.status === 'planned' ? 'planned' : '',
-            isNext ? 'is-next' : '',
-            selectedId === topic.id ? 'selected' : '',
-          ]
-          return (
-            <li key={topic.id}>
-              <button
-                type="button"
-                className={classes.filter(Boolean).join(' ')}
-                aria-label={nodeLabel(topic, status, isNext)}
-                aria-haspopup="dialog"
-                onClick={(e) => onSelect(topic.id, e.currentTarget)}
-              >
-                <span className="trail-topic-title" lang={contentLang(topic.translation)('title')}>
-                  {topic.title}
-                </span>
-                <span className="trail-topic-meta">
-                  {isNext && <NextMarker />}
-                  <TopicStatus status={status} />
-                </span>
-              </button>
+      {sectioned ? (
+        // Etapa com seções: lista de seções, cada uma com h4, resumo, contagem e a lista dos seus tópicos.
+        <ul
+          id={listId}
+          className="trail-groups"
+          aria-label={t('roadmap.trail.sectionsOf', { stage: stageTitle(stage) })}
+          hidden={!expanded}
+        >
+          {groups.map((group) => (
+            <li key={group.section?.id ?? `sem-secao-${group.topics[0]!.id}`} className="trail-group">
+              {group.section && (
+                <SectionHead section={group.section} langOf={langOf} topics={group.topics} progress={progress} />
+              )}
+              <TopicList
+                topics={group.topics}
+                label={t('roadmap.trail.topicsOf', { stage: group.section?.title ?? stageTitle(stage) })}
+                column={!isCore}
+                {...topicList}
+              />
             </li>
-          )
-        })}
-      </ul>
+          ))}
+        </ul>
+      ) : (
+        <TopicList
+          id={listId}
+          topics={inStage}
+          label={t('roadmap.trail.topicsOf', { stage: stageTitle(stage) })}
+          column={!isCore}
+          hidden={!expanded}
+          {...topicList}
+        />
+      )}
     </>
+  )
+}
+
+const countDemonstrated = (items: TopicSummary[], progress: Shared['progress']) =>
+  items.filter((topic) => progress[topic.id]?.status === 'demonstrated').length
+
+interface Group {
+  /** Seção declarada da etapa; undefined = tópicos sem seção (ou com seção desconhecida). */
+  section?: StageSection
+  topics: TopicSummary[]
+}
+
+/**
+ * Agrupa os tópicos por seção em blocos contíguos, na ordem em que chegam. O validador garante
+ * que cada seção é contígua e segue a ordem declarada, então não há reordenação. Sem seções
+ * declaradas, devolve um bloco só.
+ */
+function sectionGroups(stage: Stage, items: TopicSummary[]): Group[] {
+  const byId = new Map((stage.sections ?? []).map((s) => [s.id, s]))
+  const groups: Group[] = []
+  for (const topic of items) {
+    const section = topic.section ? byId.get(topic.section) : undefined
+    const last = groups.at(-1)
+    if (last && last.section === section) last.topics.push(topic)
+    else groups.push({ section, topics: [topic] })
+  }
+  return groups
+}
+
+/** Cabeçalho discreto da seção: título (h4, abaixo do h3 da etapa), "X/Y demonstrados" e o resumo curto. */
+function SectionHead({
+  section,
+  langOf,
+  topics,
+  progress,
+}: {
+  section: StageSection
+  langOf: ContentLangOf
+  topics: TopicSummary[]
+  progress: Shared['progress']
+}) {
+  const t = useT()
+  const sectionLang = (field: string) => langOf(`sections[${section.id}].${field}`)
+  return (
+    <>
+      <div className="trail-group-head">
+        <h4 lang={sectionLang('title')}>{section.title}</h4>
+        <span className="trail-group-count">
+          {t('roadmap.demonstratedOf', { demonstrated: countDemonstrated(topics, progress), total: topics.length })}
+        </span>
+      </div>
+      {section.summary && (
+        <p className="trail-group-summary" lang={sectionLang('summary')}>
+          {section.summary}
+        </p>
+      )}
+    </>
+  )
+}
+
+/** Lista de tópicos (da etapa inteira ou de uma seção), cada um um botão que abre o painel. */
+function TopicList({
+  id,
+  topics,
+  label,
+  column,
+  hidden,
+  progress,
+  nextTopicId,
+  selectedId,
+  onSelect,
+}: Shared & { id?: string; topics: TopicSummary[]; label: string; column: boolean; hidden?: boolean }) {
+  const nodeLabel = useNodeLabel()
+  return (
+    <ul id={id} className={`trail-topics${column ? ' is-column' : ''}`} aria-label={label} hidden={hidden}>
+      {topics.map((topic) => {
+        const status = progress[topic.id]?.status ?? 'not_started'
+        const isNext = topic.id === nextTopicId
+        const classes = [
+          'trail-topic',
+          PROGRESS_TONE[status],
+          topic.status === 'planned' ? 'planned' : '',
+          isNext ? 'is-next' : '',
+          selectedId === topic.id ? 'selected' : '',
+        ]
+        return (
+          <li key={topic.id}>
+            <button
+              type="button"
+              className={classes.filter(Boolean).join(' ')}
+              aria-label={nodeLabel(topic, status, isNext)}
+              aria-haspopup="dialog"
+              onClick={(e) => onSelect(topic.id, e.currentTarget)}
+            >
+              <span className="trail-topic-title" lang={contentLang(topic.translation)('title')}>
+                {topic.title}
+              </span>
+              <span className="trail-topic-meta">
+                {isNext && <NextMarker />}
+                <TopicStatus status={status} />
+              </span>
+            </button>
+          </li>
+        )
+      })}
+    </ul>
   )
 }

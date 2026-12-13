@@ -90,6 +90,16 @@
 .trail-stage .trail-topics > li::before { content: ""; position: absolute; top: 50%; left: -1.875rem; width: 1.875rem; border-top: 2px solid var(--border); }
 :root[data-theme="dark"] .trail-stage .trail-topics > li::before { border-top-color: var(--surface-3); }
 
+/* Seções nomeadas de uma etapa (Red/Blue Team): separadas por espaço e um cabeçalho discreto, sem bordas. */
+.trail-groups { list-style: none; padding: 0; margin: var(--space-4) 0 0; display: grid; gap: var(--space-5); }
+.trail-groups[hidden] { display: none; }
+.trail-group { min-width: 0; }
+.trail-group-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-3); }
+.trail-group-head h4 { margin: 0; font-size: var(--text-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text); }
+.trail-group-count { font-size: var(--text-xs); font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.trail-group-summary { margin: 2px 0 0; font-size: var(--text-sm); color: var(--muted); }
+.trail-group .trail-topics { margin-top: var(--space-2); }
+
 /* Nó de tópico: título sempre na linha 1; "Próximo" e status sempre na linha 2. */
 .trail-topic {
   --topic-bg: var(--surface); --topic-edge: var(--border); --topic-stripe: var(--status-not-started-border);
@@ -151,6 +161,13 @@
   .trail-forks { grid-column: 1 / -1; grid-row: 4; justify-content: center; gap: var(--space-2) var(--space-6); margin-top: var(--space-2); position: relative; z-index: 1; }
   .trail-fork { max-width: 20rem; }
   .branch-card .trail-topics { display: grid; }
+  /* Etapa do tronco com seções: as seções ocupam a largura toda abaixo do cartão, em grade
+     simples (sem alternar lados nem ligar à espinha); os links de ramo descem uma linha. */
+  .trail-stage .trail-groups { grid-column: 1 / -1; grid-row: 4; }
+  .trail-stage .trail-groups ~ .trail-forks { grid-row: 5; }
+  .trail-stage .trail-group .trail-topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); }
+  .trail-stage .trail-group .trail-topics > li { grid-column: auto; justify-self: stretch; width: auto; }
+  .trail-stage .trail-group .trail-topics > li::before { display: none; }
 }
 
 /* Painel lateral modal ------------------------------------------------------------ */
@@ -160,6 +177,7 @@
 .drawer-head { display: flex; justify-content: flex-end; padding: var(--space-3) var(--space-5) 0; }
 .drawer-body { flex: 1; overflow-y: auto; padding: var(--space-2) var(--space-5) var(--space-5); }
 .drawer-foot { padding: var(--space-3) var(--space-5); border-top: 1px solid var(--border); background: var(--surface); }
+.drawer-section { margin: 0; font-size: var(--text-sm); color: var(--muted); }
 .drawer-title { margin: var(--space-1) 0 0; font-size: var(--text-lg); }
 .drawer-objective { font-size: var(--text-base); font-weight: 600; }
 .drawer-start { margin: 0; }

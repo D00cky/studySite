@@ -62,12 +62,26 @@ export interface Stage {
   dependsOn: string[]
   mathThreads: string[]
   crossCutting: string[]
+  /**
+   * Seções nomeadas da etapa, na ordem de exibição (hoje só Red e Blue Team; nas demais vem []).
+   * Os tópicos de uma seção vêm contíguos e na mesma ordem, então dá para agrupar sem reordenar.
+   */
+  sections?: StageSection[]
   translation?: Translation
+}
+
+/** title/summary podem vir traduzidos (fallback pt-BR); o id é estável. */
+export interface StageSection {
+  id: string
+  title: string
+  summary?: string
 }
 
 export interface TopicSummary {
   id: string
   stage: string
+  /** id de uma das Stage.sections da etapa; ausente quando a etapa não tem seções. */
+  section?: string
   title: string
   status: 'authored' | 'planned'
   objective: string

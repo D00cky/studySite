@@ -383,6 +383,81 @@ class CurriculumValidatorTest {
                 .noneMatch(e -> e.contains("tópico ponte"));
     }
 
+    // --- seções nomeadas dentro de uma etapa ------------------------------------------------
+
+    static Model.Section section(String id) {
+        return new Model.Section(id, "Seção " + id, null);
+    }
+
+    static Stage withSections(String id, Model.Section... sections) {
+        return new Stage(id, 1, "branch", "Etapa", "Resumo", "planned", "cyber", "red", List.of(), List.of(),
+                List.of(), List.of(sections), null);
+    }
+
+    static Topic inSection(String id, String stage, String section) {
+        return new Topic(id, stage, section, "Título", "planned", "Objetivo", "Importância", List.of(), List.of(),
+                List.of(), null, List.of(), null, null, null, List.of(), List.of(), List.of(), null, List.of(),
+                List.of(), null);
+    }
+
+    static List<String> validateSections(List<Stage> stages, Topic... topics) {
+        return validate(stages, List.of(topics), List.of(), List.of(), NO_POLICIES);
+    }
+
+    @Test
+    void stageSectionsWithEveryTopicAssignedInOrderHaveNoErrors() {
+        Stage red = withSections("red", section("lab"), section("web"));
+        assertThat(validateSections(List.of(red), inSection("a", "red", "lab"), inSection("b", "red", "web"),
+                inSection("c", "red", "web"))).as("NO_POLICIES é inválida de propósito; o resto deve passar")
+                .allMatch(e -> e.startsWith("políticas"));
+        assertThat(stage("s1").sections()).as("sections ausente vira lista vazia").isEmpty();
+    }
+
+    @Test
+    void sectionIdsAreKebabCaseUniqueAndTitled() {
+        Stage red = withSections("red", section("lab"), section("lab"), section("Web_X"),
+                new Model.Section("sem-titulo", " ", null));
+        List<String> errors = validateSections(List.of(red), inSection("a", "red", "lab"),
+                inSection("b", "red", "Web_X"), inSection("c", "red", "sem-titulo"));
+        assertThat(errors).anyMatch(e -> e.contains("etapa red") && e.contains("duplicad") && e.contains("lab"))
+                .anyMatch(e -> e.contains("etapa red") && e.contains("Web_X") && e.contains("kebab"))
+                .anyMatch(e -> e.contains("etapa red") && e.contains("sem-titulo") && e.contains("title"));
+    }
+
+    @Test
+    void stageWithSectionsRequiresAValidSectionOnEveryTopic() {
+        Stage red = withSections("red", section("lab"));
+        List<String> errors = validateSections(List.of(red), inSection("a", "red", "lab"),
+                inSection("b", "red", null), inSection("c", "red", "nao-existe"));
+        assertThat(errors).anyMatch(e -> e.contains("tópico b") && e.contains("section") && e.contains("red"))
+                .anyMatch(e -> e.contains("tópico c") && e.contains("nao-existe"))
+                .noneMatch(e -> e.contains("tópico a"));
+    }
+
+    @Test
+    void topicCannotHaveASectionWhenItsStageDeclaresNone() {
+        List<String> errors = validateSections(List.of(stage("s1")), inSection("a", "s1", "lab"));
+        assertThat(errors).anyMatch(e -> e.contains("tópico a") && e.contains("lab") && e.contains("s1"));
+    }
+
+    @Test
+    void everyDeclaredSectionNeedsATopic() {
+        Stage red = withSections("red", section("lab"), section("vazia"));
+        assertThat(validateSections(List.of(red), inSection("a", "red", "lab")))
+                .anyMatch(e -> e.contains("etapa red") && e.contains("vazia") && e.contains("nenhum tópico"));
+    }
+
+    @Test
+    void sectionTopicsAreContiguousAndFollowTheDeclaredOrder() {
+        // A Trilha agrupa pela ordem dos tópicos: uma seção partida ou fora de ordem quebraria o grupo.
+        Stage red = withSections("red", section("lab"), section("web"));
+        assertThat(validateSections(List.of(red), inSection("a", "red", "lab"), inSection("b", "red", "web"),
+                inSection("c", "red", "lab")))
+                .anyMatch(e -> e.contains("etapa red") && e.contains("lab") && e.contains("contíguos"));
+        assertThat(validateSections(List.of(red), inSection("a", "red", "web"), inSection("b", "red", "lab")))
+                .anyMatch(e -> e.contains("etapa red") && e.contains("ordem"));
+    }
+
     // --- overlay de tradução (content/i18n/en) -------------------------------------------
 
     static final Overlay.Review DRAFT = new Overlay.Review("draft", null, null);
@@ -513,7 +588,7 @@ class CurriculumValidatorTest {
 
     @Test
     void translationNeverComesFromTheSourceYaml() {
-        Stage s = new Stage("s1", 1, "core", "Etapa", "Resumo", "planned", "cs", null, List.of(), List.of(), List.of(),
+        Stage s = new Stage("s1", 1, "core", "Etapa", "Resumo", "planned", "cs", null, List.of(), List.of(), List.of(), List.of(),
                 new Model.Translation("en", "reviewed", null));
         assertThat(validate(List.of(s), List.of(planned("a", List.of())), List.of(), List.of(), NO_POLICIES))
                 .anyMatch(e -> e.contains("etapa s1") && e.contains("translation"));

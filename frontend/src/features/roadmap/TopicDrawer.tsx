@@ -8,6 +8,7 @@ import { InlineMarkdown } from '../../components/Markdown'
 import { ProgressTag } from '../../components/ProgressTag'
 import { ErrorMessage, Loading } from '../../components/Status'
 import { useT } from '../../i18n'
+import { contentLang } from '../../lib/translation'
 
 interface Props {
   topicId: string
@@ -83,6 +84,7 @@ export function TopicDrawer({ topicId, title, progress, returnFocusTo, onClose }
   }, [])
 
   const titleId = `drawer-title-${topicId}`
+  const section = data?.stage.sections?.find((s) => s.id === data.topic.section)
   return createPortal(
     <div className="drawer-layer">
       <div className="drawer-backdrop" onClick={onClose} aria-hidden="true" />
@@ -97,6 +99,15 @@ export function TopicDrawer({ topicId, title, progress, returnFocusTo, onClose }
             <p className="eyebrow">
               {data.stage.kind === 'core' ? t('roadmap.drawer.stage', { order: data.stage.order }) : ''}
               {data.stage.title}
+            </p>
+          )}
+          {section && (
+            <p className="drawer-section">
+              {t.rich('roadmap.drawer.section', {
+                section: (
+                  <span lang={contentLang(data?.stage.translation)(`sections[${section.id}].title`)}>{section.title}</span>
+                ),
+              })}
             </p>
           )}
           <h2 id={titleId} className="drawer-title">

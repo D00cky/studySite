@@ -36,7 +36,14 @@ final class Overlay {
     record AreaText(String id, String title, String description, Review review) {
     }
 
-    record StageText(String id, String title, String summary, Review review) {
+    /** sections casa por id com o original (como os marcos): mesmos ids, ordem livre; o id não se traduz. */
+    record StageText(String id, String title, String summary, List<SectionText> sections, Review review) {
+        StageText(String id, String title, String summary, Review review) {
+            this(id, title, summary, null, review);
+        }
+    }
+
+    record SectionText(String id, String title, String summary) {
     }
 
     record TopicText(String id, String title, String objective, String whyItMatters, String explanation,

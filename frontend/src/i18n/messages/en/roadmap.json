@@ -37,7 +37,8 @@
     "show": "Show topics",
     "hide": "Hide topics",
     "toggleOf": "for {stage}",
-    "goToCurrent": "Go to where I am"
+    "goToCurrent": "Go to where I am",
+    "sectionsOf": "Sections of {stage}"
   },
   "graph": {
     "help": "Tab enters the graph; arrow keys move between topics (left and right switch stages); Enter or Space shows the dependencies.",
@@ -62,7 +63,8 @@
     "whyItMatters": "Why it matters:",
     "prerequisites": "Prerequisites",
     "startWith": "Start with",
-    "openLesson": "Open lesson"
+    "openLesson": "Open lesson",
+    "section": "Section: {section}"
   },
   "areaTeam": "{area} · {team}"
 }

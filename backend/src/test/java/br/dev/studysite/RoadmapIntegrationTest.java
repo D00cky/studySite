@@ -30,6 +30,34 @@ class RoadmapIntegrationTest extends IntegrationTest {
         assertThat(page.get("stage").get("area").asString()).isEqualTo("cs");
     }
 
+    @Test
+    void roadmapCarriesNamedSectionsOfRedAndBlueTeamAndTheSectionOfEachTopic() {
+        ApiClient client = register("Secoes");
+        JsonNode roadmap = client.get("/api/curriculum").expect(200).json();
+
+        JsonNode red = find(roadmap.get("stages"), "b-red-team");
+        assertThat(red.get("sections").findValuesAsString("id")).containsExactly("foundations-lab", "recon", "web",
+                "network-systems", "binary-exploitation", "wrap-up");
+        assertThat(red.get("sections").get(1).get("title").asString()).isEqualTo("Recon e enumeração");
+        assertThat(red.get("sections").get(1).get("summary").asString()).isNotBlank();
+        assertThat(find(roadmap.get("stages"), "b-blue-team").get("sections")).hasSize(9);
+        assertThat(find(roadmap.get("stages"), "s01-tools").get("sections")).as("etapa sem seções: lista vazia")
+                .isEmpty();
+
+        assertThat(find(roadmap.get("topics"), "sql-injection").get("section").asString()).isEqualTo("web");
+        assertThat(find(roadmap.get("topics"), "terminal-shell").has("section")).as("sem seção não vira null").isFalse();
+
+        JsonNode page = client.get("/api/curriculum/topics/memory-forensics").expect(200).json();
+        assertThat(page.get("topic").get("section").asString()).isEqualTo("endpoint-forensics");
+        assertThat(page.get("stage").get("sections").findValuesAsString("id")).contains("endpoint-forensics");
+
+        // Em inglês, sem overlay das seções, o texto cai no pt-BR e os ids não mudam.
+        JsonNode english = client.get("/api/curriculum?lang=en").expect(200).json();
+        assertThat(find(english.get("stages"), "b-red-team").get("sections").get(1).get("id").asString())
+                .isEqualTo("recon");
+        assertThat(find(english.get("topics"), "sql-injection").get("section").asString()).isEqualTo("web");
+    }
+
     static JsonNode find(JsonNode array, String id) {
         for (JsonNode n : array) {
             if (id.equals(n.get("id").asString())) {

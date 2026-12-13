@@ -37,7 +37,8 @@
     "show": "Mostrar tópicos",
     "hide": "Ocultar tópicos",
     "toggleOf": "de {stage}",
-    "goToCurrent": "Ir para onde estou"
+    "goToCurrent": "Ir para onde estou",
+    "sectionsOf": "Seções de {stage}"
   },
   "graph": {
     "help": "Tab entra no grafo; setas andam entre os tópicos (esquerda e direita trocam de etapa); Enter ou Espaço mostra as dependências.",
@@ -62,7 +63,8 @@
     "whyItMatters": "Por que importa:",
     "prerequisites": "Pré-requisitos",
     "startWith": "Comece por",
-    "openLesson": "Abrir lição"
+    "openLesson": "Abrir lição",
+    "section": "Seção: {section}"
   },
   "areaTeam": "{area} · {team}"
 }

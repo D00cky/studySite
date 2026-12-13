@@ -3,9 +3,14 @@
 # HackTheBox, TryHackMe e PortSwigger Academy. Todo experimento roda em 127.0.0.1 ou num
 # container/VM do próprio aluno, com dados sintéticos. Fora do próprio lab é preciso autorização
 # por escrito; sem ela, no Brasil, acessar dispositivo alheio é crime (Art. 154-A do Código Penal).
+# Alvos de plataforma só quando ela autoriza (HTB, THM, PortSwigger, OverTheWire,
+# VulnHub). Nunca contra terceiros.
+# As seções do ramo (title/summary) ficam em stages.yaml; cada tópico aponta para a sua em
+# section, e os tópicos de uma seção ficam juntos, na ordem em que as seções são declaradas.
 
 - id: red-team-scope-authorization
   stage: b-red-team
+  section: foundations-lab
   title: Escopo, autorização e regras de engajamento
   status: authored
   objective: Escrever as Rules of Engagement de um teste no próprio laboratório (alvos, janelas, limites, contato) e publicar um security.txt e um processo de disclosure responsável, sabendo por que, sem autorização por escrito, o mesmo ato é crime (Art. 154-A).
@@ -89,8 +94,268 @@
       why: Ao estudar os limites entre pesquisa de segurança, Marco Civil e LGPD para dados reais.
       resource: cp-art-154a
 
+- id: red-team-lab-methodology
+  stage: b-red-team
+  section: foundations-lab
+  title: Montar o lab isolado e seguir uma metodologia
+  status: authored
+  objective: Montar um laboratório isolado (VMs/containers em rede host-only, alvos vulneráveis como DVWA/Juice Shop/Metasploitable) e conduzir um teste seguindo uma metodologia (PTES/OWASP WSTG/MITRE ATT&CK como mapa), com anotação disciplinada do começo ao fim.
+  whyItMatters: Sem lab isolado, praticar ofensiva é arriscado e muitas vezes ilegal; sem metodologia, o teste vira cliques aleatórios que não se reproduzem nem viram relatório. O lab host-only garante que nada vaza para fora, e a metodologia transforma "mexer até achar" em etapas repetíveis que você consegue documentar e detectar.
+  prerequisites: [red-team-scope-authorization, terminal-shell, virtual-memory]
+  related: [containers-deployment]
+  explanation: |
+    Um laboratório ofensivo é uma **rede fechada que você controla por inteiro**. A peça central é a **rede host-only** (ou "internal network" no VirtualBox/libvirt): as VMs falam entre si e com o host, mas **não** alcançam a internet. Assim o seu Kali (atacante) e os alvos vulneráveis — **DVWA**, **OWASP Juice Shop**, **Metasploitable**, uma VM do **VulnHub** — ficam numa bolha. Conferir isso é um experimento: `ip a` mostra a faixa privada, e `ping 8.8.8.8` de dentro de um alvo deve **falhar**. Se alcançar a internet, a rede está errada e você conserta antes de qualquer scan.
+
+    Alvos vulneráveis existem em dois sabores que você vai usar o currículo inteiro: **apps web** (DVWA, Juice Shop) para as falhas da Seção C, e **máquinas completas** (Metasploitable, VulnHub) para recon → exploração → escalada → relatório. Todos sobem **localmente**; nenhum exercício aponta para um host que não seja seu ou de uma plataforma que autoriza.
+
+    A **metodologia** é o que dá forma ao teste. Três referências se encaixam:
+    - **PTES** descreve as fases (pré-engajamento/escopo, inteligência, modelagem de ameaça, análise de vulnerabilidade, exploração, pós-exploração, relatório);
+    - **OWASP WSTG** é o checklist por categoria para a parte web (configuração, autenticação, autorização, input);
+    - **MITRE ATT&CK** é o vocabulário das táticas e técnicas (Recon, Execution, Privilege Escalation, Lateral Movement) para **nomear** o que você fez — e, do outro lado, o que fica detectável.
+
+    O quarto pilar é **anotação**. Cada comando, cada resposta, cada achado vai para um registro datado (um `README.md`, um diretório por alvo, capturas). Sem isso o achado não se reproduz e o relatório da Seção F não existe. A regra prática: se não está anotado, não aconteceu.
+  misconceptions:
+    - claim: Basta usar uma VM; a rede não importa.
+      correction: Uma VM em modo NAT/bridge alcança a internet e a sua LAN. Sem rede host-only, um alvo vulnerável exposto pode ser atacado por (ou atacar) outras máquinas; o isolamento é parte da segurança do lab.
+    - claim: Metodologia é burocracia; o que importa é achar a falha.
+      correction: Sem fases e anotação, o teste não se reproduz nem vira relatório, e você revisita os mesmos lugares sem cobertura. A metodologia é o que torna o resultado confiável.
+    - claim: MITRE ATT&CK é coisa de Blue Team.
+      correction: "ATT&CK é um mapa neutro: o Red usa para planejar e nomear técnicas; o Blue usa para detectar. Entender o mesmo mapa pelos dois lados é justamente o que torna um achado acionável."
+  resources:
+    start: owasp-wstg
+    deeper: [nist-sp-800-115, mitre-attack-matrix, vulnhub, dvwa]
+    videos: [schellman-pentest-scope-video]
+  exercise:
+    id: ex-lab-isolado-host-only
+    title: Provar o isolamento da rede host-only
+    prediction: Antes de subir qualquer alvo, preveja o que `ping 8.8.8.8` e `ping` no IP do atacante devem retornar de dentro de um alvo numa rede host-only, e por quê.
+    steps:
+      - Crie uma rede host-only e conecte duas VMs/containers (um atacante, um alvo vulnerável).
+      - De dentro do alvo, rode `ip a` e anote a faixa de IP; rode `ping -c2 8.8.8.8` e `ping -c2 <ip-do-atacante>`.
+      - Monte um diretório `lab/<alvo>/` com um `README.md` datado e registre os comandos e saídas.
+    checks:
+      - O alvo alcança o atacante (ping responde) mas NÃO alcança 8.8.8.8 (sem internet).
+      - Existe um registro datado com os comandos e as saídas observadas.
+  experiment:
+    title: Uma fase de metodologia aplicada ao próprio lab
+    steps:
+      - Escreva, numa página, as fases do PTES adaptadas ao seu lab (escopo = só estes IPs host-only).
+      - Para um alvo, percorra só a fase de "inteligência/recon" anotando tudo, sem explorar ainda.
+      - "Marque cada ação com a tática ATT&CK correspondente (ex.: Reconnaissance) e note o que um defensor veria."
+    observe:
+      - Como a anotação por fase deixa o teste reproduzível por outra pessoa.
+      - Quais ações de recon já deixam rastro detectável (logs, varredura de portas).
+  reflectionQuestions:
+    - Por que a rede host-only é um requisito de segurança, e não só de conveniência?
+    - O que a anotação datada resolve que a memória não resolve?
+    - Como o mesmo mapa (ATT&CK) serve ao atacante e ao defensor ao mesmo tempo?
+  completionCriteria:
+    - Demonstra um lab com rede host-only isolada e prova o isolamento (sem internet no alvo).
+    - Sobe ao menos um alvo vulnerável local (DVWA, Juice Shop, Metasploitable ou VulnHub).
+    - Conduz uma fase de metodologia com anotação datada e mapeamento a ATT&CK.
+  evidencePrompts:
+    - O print de `ip a` + `ping` provando o isolamento, com a definição da rede host-only.
+    - O diretório de anotações de uma fase de recon, com cada ação mapeada a uma tática ATT&CK.
+  firstAction: "Crie o diretório `lab/` com um `README.md` datado e escreva, em três linhas, o escopo do seu lab (apenas os IPs host-only)."
+  kit:
+    - term: "Rede host-only / internal network (VirtualBox, libvirt)"
+      use: "Isolar o lab: as VMs se enxergam mas não alcançam a internet."
+    - term: "Alvos vulneráveis locais (DVWA, Juice Shop, Metasploitable, VulnHub)"
+      use: "Ter o que atacar legalmente, com o código/estado à vista."
+    - term: "PTES / OWASP WSTG"
+      use: "Dar fases e checklist ao teste para ele ser reproduzível."
+    - term: "MITRE ATT&CK"
+      use: "Nomear cada técnica e enxergar o que fica detectável."
+    - term: "Diretório de anotações datado por alvo"
+      use: "Registrar comandos, saídas e achados — a base do relatório."
+    - term: "`ip a` + `ping` para checar isolamento"
+      use: "Provar que o alvo não tem saída para a internet antes de começar."
+  deepDive:
+    - title: Snapshots e reset do lab
+      why: Para reverter um alvo ao estado limpo entre experimentos e não arrastar estado sujo que falsifica resultados.
+      resource: vulnhub
+    - title: Threat modeling antes de atacar
+      why: Ao planejar o que testar primeiro a partir de ativos e superfícies, em vez de atacar no escuro.
+      resource: nist-sp-800-115
+    - title: ATT&CK como ponte Red/Blue
+      why: Quando quiser ligar cada técnica ofensiva ao artefato que um defensor veria, sem depender do ramo Blue.
+      resource: mitre-attack-matrix
+
+- id: recon-port-service-scanning
+  stage: b-red-team
+  section: recon
+  title: Varredura de portas e enumeração de serviços
+  status: authored
+  objective: Varrer portas e identificar serviços/versões de um alvo de laboratório com nmap, e enumerar os serviços encontrados (HTTP, SMB, FTP, SSH) o suficiente para escolher o próximo passo, registrando cada comando.
+  whyItMatters: "Recon decide tudo o que vem depois: você só explora o que descobriu. Entender o mecanismo de uma varredura (handshake TCP, resposta ou silêncio de cada porta) e da detecção de versão separa quem lê a saída do nmap de quem só a copia, e é o que torna o recon reproduzível e anotável."
+  prerequisites: [red-team-lab-methodology, tcp-udp-sockets, dns-ip]
+  related: [http-protocol]
+  explanation: |
+    Uma **varredura de portas** é um experimento de rede: para cada porta, o scanner manda um pacote e **classifica a porta pela resposta**. No `nmap -sS` (SYN scan), uma porta **aberta** responde `SYN/ACK`, uma **fechada** responde `RST`, e uma **filtrada** (firewall) fica em silêncio. É literalmente o começo do handshake TCP usado como sonda. Entender isso explica por que um scan pode ser lento (esperar timeouts de portas filtradas) e por que `open|filtered` aparece quando não dá para distinguir.
+
+    Achar a porta aberta é só metade. A **detecção de serviço/versão** (`nmap -sV`) abre a conexão e lê o banner/handshake do serviço para dizer **o que** roda ali (Apache 2.4.x, OpenSSH 8.x, Samba). Os **scripts** (`-sC` ou `--script`) do NSE automatizam checagens comuns. O fluxo típico num alvo de lab: um scan rápido das portas (`-p-` para todas), depois `-sV -sC` nas que abriram.
+
+    Cada serviço tem uma **enumeração** própria, e é aqui que o recon vira profundidade:
+    - **HTTP**: pegar título, tecnologias, headers, `robots.txt` — e seguir para descoberta de conteúdo (próximo tópico);
+    - **SMB**: listar compartilhamentos e sessão nula (`smbclient -L`, `enum4linux`);
+    - **FTP**: testar login anônimo e listar;
+    - **SSH**: versão e métodos de autenticação (não é para forçar bruta aqui, é para mapear).
+
+    O método é **predizer → rodar → observar**: você prevê quais portas um alvo tipo Metasploitable abre, roda o scan, e confronta. A disciplina de **anotar cada comando e saída** num diretório por alvo é o que transforma recon em algo que entra no relatório. Tudo isso contra IPs do seu lab host-only ou `scanme.nmap.org` (alvo que o projeto nmap autoriza).
+  misconceptions:
+    - claim: Uma porta fechada e uma porta filtrada são a mesma coisa.
+      correction: Fechada responde RST (o host existe, nada escuta); filtrada fica em silêncio (um firewall descartou o pacote). A diferença muda a conclusão sobre o alvo.
+    - claim: Se o nmap diz porta 80 aberta, já sei que é um site Apache.
+      correction: A porta aberta só diz que algo escuta; é o -sV que lê o banner para identificar o serviço e a versão. Sem -sV você está adivinhando.
+    - claim: Scan mais agressivo é sempre melhor.
+      correction: -T5 e scans de versão em todas as portas geram muito ruído e falsos resultados em redes instáveis; o recon é escolher a sonda certa, não a mais barulhenta.
+  resources:
+    start: nmap-reference-guide
+    deeper: [owasp-wstg, vulnhub, overthewire-wargames]
+    videos: [hackersploit-nmap-intro-video]
+  exercise:
+    id: ex-nmap-prever-portas
+    title: Prever e confirmar portas de um alvo de lab
+    prediction: "Para o seu alvo (ex.: Metasploitable), liste 3-5 portas que você espera abertas e o serviço de cada uma, antes de rodar o nmap."
+    steps:
+      - "Rode um scan de descoberta rápido: `nmap -p- <alvo>` e anote as portas abertas."
+      - "Rode `nmap -sV -sC -p<portas> <alvo>` para versão e scripts nas portas abertas."
+      - Confronte com sua previsão e escolha UM serviço para enumerar mais a fundo.
+    checks:
+      - A lista de portas abertas observada bate (ou é explicada) contra a previsão.
+      - Para ao menos um serviço, há a versão identificada por -sV anotada.
+  experiment:
+    title: Open vs filtered vs closed, observado
+    steps:
+      - Escolha uma porta aberta, uma fechada e, se possível, uma filtrada (ative um firewall simples no alvo).
+      - "Rode `nmap -sS -p<as três> <alvo>` e observe o estado reportado de cada uma."
+      - "Repita com `-Pn` e `--reason` para ver POR QUE o nmap classificou cada porta."
+    observe:
+      - A resposta (SYN/ACK, RST ou silêncio) por trás de cada estado reportado.
+      - Como `--reason` expõe o mecanismo da classificação.
+  reflectionQuestions:
+    - Por que uma porta filtrada deixa o scan mais lento que uma fechada?
+    - O que o -sV faz que a simples descoberta de porta aberta não faz?
+    - Depois do recon, como você decide qual serviço atacar primeiro?
+  completionCriteria:
+    - Varre um alvo de lab e identifica portas abertas e versões de serviço com nmap.
+    - Explica a diferença entre open, closed e filtered pelo pacote de resposta.
+    - Enumera ao menos um serviço (HTTP/SMB/FTP/SSH) além do scan, com tudo anotado.
+  evidencePrompts:
+    - A saída anotada do nmap (portas + versões) com a previsão feita antes.
+    - A enumeração de um serviço e a justificativa do próximo passo escolhido.
+  firstAction: "Rode `nmap -sV scanme.nmap.org` (alvo autorizado pelo projeto nmap) e anote o serviço e a versão que o -sV reporta na porta 22."
+  kit:
+    - term: "`nmap -p- <alvo>`"
+      use: "Descobrir rápido todas as portas abertas antes de aprofundar."
+    - term: "`nmap -sV -sC -p<portas>`"
+      use: "Identificar serviço, versão e rodar scripts comuns nas portas abertas."
+    - term: "Estados open / closed / filtered"
+      use: "Ler a saída do nmap pelo pacote de resposta, não por adivinhação."
+    - term: "`smbclient -L` / `enum4linux` / login FTP anônimo"
+      use: "Enumerar SMB e FTP depois de achar a porta."
+    - term: "`--reason` e `-Pn`"
+      use: "Ver por que o nmap classificou cada porta e não pular hosts que não respondem a ping."
+    - term: "Diretório de anotação por alvo"
+      use: "Guardar cada comando e saída para o relatório e a reprodução."
+  deepDive:
+    - title: Nmap Scripting Engine (NSE)
+      why: Ao automatizar enumeração específica (vulners, smb-enum, http-enum) depois de dominar o scan manual.
+      resource: nmap-reference-guide
+    - title: UDP e a dificuldade de scan
+      why: Para entender por que serviços UDP (DNS, SNMP) são mais difíceis de varrer e enumerar que TCP.
+      resource: nmap-reference-guide
+    - title: Recon que vira relatório
+      why: Quando quiser estruturar as anotações de recon no formato que o relatório final da Seção F exige.
+      resource: owasp-wstg
+
+- id: web-content-discovery
+  stage: b-red-team
+  section: recon
+  title: Descoberta de conteúdo e tecnologias web
+  status: authored
+  objective: Enumerar diretórios, arquivos e parâmetros ocultos de um app web de laboratório e identificar suas tecnologias, usando wordlists e ferramentas de fuzzing (ffuf/gobuster), entendendo o que cada código de status revela.
+  whyItMatters: "Boa parte da superfície de ataque web não está linkada na página: endpoints de admin, backups, APIs, arquivos de configuração. A descoberta de conteúdo é o recon da camada web, e ler os códigos de status corretamente é o que separa achar um painel escondido de só gerar ruído."
+  prerequisites: [recon-port-service-scanning, http-protocol]
+  related: [filesystem-permissions]
+  explanation: |
+    **Descoberta de conteúdo** é força bruta de caminhos: você tem uma **wordlist** de nomes prováveis (`admin`, `backup`, `config.php`, `.git`) e pede cada um ao servidor, classificando pela **resposta HTTP**. `ffuf -w lista -u http://alvo/FUZZ` troca `FUZZ` por cada palavra. A leitura é o ponto: **200** existe e respondeu, **301/302** redireciona (muitas vezes um diretório que quer a barra no fim), **403** existe mas é proibido (revela que o caminho existe!), **404** não existe. É por isso que um 403 é um achado: o servidor confirmou um recurso que não quer te mostrar.
+
+    O cuidado de mecanismo é o **falso positivo**: alguns apps respondem 200 para tudo (páginas "soft 404"). A defesa do testador é **calibrar** — filtrar por tamanho/linhas/palavras (`-fs`, `-fw`) ou medir a resposta de um caminho garantidamente inexistente e filtrar tudo igual a ela. Sem calibrar, a lista de "achados" é lixo.
+
+    **Fingerprint de tecnologia** é o outro eixo: headers (`Server`, `X-Powered-By`), cookies (`PHPSESSID`, `JSESSIONID`), caminhos (`/wp-content` = WordPress), e erros revelam a stack. Saber que é PHP/WordPress muda as próximas wordlists e as falhas prováveis.
+
+    O método é o mesmo: **predizer** quais caminhos um app PHP tipo DVWA provavelmente expõe, **rodar** o fuzzing calibrado, **observar** os status e separar sinal de ruído. Também vale enumerar **parâmetros** ocultos (`ffuf` em `?FUZZ=valor`) — a porta de entrada de muitas falhas da Seção C. Tudo contra o seu app local ou um alvo autorizado da plataforma; fuzzing contra terceiros sem autorização é abuso.
+  misconceptions:
+    - claim: 404 e 403 dizem a mesma coisa (não achei).
+      correction: 404 é "não existe"; 403 é "existe mas é proibido" — um achado, porque confirma o recurso. Vale investigar todo 403.
+    - claim: Quanto maior a wordlist, melhor a descoberta.
+      correction: Listas enormes sem calibrar geram ruído e carga; a qualidade da wordlist e o filtro de falso positivo importam mais que o tamanho.
+    - claim: Se não está linkado na página, o endpoint está seguro.
+      correction: Segurança por obscuridade não é controle de acesso; um endpoint não-linkado é achável por wordlist e precisa de autorização própria.
+  resources:
+    start: owasp-wstg
+    deeper: [portswigger-api-testing, dvwa, owasp-juice-shop]
+    videos: [hackersploit-nmap-intro-video]
+  exercise:
+    id: ex-ffuf-status-codes
+    title: Ler status codes num fuzzing calibrado
+    prediction: Antes de rodar, preveja qual status o seu app devolve para um caminho inexistente e como você vai filtrar falsos positivos.
+    steps:
+      - Suba um app local (DVWA/Juice Shop) e pegue o tamanho da resposta de um caminho garantidamente inexistente.
+      - "Rode `ffuf -w <wordlist> -u http://127.0.0.1:PORTA/FUZZ` e calibre com `-fs`/`-fw` para esconder o ruído."
+      - Investigue todo 200/301/403 restante e anote o que cada um é.
+    checks:
+      - Os falsos positivos (soft 404) foram filtrados pela calibração.
+      - Ao menos um recurso não-linkado (diretório, arquivo ou 403) foi descoberto e identificado.
+  experiment:
+    title: O 403 que confirma existência
+    steps:
+      - Crie no app um diretório protegido por permissão (403) e outro inexistente (404).
+      - Rode o fuzzing e compare as respostas dos dois.
+      - Faça o fingerprint da tecnologia pelos headers e cookies da resposta.
+    observe:
+      - Como o 403 revela a existência do recurso que o 404 esconde.
+      - Quais pistas de tecnologia (Server, cookies, caminhos) aparecem nos headers.
+  reflectionQuestions:
+    - Por que um 403 é um achado útil no recon web?
+    - O que a calibração de falso positivo resolve, e o que acontece sem ela?
+    - Como o fingerprint de tecnologia muda as próximas wordlists e as falhas que você vai procurar?
+  completionCriteria:
+    - Enumera diretórios/arquivos ocultos de um app local com fuzzing calibrado.
+    - Lê corretamente os status codes (200/301/403/404) e justifica cada achado.
+    - Identifica a stack de tecnologia do alvo pelos headers/cookies.
+  evidencePrompts:
+    - A saída do ffuf/gobuster calibrada, com os achados e o que é cada um.
+    - A identificação da tecnologia do alvo com as evidências (headers/cookies).
+  firstAction: "Pegue o tamanho (em bytes) da resposta de `http://127.0.0.1:PORTA/caminho-que-nao-existe-xyz` para usar como filtro de falso positivo no fuzzing."
+  kit:
+    - term: "`ffuf -w lista -u http://alvo/FUZZ`"
+      use: "Fazer força bruta de caminhos trocando FUZZ por cada palavra da wordlist."
+    - term: "Filtros `-fs`/`-fw`/`-fc`"
+      use: "Esconder falsos positivos calibrando por tamanho, palavras ou status."
+    - term: "Leitura de status (200/301/403/404)"
+      use: "Separar o que existe, o que redireciona e o que é proibido do que não existe."
+    - term: "Fingerprint por headers e cookies"
+      use: "Identificar a stack (Server, X-Powered-By, PHPSESSID) e ajustar o ataque."
+    - term: "Fuzzing de parâmetros (`?FUZZ=valor`)"
+      use: "Achar parâmetros ocultos que são entrada para outras falhas."
+    - term: "Wordlists dirigidas pela tecnologia"
+      use: "Usar listas de WordPress/PHP/Java conforme o fingerprint, não uma lista genérica."
+  deepDive:
+    - title: Recon de API e parâmetros
+      why: Ao estender a descoberta para endpoints de API e parâmetros ocultos (mass assignment), que não aparecem na navegação.
+      resource: portswigger-api-testing
+    - title: Vazamento de .git e backups
+      why: Quando um diretório `.git` ou um `.bak` expõe código-fonte e segredos — achados de alto impacto da descoberta.
+      resource: owasp-wstg
+    - title: Wordlists e sua origem
+      why: Para entender por que listas como as do SecLists refletem padrões reais e como escolher a certa por contexto.
+      resource: owasp-wstg
+
 - id: broken-access-control-idor
   stage: b-red-team
+  section: web
   title: Controle de acesso quebrado, IDOR e BOLA
   status: authored
   objective: Encontrar, explorar e corrigir um Insecure Direct Object Reference num app próprio em 127.0.0.1, provando a correção com um teste de matriz de acesso que distingue 404 de 403.
@@ -180,6 +445,7 @@
 
 - id: auth-attacks-lab
   stage: b-red-team
+  section: web
   title: Ataques a autenticação em laboratório
   status: authored
   objective: Rodar enumeração de usuário, força bruta e credential stuffing contra um app de login próprio em 127.0.0.1 com credenciais sintéticas, e então implementar lockout e rate limit e provar que o ataque passa a falhar.
@@ -269,279 +535,9 @@
       why: Para entender por que o custo do hash é defesa e por que a comparação não pode vazar tempo.
       resource: owasp-authentication-cheatsheet
 
-# ================================================================================
-# EXPANSÃO 2026-12-13: Red Team como currículo ofensivo iniciante -> intermediário.
-# Seções (expressas pela ordem e pelos prerequisites, no espírito de roadmap.sh):
-#   A. Fundamentos e lab   B. Recon e enumeração   C. Web
-#   D. Rede e sistemas     E. Exploração binária    F. Fechamento
-# Tudo roda em 127.0.0.1, em VM/container próprios ou em alvos de plataformas que
-# autorizam (HTB, THM, PortSwigger, OverTheWire, VulnHub). Nunca contra terceiros.
-# ================================================================================
-
-# --- Seção A: Fundamentos e lab -------------------------------------------------
-
-- id: red-team-lab-methodology
-  stage: b-red-team
-  title: Montar o lab isolado e seguir uma metodologia
-  status: authored
-  objective: Montar um laboratório isolado (VMs/containers em rede host-only, alvos vulneráveis como DVWA/Juice Shop/Metasploitable) e conduzir um teste seguindo uma metodologia (PTES/OWASP WSTG/MITRE ATT&CK como mapa), com anotação disciplinada do começo ao fim.
-  whyItMatters: Sem lab isolado, praticar ofensiva é arriscado e muitas vezes ilegal; sem metodologia, o teste vira cliques aleatórios que não se reproduzem nem viram relatório. O lab host-only garante que nada vaza para fora, e a metodologia transforma "mexer até achar" em etapas repetíveis que você consegue documentar e detectar.
-  prerequisites: [red-team-scope-authorization, terminal-shell, virtual-memory]
-  related: [containers-deployment]
-  explanation: |
-    Um laboratório ofensivo é uma **rede fechada que você controla por inteiro**. A peça central é a **rede host-only** (ou "internal network" no VirtualBox/libvirt): as VMs falam entre si e com o host, mas **não** alcançam a internet. Assim o seu Kali (atacante) e os alvos vulneráveis — **DVWA**, **OWASP Juice Shop**, **Metasploitable**, uma VM do **VulnHub** — ficam numa bolha. Conferir isso é um experimento: `ip a` mostra a faixa privada, e `ping 8.8.8.8` de dentro de um alvo deve **falhar**. Se alcançar a internet, a rede está errada e você conserta antes de qualquer scan.
-
-    Alvos vulneráveis existem em dois sabores que você vai usar o currículo inteiro: **apps web** (DVWA, Juice Shop) para as falhas da Seção C, e **máquinas completas** (Metasploitable, VulnHub) para recon → exploração → escalada → relatório. Todos sobem **localmente**; nenhum exercício aponta para um host que não seja seu ou de uma plataforma que autoriza.
-
-    A **metodologia** é o que dá forma ao teste. Três referências se encaixam:
-    - **PTES** descreve as fases (pré-engajamento/escopo, inteligência, modelagem de ameaça, análise de vulnerabilidade, exploração, pós-exploração, relatório);
-    - **OWASP WSTG** é o checklist por categoria para a parte web (configuração, autenticação, autorização, input);
-    - **MITRE ATT&CK** é o vocabulário das táticas e técnicas (Recon, Execution, Privilege Escalation, Lateral Movement) para **nomear** o que você fez — e, do outro lado, o que fica detectável.
-
-    O quarto pilar é **anotação**. Cada comando, cada resposta, cada achado vai para um registro datado (um `README.md`, um diretório por alvo, capturas). Sem isso o achado não se reproduz e o relatório da Seção F não existe. A regra prática: se não está anotado, não aconteceu.
-  misconceptions:
-    - claim: Basta usar uma VM; a rede não importa.
-      correction: Uma VM em modo NAT/bridge alcança a internet e a sua LAN. Sem rede host-only, um alvo vulnerável exposto pode ser atacado por (ou atacar) outras máquinas; o isolamento é parte da segurança do lab.
-    - claim: Metodologia é burocracia; o que importa é achar a falha.
-      correction: Sem fases e anotação, o teste não se reproduz nem vira relatório, e você revisita os mesmos lugares sem cobertura. A metodologia é o que torna o resultado confiável.
-    - claim: MITRE ATT&CK é coisa de Blue Team.
-      correction: "ATT&CK é um mapa neutro: o Red usa para planejar e nomear técnicas; o Blue usa para detectar. Entender o mesmo mapa pelos dois lados é justamente o que torna um achado acionável."
-  resources:
-    start: owasp-wstg
-    deeper: [nist-sp-800-115, mitre-attack-matrix, vulnhub, dvwa]
-    videos: [schellman-pentest-scope-video]
-  exercise:
-    id: ex-lab-isolado-host-only
-    title: Provar o isolamento da rede host-only
-    prediction: Antes de subir qualquer alvo, preveja o que `ping 8.8.8.8` e `ping` no IP do atacante devem retornar de dentro de um alvo numa rede host-only, e por quê.
-    steps:
-      - Crie uma rede host-only e conecte duas VMs/containers (um atacante, um alvo vulnerável).
-      - De dentro do alvo, rode `ip a` e anote a faixa de IP; rode `ping -c2 8.8.8.8` e `ping -c2 <ip-do-atacante>`.
-      - Monte um diretório `lab/<alvo>/` com um `README.md` datado e registre os comandos e saídas.
-    checks:
-      - O alvo alcança o atacante (ping responde) mas NÃO alcança 8.8.8.8 (sem internet).
-      - Existe um registro datado com os comandos e as saídas observadas.
-  experiment:
-    title: Uma fase de metodologia aplicada ao próprio lab
-    steps:
-      - Escreva, numa página, as fases do PTES adaptadas ao seu lab (escopo = só estes IPs host-only).
-      - Para um alvo, percorra só a fase de "inteligência/recon" anotando tudo, sem explorar ainda.
-      - "Marque cada ação com a tática ATT&CK correspondente (ex.: Reconnaissance) e note o que um defensor veria."
-    observe:
-      - Como a anotação por fase deixa o teste reproduzível por outra pessoa.
-      - Quais ações de recon já deixam rastro detectável (logs, varredura de portas).
-  reflectionQuestions:
-    - Por que a rede host-only é um requisito de segurança, e não só de conveniência?
-    - O que a anotação datada resolve que a memória não resolve?
-    - Como o mesmo mapa (ATT&CK) serve ao atacante e ao defensor ao mesmo tempo?
-  completionCriteria:
-    - Demonstra um lab com rede host-only isolada e prova o isolamento (sem internet no alvo).
-    - Sobe ao menos um alvo vulnerável local (DVWA, Juice Shop, Metasploitable ou VulnHub).
-    - Conduz uma fase de metodologia com anotação datada e mapeamento a ATT&CK.
-  evidencePrompts:
-    - O print de `ip a` + `ping` provando o isolamento, com a definição da rede host-only.
-    - O diretório de anotações de uma fase de recon, com cada ação mapeada a uma tática ATT&CK.
-  firstAction: "Crie o diretório `lab/` com um `README.md` datado e escreva, em três linhas, o escopo do seu lab (apenas os IPs host-only)."
-  kit:
-    - term: "Rede host-only / internal network (VirtualBox, libvirt)"
-      use: "Isolar o lab: as VMs se enxergam mas não alcançam a internet."
-    - term: "Alvos vulneráveis locais (DVWA, Juice Shop, Metasploitable, VulnHub)"
-      use: "Ter o que atacar legalmente, com o código/estado à vista."
-    - term: "PTES / OWASP WSTG"
-      use: "Dar fases e checklist ao teste para ele ser reproduzível."
-    - term: "MITRE ATT&CK"
-      use: "Nomear cada técnica e enxergar o que fica detectável."
-    - term: "Diretório de anotações datado por alvo"
-      use: "Registrar comandos, saídas e achados — a base do relatório."
-    - term: "`ip a` + `ping` para checar isolamento"
-      use: "Provar que o alvo não tem saída para a internet antes de começar."
-  deepDive:
-    - title: Snapshots e reset do lab
-      why: Para reverter um alvo ao estado limpo entre experimentos e não arrastar estado sujo que falsifica resultados.
-      resource: vulnhub
-    - title: Threat modeling antes de atacar
-      why: Ao planejar o que testar primeiro a partir de ativos e superfícies, em vez de atacar no escuro.
-      resource: nist-sp-800-115
-    - title: ATT&CK como ponte Red/Blue
-      why: Quando quiser ligar cada técnica ofensiva ao artefato que um defensor veria, sem depender do ramo Blue.
-      resource: mitre-attack-matrix
-
-# --- Seção B: Recon e enumeração ------------------------------------------------
-
-- id: recon-port-service-scanning
-  stage: b-red-team
-  title: Varredura de portas e enumeração de serviços
-  status: authored
-  objective: Varrer portas e identificar serviços/versões de um alvo de laboratório com nmap, e enumerar os serviços encontrados (HTTP, SMB, FTP, SSH) o suficiente para escolher o próximo passo, registrando cada comando.
-  whyItMatters: "Recon decide tudo o que vem depois: você só explora o que descobriu. Entender o mecanismo de uma varredura (handshake TCP, resposta ou silêncio de cada porta) e da detecção de versão separa quem lê a saída do nmap de quem só a copia, e é o que torna o recon reproduzível e anotável."
-  prerequisites: [red-team-lab-methodology, tcp-udp-sockets, dns-ip]
-  related: [http-protocol]
-  explanation: |
-    Uma **varredura de portas** é um experimento de rede: para cada porta, o scanner manda um pacote e **classifica a porta pela resposta**. No `nmap -sS` (SYN scan), uma porta **aberta** responde `SYN/ACK`, uma **fechada** responde `RST`, e uma **filtrada** (firewall) fica em silêncio. É literalmente o começo do handshake TCP usado como sonda. Entender isso explica por que um scan pode ser lento (esperar timeouts de portas filtradas) e por que `open|filtered` aparece quando não dá para distinguir.
-
-    Achar a porta aberta é só metade. A **detecção de serviço/versão** (`nmap -sV`) abre a conexão e lê o banner/handshake do serviço para dizer **o que** roda ali (Apache 2.4.x, OpenSSH 8.x, Samba). Os **scripts** (`-sC` ou `--script`) do NSE automatizam checagens comuns. O fluxo típico num alvo de lab: um scan rápido das portas (`-p-` para todas), depois `-sV -sC` nas que abriram.
-
-    Cada serviço tem uma **enumeração** própria, e é aqui que o recon vira profundidade:
-    - **HTTP**: pegar título, tecnologias, headers, `robots.txt` — e seguir para descoberta de conteúdo (próximo tópico);
-    - **SMB**: listar compartilhamentos e sessão nula (`smbclient -L`, `enum4linux`);
-    - **FTP**: testar login anônimo e listar;
-    - **SSH**: versão e métodos de autenticação (não é para forçar bruta aqui, é para mapear).
-
-    O método é **predizer → rodar → observar**: você prevê quais portas um alvo tipo Metasploitable abre, roda o scan, e confronta. A disciplina de **anotar cada comando e saída** num diretório por alvo é o que transforma recon em algo que entra no relatório. Tudo isso contra IPs do seu lab host-only ou `scanme.nmap.org` (alvo que o projeto nmap autoriza).
-  misconceptions:
-    - claim: Uma porta fechada e uma porta filtrada são a mesma coisa.
-      correction: Fechada responde RST (o host existe, nada escuta); filtrada fica em silêncio (um firewall descartou o pacote). A diferença muda a conclusão sobre o alvo.
-    - claim: Se o nmap diz porta 80 aberta, já sei que é um site Apache.
-      correction: A porta aberta só diz que algo escuta; é o -sV que lê o banner para identificar o serviço e a versão. Sem -sV você está adivinhando.
-    - claim: Scan mais agressivo é sempre melhor.
-      correction: -T5 e scans de versão em todas as portas geram muito ruído e falsos resultados em redes instáveis; o recon é escolher a sonda certa, não a mais barulhenta.
-  resources:
-    start: nmap-reference-guide
-    deeper: [owasp-wstg, vulnhub, overthewire-wargames]
-    videos: [hackersploit-nmap-intro-video]
-  exercise:
-    id: ex-nmap-prever-portas
-    title: Prever e confirmar portas de um alvo de lab
-    prediction: "Para o seu alvo (ex.: Metasploitable), liste 3-5 portas que você espera abertas e o serviço de cada uma, antes de rodar o nmap."
-    steps:
-      - "Rode um scan de descoberta rápido: `nmap -p- <alvo>` e anote as portas abertas."
-      - "Rode `nmap -sV -sC -p<portas> <alvo>` para versão e scripts nas portas abertas."
-      - Confronte com sua previsão e escolha UM serviço para enumerar mais a fundo.
-    checks:
-      - A lista de portas abertas observada bate (ou é explicada) contra a previsão.
-      - Para ao menos um serviço, há a versão identificada por -sV anotada.
-  experiment:
-    title: Open vs filtered vs closed, observado
-    steps:
-      - Escolha uma porta aberta, uma fechada e, se possível, uma filtrada (ative um firewall simples no alvo).
-      - "Rode `nmap -sS -p<as três> <alvo>` e observe o estado reportado de cada uma."
-      - "Repita com `-Pn` e `--reason` para ver POR QUE o nmap classificou cada porta."
-    observe:
-      - A resposta (SYN/ACK, RST ou silêncio) por trás de cada estado reportado.
-      - Como `--reason` expõe o mecanismo da classificação.
-  reflectionQuestions:
-    - Por que uma porta filtrada deixa o scan mais lento que uma fechada?
-    - O que o -sV faz que a simples descoberta de porta aberta não faz?
-    - Depois do recon, como você decide qual serviço atacar primeiro?
-  completionCriteria:
-    - Varre um alvo de lab e identifica portas abertas e versões de serviço com nmap.
-    - Explica a diferença entre open, closed e filtered pelo pacote de resposta.
-    - Enumera ao menos um serviço (HTTP/SMB/FTP/SSH) além do scan, com tudo anotado.
-  evidencePrompts:
-    - A saída anotada do nmap (portas + versões) com a previsão feita antes.
-    - A enumeração de um serviço e a justificativa do próximo passo escolhido.
-  firstAction: "Rode `nmap -sV scanme.nmap.org` (alvo autorizado pelo projeto nmap) e anote o serviço e a versão que o -sV reporta na porta 22."
-  kit:
-    - term: "`nmap -p- <alvo>`"
-      use: "Descobrir rápido todas as portas abertas antes de aprofundar."
-    - term: "`nmap -sV -sC -p<portas>`"
-      use: "Identificar serviço, versão e rodar scripts comuns nas portas abertas."
-    - term: "Estados open / closed / filtered"
-      use: "Ler a saída do nmap pelo pacote de resposta, não por adivinhação."
-    - term: "`smbclient -L` / `enum4linux` / login FTP anônimo"
-      use: "Enumerar SMB e FTP depois de achar a porta."
-    - term: "`--reason` e `-Pn`"
-      use: "Ver por que o nmap classificou cada porta e não pular hosts que não respondem a ping."
-    - term: "Diretório de anotação por alvo"
-      use: "Guardar cada comando e saída para o relatório e a reprodução."
-  deepDive:
-    - title: Nmap Scripting Engine (NSE)
-      why: Ao automatizar enumeração específica (vulners, smb-enum, http-enum) depois de dominar o scan manual.
-      resource: nmap-reference-guide
-    - title: UDP e a dificuldade de scan
-      why: Para entender por que serviços UDP (DNS, SNMP) são mais difíceis de varrer e enumerar que TCP.
-      resource: nmap-reference-guide
-    - title: Recon que vira relatório
-      why: Quando quiser estruturar as anotações de recon no formato que o relatório final da Seção F exige.
-      resource: owasp-wstg
-
-- id: web-content-discovery
-  stage: b-red-team
-  title: Descoberta de conteúdo e tecnologias web
-  status: authored
-  objective: Enumerar diretórios, arquivos e parâmetros ocultos de um app web de laboratório e identificar suas tecnologias, usando wordlists e ferramentas de fuzzing (ffuf/gobuster), entendendo o que cada código de status revela.
-  whyItMatters: "Boa parte da superfície de ataque web não está linkada na página: endpoints de admin, backups, APIs, arquivos de configuração. A descoberta de conteúdo é o recon da camada web, e ler os códigos de status corretamente é o que separa achar um painel escondido de só gerar ruído."
-  prerequisites: [recon-port-service-scanning, http-protocol]
-  related: [filesystem-permissions]
-  explanation: |
-    **Descoberta de conteúdo** é força bruta de caminhos: você tem uma **wordlist** de nomes prováveis (`admin`, `backup`, `config.php`, `.git`) e pede cada um ao servidor, classificando pela **resposta HTTP**. `ffuf -w lista -u http://alvo/FUZZ` troca `FUZZ` por cada palavra. A leitura é o ponto: **200** existe e respondeu, **301/302** redireciona (muitas vezes um diretório que quer a barra no fim), **403** existe mas é proibido (revela que o caminho existe!), **404** não existe. É por isso que um 403 é um achado: o servidor confirmou um recurso que não quer te mostrar.
-
-    O cuidado de mecanismo é o **falso positivo**: alguns apps respondem 200 para tudo (páginas "soft 404"). A defesa do testador é **calibrar** — filtrar por tamanho/linhas/palavras (`-fs`, `-fw`) ou medir a resposta de um caminho garantidamente inexistente e filtrar tudo igual a ela. Sem calibrar, a lista de "achados" é lixo.
-
-    **Fingerprint de tecnologia** é o outro eixo: headers (`Server`, `X-Powered-By`), cookies (`PHPSESSID`, `JSESSIONID`), caminhos (`/wp-content` = WordPress), e erros revelam a stack. Saber que é PHP/WordPress muda as próximas wordlists e as falhas prováveis.
-
-    O método é o mesmo: **predizer** quais caminhos um app PHP tipo DVWA provavelmente expõe, **rodar** o fuzzing calibrado, **observar** os status e separar sinal de ruído. Também vale enumerar **parâmetros** ocultos (`ffuf` em `?FUZZ=valor`) — a porta de entrada de muitas falhas da Seção C. Tudo contra o seu app local ou um alvo autorizado da plataforma; fuzzing contra terceiros sem autorização é abuso.
-  misconceptions:
-    - claim: 404 e 403 dizem a mesma coisa (não achei).
-      correction: 404 é "não existe"; 403 é "existe mas é proibido" — um achado, porque confirma o recurso. Vale investigar todo 403.
-    - claim: Quanto maior a wordlist, melhor a descoberta.
-      correction: Listas enormes sem calibrar geram ruído e carga; a qualidade da wordlist e o filtro de falso positivo importam mais que o tamanho.
-    - claim: Se não está linkado na página, o endpoint está seguro.
-      correction: Segurança por obscuridade não é controle de acesso; um endpoint não-linkado é achável por wordlist e precisa de autorização própria.
-  resources:
-    start: owasp-wstg
-    deeper: [portswigger-api-testing, dvwa, owasp-juice-shop]
-    videos: [hackersploit-nmap-intro-video]
-  exercise:
-    id: ex-ffuf-status-codes
-    title: Ler status codes num fuzzing calibrado
-    prediction: Antes de rodar, preveja qual status o seu app devolve para um caminho inexistente e como você vai filtrar falsos positivos.
-    steps:
-      - Suba um app local (DVWA/Juice Shop) e pegue o tamanho da resposta de um caminho garantidamente inexistente.
-      - "Rode `ffuf -w <wordlist> -u http://127.0.0.1:PORTA/FUZZ` e calibre com `-fs`/`-fw` para esconder o ruído."
-      - Investigue todo 200/301/403 restante e anote o que cada um é.
-    checks:
-      - Os falsos positivos (soft 404) foram filtrados pela calibração.
-      - Ao menos um recurso não-linkado (diretório, arquivo ou 403) foi descoberto e identificado.
-  experiment:
-    title: O 403 que confirma existência
-    steps:
-      - Crie no app um diretório protegido por permissão (403) e outro inexistente (404).
-      - Rode o fuzzing e compare as respostas dos dois.
-      - Faça o fingerprint da tecnologia pelos headers e cookies da resposta.
-    observe:
-      - Como o 403 revela a existência do recurso que o 404 esconde.
-      - Quais pistas de tecnologia (Server, cookies, caminhos) aparecem nos headers.
-  reflectionQuestions:
-    - Por que um 403 é um achado útil no recon web?
-    - O que a calibração de falso positivo resolve, e o que acontece sem ela?
-    - Como o fingerprint de tecnologia muda as próximas wordlists e as falhas que você vai procurar?
-  completionCriteria:
-    - Enumera diretórios/arquivos ocultos de um app local com fuzzing calibrado.
-    - Lê corretamente os status codes (200/301/403/404) e justifica cada achado.
-    - Identifica a stack de tecnologia do alvo pelos headers/cookies.
-  evidencePrompts:
-    - A saída do ffuf/gobuster calibrada, com os achados e o que é cada um.
-    - A identificação da tecnologia do alvo com as evidências (headers/cookies).
-  firstAction: "Pegue o tamanho (em bytes) da resposta de `http://127.0.0.1:PORTA/caminho-que-nao-existe-xyz` para usar como filtro de falso positivo no fuzzing."
-  kit:
-    - term: "`ffuf -w lista -u http://alvo/FUZZ`"
-      use: "Fazer força bruta de caminhos trocando FUZZ por cada palavra da wordlist."
-    - term: "Filtros `-fs`/`-fw`/`-fc`"
-      use: "Esconder falsos positivos calibrando por tamanho, palavras ou status."
-    - term: "Leitura de status (200/301/403/404)"
-      use: "Separar o que existe, o que redireciona e o que é proibido do que não existe."
-    - term: "Fingerprint por headers e cookies"
-      use: "Identificar a stack (Server, X-Powered-By, PHPSESSID) e ajustar o ataque."
-    - term: "Fuzzing de parâmetros (`?FUZZ=valor`)"
-      use: "Achar parâmetros ocultos que são entrada para outras falhas."
-    - term: "Wordlists dirigidas pela tecnologia"
-      use: "Usar listas de WordPress/PHP/Java conforme o fingerprint, não uma lista genérica."
-  deepDive:
-    - title: Recon de API e parâmetros
-      why: Ao estender a descoberta para endpoints de API e parâmetros ocultos (mass assignment), que não aparecem na navegação.
-      resource: portswigger-api-testing
-    - title: Vazamento de .git e backups
-      why: Quando um diretório `.git` ou um `.bak` expõe código-fonte e segredos — achados de alto impacto da descoberta.
-      resource: owasp-wstg
-    - title: Wordlists e sua origem
-      why: Para entender por que listas como as do SecLists refletem padrões reais e como escolher a certa por contexto.
-      resource: owasp-wstg
-
-# --- Seção C: Web ---------------------------------------------------------------
-
 - id: sql-injection
   stage: b-red-team
+  section: web
   title: Injeção de SQL
   status: authored
   objective: Encontrar e explorar uma injeção de SQL num app próprio em 127.0.0.1 (extrair dados que a tela não deveria mostrar) e então corrigir com prepared statements, provando a correção com um teste.
@@ -626,6 +622,7 @@
 
 - id: cross-site-scripting
   stage: b-red-team
+  section: web
   title: Cross-Site Scripting (XSS)
   status: authored
   objective: Reproduzir XSS refletido, armazenado e DOM num app próprio em 127.0.0.1, demonstrar o impacto (roubo de sessão em dado sintético) e corrigir com escape por contexto + CSP.
@@ -712,6 +709,7 @@
 
 - id: csrf
   stage: b-red-team
+  section: web
   title: Cross-Site Request Forgery (CSRF)
   status: authored
   objective: Reproduzir um CSRF contra um app próprio em 127.0.0.1 (forçar uma ação de mudança de estado usando a sessão da vítima) e corrigir com token anti-CSRF e cookies SameSite, provando que o ataque passa a falhar.
@@ -795,6 +793,7 @@
 
 - id: ssrf
   stage: b-red-team
+  section: web
   title: Server-Side Request Forgery (SSRF)
   status: authored
   objective: Explorar um SSRF num app próprio em 127.0.0.1 (fazer o servidor requisitar um alvo interno que o cliente não alcança) e corrigir com allowlist de destino, entendendo por que blocklist falha.
@@ -878,6 +877,7 @@
 
 - id: path-traversal-lfi
   stage: b-red-team
+  section: web
   title: Path traversal e Local File Inclusion
   status: authored
   objective: Ler arquivos fora do diretório pretendido via path traversal/LFI num app próprio em 127.0.0.1 e corrigir canonicalizando e confinando o caminho, provando que a fuga deixa de funcionar.
@@ -963,6 +963,7 @@
 
 - id: command-injection
   stage: b-red-team
+  section: web
   title: Injeção de comando de sistema
   status: authored
   objective: Explorar uma injeção de comando num app próprio em 127.0.0.1 (executar comandos do sistema a partir de uma entrada) e corrigir chamando o programa sem shell e com argumentos separados, provando que a injeção falha.
@@ -1046,6 +1047,7 @@
 
 - id: jwt-session-attacks
   stage: b-red-team
+  section: web
   title: Ataques a JWT e sessão
   status: authored
   objective: Explorar falhas de verificação em JWT num app próprio em 127.0.0.1 (alg none, segredo fraco, confusão de algoritmo) e corrigir exigindo assinatura e algoritmo corretos, entendendo o modelo de sessão por trás.
@@ -1130,6 +1132,7 @@
 
 - id: api-and-business-logic
   stage: b-red-team
+  section: web
   title: Segurança de API e falhas de lógica de negócio
   status: authored
   objective: Testar uma API própria em 127.0.0.1 contra o OWASP API Top 10 (foco em BOLA/BFLA e consumo irrestrito) e explorar uma falha de lógica de negócio, incluindo uma race condition, corrigindo cada uma.
@@ -1211,10 +1214,9 @@
       why: Quando a mesma autorização por objeto some entre resolvers de GraphQL ou endpoints internos.
       resource: wstg-api-bola
 
-# --- Seção D: Rede e sistemas ---------------------------------------------------
-
 - id: password-cracking
   stage: b-red-team
+  section: network-systems
   title: Cracking de hashes de senha (no próprio lab)
   status: authored
   objective: Crackear hashes de senha SINTÉTICOS no próprio lab com hashcat/john, medindo como salt e KDFs lentas (bcrypt/scrypt/argon2) mudam o custo, e explicando a defesa de armazenamento.
@@ -1301,6 +1303,7 @@
 
 - id: linux-privilege-escalation
   stage: b-red-team
+  section: network-systems
   title: Escalada de privilégio no Linux
   status: authored
   objective: A partir de um usuário sem privilégio numa VM/container próprio, escalar para root explorando SUID, sudo, cron e capabilities mal configurados, e então corrigir cada configuração, entendendo o mecanismo de cada uma.
@@ -1387,6 +1390,7 @@
 
 - id: windows-privilege-escalation-ad
   stage: b-red-team
+  section: network-systems
   title: Escalada no Windows e conceitos de Active Directory
   status: authored
   objective: Numa VM Windows de lab, enumerar vias de escalada (serviços mal configurados, permissões fracas) e entender os mecanismos de ataque a Active Directory (Kerberoasting, AS-REP roasting) como conceito, sempre ligando ao que fica detectável.
@@ -1472,10 +1476,9 @@
       why: Quando a defesa de Kerberoasting é essencialmente a resistência ao cracking do tópico anterior.
       resource: hashcat-wiki
 
-# --- Seção E: Exploração binária introdutória -----------------------------------
-
 - id: stack-buffer-overflow
   stage: b-red-team
+  section: binary-exploitation
   title: Estouro de buffer na pilha (introdução)
   status: authored
   objective: Num programa C PRÓPRIO compilado sem proteções, provocar um stack buffer overflow, entender como ele sobrescreve o endereço de retorno e desvia a execução, e depois observar como canary, NX, ASLR e PIE quebram a exploração.
@@ -1564,10 +1567,9 @@
       why: Quando a corrupção acontece no heap (metadados do alocador) em vez da pilha.
       resource: pwn-college-platform
 
-# --- Seção F: Fechamento --------------------------------------------------------
-
 - id: pentest-report
   stage: b-red-team
+  section: wrap-up
   title: Escrever o relatório de pentest
   status: authored
   objective: Escrever um relatório de pentest de uma máquina de laboratório, com achados estruturados (descrição, impacto, reprodução passo a passo, severidade, correção) e um resumo executivo, provando que cada achado é reproduzível a partir das anotações.
