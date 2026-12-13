@@ -48,7 +48,7 @@
     {
       "id": "bancos",
       "title": "Bancos de dados",
-      "summary": "Modelagem, SQL, transações, índices e planos de execução.",
+      "summary": "Modele os dados e investigue como o banco executa consultas e mantém consistência com transações, índices e locks.",
       "stages": ["s10-data-modeling-sql", "s11-database-internals"],
       "entry": "relational-modeling-constraints",
       "essentials": ["joins-aggregation", "transactions-basics", "indexes", "query-plans", "isolation-locks"],
@@ -59,7 +59,7 @@
     {
       "id": "engenharia",
       "title": "Engenharia de software e segurança",
-      "summary": "Requisitos, testes, refatoração, arquitetura, CI e segurança defensiva.",
+      "summary": "Transforme uma necessidade em requisito verificável. Projete, teste e evolua software com refatoração, CI e segurança defensiva.",
       "stages": ["s12-software-engineering", "s14-security"],
       "entry": "requirements-modularity",
       "essentials": ["interfaces-testing", "refactoring", "architecture-ci", "authentication-sessions", "authorization", "secrets-threat-modeling"],
@@ -70,7 +70,7 @@
     {
       "id": "distribuidos",
       "title": "Sistemas distribuídos e operação",
-      "summary": "Falha parcial, consistência, observabilidade, deploy e rollback.",
+      "summary": "Entenda falhas parciais e consistência. Aplique esse conhecimento para observar, publicar e recuperar um sistema em operação.",
       "stages": ["s13-distributed-systems", "s15-observability-performance", "s16-infra-applied-ai"],
       "entry": "partial-failure-retries",
       "essentials": ["idempotency", "queues-delivery-semantics", "consistency-models", "logs-metrics-traces", "containers-deployment", "health-checks-rollback"],

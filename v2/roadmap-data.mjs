@@ -137,7 +137,7 @@ export const roadmap = [
   {
     "id": "bancos",
     "title": "Bancos de dados",
-    "summary": "Modelagem, SQL, transações, índices e planos de execução.",
+    "summary": "Modele os dados e investigue como o banco executa consultas e mantém consistência com transações, índices e locks.",
     "entry": "relational-modeling-constraints",
     "reading": "postgres-tutorial-sql-language",
     "readingLabel": "PostgreSQL · Tutorial SQL",
@@ -163,7 +163,7 @@ export const roadmap = [
   {
     "id": "engenharia",
     "title": "Engenharia de software e segurança",
-    "summary": "Requisitos, testes, refatoração, arquitetura, CI e segurança defensiva.",
+    "summary": "Transforme uma necessidade em requisito verificável. Projete, teste e evolua software com refatoração, CI e segurança defensiva.",
     "entry": "requirements-modularity",
     "reading": "engsoftmoderna-cap8-testes",
     "readingLabel": "Engenharia de Software Moderna · Testes",
@@ -191,7 +191,7 @@ export const roadmap = [
   {
     "id": "distribuidos",
     "title": "Sistemas distribuídos e operação",
-    "summary": "Falha parcial, consistência, observabilidade, deploy e rollback.",
+    "summary": "Entenda falhas parciais e consistência. Aplique esse conhecimento para observar, publicar e recuperar um sistema em operação.",
     "entry": "partial-failure-retries",
     "reading": "ddia-2e",
     "readingLabel": "Designing Data-Intensive Applications",
