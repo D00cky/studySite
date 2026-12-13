@@ -53,7 +53,7 @@ def build():
     for group in plan["roadmap"] + plan["electives"]:
         group["topics"] = [topic for stage in group.pop("stages") for topic in buckets[stage]]
         assigned.extend(group["topics"])
-        if "entry" in group and not {group["entry"], *group["essentials"]} <= set(group["topics"]):
+        if "entry" in group and not {group["entry"], *group.get("essentials", [])} <= set(group["topics"]):
             raise ValueError(f'Tópico destacado fora do bloco {group["title"]}')
     if sorted(assigned) != sorted(topics):
         raise ValueError("Cada tópico do acervo deve pertencer a um único bloco.")

@@ -223,6 +223,7 @@ export const roadmap = [
 export const electives = [
   {
     "id": "backend-java",
+    "entry": "java-fundamentals",
     "title": "Backend com Java e PostgreSQL",
     "topics": [
       "java-fundamentals",
@@ -233,6 +234,7 @@ export const electives = [
   },
   {
     "id": "frontend",
+    "entry": "semantic-html-accessibility",
     "title": "Frontend",
     "topics": [
       "semantic-html-accessibility",
@@ -244,6 +246,7 @@ export const electives = [
   },
   {
     "id": "linguagens",
+    "entry": "tokenizing-parsing",
     "title": "Linguagens e interpretadores",
     "topics": [
       "tokenizing-parsing",
@@ -253,6 +256,7 @@ export const electives = [
   },
   {
     "id": "sistemas",
+    "entry": "memory-allocators",
     "title": "Programação de sistemas",
     "topics": [
       "systems-io-performance",

@@ -81,10 +81,10 @@
     }
   ],
   "electives": [
-    { "id": "backend-java", "title": "Backend com Java e PostgreSQL", "stages": ["b-backend-java"] },
-    { "id": "frontend", "title": "Frontend", "stages": ["b-frontend"] },
-    { "id": "linguagens", "title": "Linguagens e interpretadores", "stages": ["b-interpreters"] },
-    { "id": "sistemas", "title": "Programação de sistemas", "stages": ["b-systems"] }
+    { "id": "backend-java", "entry": "java-fundamentals", "title": "Backend com Java e PostgreSQL", "stages": ["b-backend-java"] },
+    { "id": "frontend", "entry": "semantic-html-accessibility", "title": "Frontend", "stages": ["b-frontend"] },
+    { "id": "linguagens", "entry": "tokenizing-parsing", "title": "Linguagens e interpretadores", "stages": ["b-interpreters"] },
+    { "id": "sistemas", "entry": "memory-allocators", "title": "Programação de sistemas", "stages": ["b-systems"] }
   ],
   "supplements": [
     { "title": "Matemática de base e cálculo", "summary": "Pré-cálculo e a sequência de cálculo do currículo da OSSU.", "url": "https://cs.ossu.dev/#core-math" },

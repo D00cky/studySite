@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { organizeTopics } from "../roadmap-graph.mjs";
+import { organizeAreas, organizeTopics } from "../roadmap-graph.mjs";
 import { roadmap, electives, catalog } from "../roadmap-data.mjs";
 
 test("tópicos independentes ficam na mesma linha de precedência do mapa", () => {
@@ -29,4 +29,16 @@ test("todos os tópicos do acervo têm grafo, destinos válidos e pré-requisito
 test("dependências redundantes ficam na lista de requisitos sem duplicar caminhos no desenho", () => {
   const graph = organizeTopics(["a", "b", "c"], { a: [], b: ["a"], c: ["a", "b"] });
   assert.deepEqual(graph.edges, [{ from: "a", to: "b" }, { from: "b", to: "c" }]);
+});
+
+test("o mapa único deriva as conexões do tópico de entrada de cada área", () => {
+  const blocks = [...roadmap, ...electives];
+  const map = organizeAreas(blocks, catalog.prerequisites);
+  assert.deepEqual(map.levels.flat().sort(), blocks.map(({ id }) => id).sort());
+  assert.ok(map.levels.some((level) => level.includes("memoria") && level.includes("frontend")));
+  assert.ok(map.levels.some((level) => level.includes("algoritmos") && level.includes("redes")));
+  assert.ok(map.levels.some((level) => level.includes("bancos") && level.includes("engenharia")));
+  assert.ok(map.parents.distribuidos.includes("redes"));
+  assert.ok(!map.parents.distribuidos.includes("bancos"));
+  assert.ok(map.parents.sistemas.includes("memoria"));
 });

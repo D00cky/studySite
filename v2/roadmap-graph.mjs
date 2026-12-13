@@ -33,14 +33,25 @@ export function organizeTopics(topics, prerequisites) {
   return { levels, edges, external };
 }
 
+export function organizeAreas(blocks, prerequisites) {
+  const areasByTopic = new Map(blocks.flatMap(({ id, topics }) => topics.map((topic) => [topic, id])));
+  const parents = Object.fromEntries(blocks.map(({ id, entry }) => [
+    id, [...new Set(prerequisites[entry].map((topic) => areasByTopic.get(topic)).filter((area) => area && area !== id))],
+  ]));
+  return { ...organizeTopics(blocks.map(({ id }) => id), parents), parents };
+}
+
 export function mountConnections(chart, graph) {
-  const svg = chart.querySelector("svg");
+  const svg = chart.querySelector(":scope > svg");
   const wires = svg.querySelector("g");
-  const nodes = new Map([...chart.querySelectorAll("[data-topic]")].map((node) => [node.dataset.topic, node]));
+  const marker = svg.querySelector("marker").id;
+  const entries = [...chart.querySelectorAll("[data-node]")].filter((node) => node.closest("[data-chart]") === chart);
+  const nodes = new Map(entries.map((node) => [node.dataset.node, node]));
   const order = new Map(graph.levels.flatMap((level, index) => level.map((id) => [id, index])));
   const neighbors = new Map([...nodes.keys()].map((topic) => [topic, new Set()]));
   const paths = graph.edges.map((edge) => {
     const path = document.createElementNS(svg.namespaceURI, "path");
+    path.setAttribute("marker-end", `url(#${marker})`);
     wires.append(path);
     neighbors.get(edge.from).add(edge.to);
     neighbors.get(edge.to).add(edge.from);
@@ -60,6 +71,7 @@ export function mountConnections(chart, graph) {
 
   function draw() {
     const bounds = chart.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
     svg.setAttribute("viewBox", `0 0 ${bounds.width} ${bounds.height}`);
     const metrics = new Map([...nodes].map(([id, node]) => {
       const rect = node.getBoundingClientRect();
@@ -75,7 +87,8 @@ export function mountConnections(chart, graph) {
       const start = metrics.get(from);
       const end = metrics.get(to);
       const finish = end.top - 4;
-      if (order.get(to) === order.get(from) + 1) {
+      const expandedLevel = chart.classList.contains("area-map") && finish - start.bottom > 100;
+      if (order.get(to) === order.get(from) + 1 && !expandedLevel) {
         const middle = (start.bottom + finish) / 2;
         path.setAttribute("d", `M ${start.x} ${start.bottom} C ${start.x} ${middle} ${end.x} ${middle} ${end.x} ${finish}`);
       } else {
@@ -96,5 +109,5 @@ export function mountConnections(chart, graph) {
   const observer = new ResizeObserver(draw);
   observer.observe(chart);
   draw();
-  return () => observer.disconnect();
+
 }
