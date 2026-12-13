@@ -2,14 +2,14 @@ import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useContinue, useMyProgress, useRoadmap } from '../../api/queries'
 import type { ProgressStatus, Stage, TopicSummary } from '../../api/types'
-import { Select, TextField } from '../../components/Field'
+import { TextField } from '../../components/Field'
 import { ErrorMessage, Loading } from '../../components/Status'
 import { ProgressTag } from '../../components/ProgressTag'
 import { useT } from '../../i18n'
-import { stageTitle } from '../../lib/stageTitle'
 import { matches } from '../../lib/text'
+import { useMediaQuery } from '../../lib/useMediaQuery'
+import { currentStageId as findCurrentStage } from './currentStage'
 import { RoadmapGraph } from './RoadmapGraph'
-import { RoadmapList } from './RoadmapList'
 import { RoadmapTrail } from './RoadmapTrail'
 import { TopicDrawer } from './TopicDrawer'
 
@@ -22,9 +22,9 @@ export function RoadmapPage() {
   const { data: progress = {} } = useMyProgress()
   const [params, setParams] = useSearchParams()
   const { data: continueView } = useContinue()
-  // Lista é a visão primária (CLAUDE.md); Trilha e Grafo ficam na URL.
-  const visao = params.get('visao')
-  const view = visao === 'grafo' ? 'graph' : visao === 'trilha' ? 'trail' : 'list'
+  // A Trilha é a visão primária (sem parâmetro); só ?visao=grafo troca. URLs antigas
+  // (?visao=lista, ?visao=trilha) continuam abrindo a Trilha.
+  const view = params.get('visao') === 'grafo' ? 'graph' : 'trail'
   const nextTopicId = continueView?.suggestedTopic?.topicId ?? continueView?.nextAction.topicId
   // Tópico aberto no painel e o botão que o abriu (recebe o foco de volta).
   const [opened, setOpened] = useState<{ id: string; trigger: HTMLElement } | null>(null)
@@ -33,8 +33,7 @@ export function RoadmapPage() {
   // O foco volta ao gatilho no próprio drawer, depois que o fundo deixa de ser inerte.
   const closeDrawer = useCallback(() => setOpened(null), [])
   const [query, setQuery] = useState('')
-  const [selectedStage, setStageId] = useState('')
-  const [authoredOnly, setAuthoredOnly] = useState(false)
+  const wide = useMediaQuery('(min-width: 56rem)')
 
   const areas = useMemo(() => data?.areas ?? [], [data])
   // Filtro de área na URL (?area=cyber); id desconhecido vale como "todas".
@@ -42,31 +41,17 @@ export function RoadmapPage() {
   const areaId = areas.some((a) => a.id === areaParam) ? areaParam : ''
   const sortedStages = useMemo<Stage[]>(() => [...(data?.stages ?? [])].sort((a, b) => a.order - b.order), [data])
   const areaStages = useMemo(() => sortedStages.filter((s) => !areaId || s.area === areaId), [sortedStages, areaId])
-  // Etapa escolhida fora da área escolhida não filtra nada (o seletor volta a "Todas").
-  const stageId = areaStages.some((s) => s.id === selectedStage) ? selectedStage : ''
 
+  const searching = query.trim() !== ''
   const visible = useMemo<TopicSummary[]>(() => {
     const inArea = new Set(areaStages.map((s) => s.id))
-    return (data?.topics ?? []).filter(
-      (topic) =>
-        inArea.has(topic.stage) &&
-        (!stageId || topic.stage === stageId) &&
-        (!authoredOnly || topic.status === 'authored') &&
-        matches(query, topic.title, topic.objective, topic.id),
-    )
-  }, [data, areaStages, query, stageId, authoredOnly])
+    return (data?.topics ?? []).filter((topic) => inArea.has(topic.stage) && matches(query, topic.title, topic.objective, topic.id))
+  }, [data, areaStages, query])
 
-  const filtering = query.trim() !== '' || stageId !== '' || authoredOnly
-
-  // Etapa atual: a do tópico "Próximo"; sem sugestão, a primeira do tronco com algo por demonstrar.
-  const currentStageId = useMemo(() => {
-    const all = data?.topics ?? []
-    const fromNext = all.find((topic) => topic.id === nextTopicId)?.stage
-    if (fromNext) return fromNext
-    return sortedStages.find(
-      (s) => s.kind === 'core' && all.some((topic) => topic.stage === s.id && progress[topic.id]?.status !== 'demonstrated'),
-    )?.id
-  }, [data, nextTopicId, sortedStages, progress])
+  const currentStageId = useMemo(
+    () => findCurrentStage(sortedStages, data?.topics ?? [], progress, nextTopicId),
+    [data, sortedStages, progress, nextTopicId],
+  )
 
   function setArea(next: string) {
     const p = new URLSearchParams(params)
@@ -75,10 +60,9 @@ export function RoadmapPage() {
     setParams(p, { replace: true })
   }
 
-  function setView(next: 'trail' | 'list' | 'graph') {
+  function setView(next: 'trail' | 'graph') {
     const p = new URLSearchParams(params)
     if (next === 'graph') p.set('visao', 'grafo')
-    else if (next === 'trail') p.set('visao', 'trilha')
     else p.delete('visao')
     setParams(p, { replace: true })
   }
@@ -89,60 +73,14 @@ export function RoadmapPage() {
         <p className="eyebrow">{t('roadmap.eyebrow')}</p>
         <h1>{t('roadmap.title')}</h1>
         <p className="prose">{t('roadmap.intro')}</p>
-        <ul className="legend" aria-label={t('roadmap.legend')}>
-          {PROGRESS_ORDER.map((status) => (
-            <li key={status}>
-              <ProgressTag status={status} />
-            </li>
-          ))}
-          <li>
-            <span className="tag">{t('roadmap.plannedLesson')}</span>
-          </li>
-          <li>
-            <span className="next-marker" aria-hidden="true">
-              {t('roadmap.next')}
-            </span>
-            {t('roadmap.nextSuggested')}
-          </li>
-        </ul>
       </header>
       {isPending && <Loading />}
       <ErrorMessage error={error} />
       {data && (
         <>
-          <div className="filters">
-            <TextField
-              label={t('roadmap.filters.search')}
-              type="search"
-              prefix="❯"
-              placeholder={t('roadmap.filters.searchPlaceholder')}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            <Select label={t('roadmap.filters.area')} value={areaId} onChange={(e) => setArea(e.target.value)}>
-              <option value="">{t('roadmap.filters.allAreas')}</option>
-              {areas.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.title}
-                </option>
-              ))}
-            </Select>
-            <Select label={t('roadmap.filters.stage')} value={stageId} onChange={(e) => setStageId(e.target.value)}>
-              <option value="">{t('roadmap.filters.allStages')}</option>
-              {areaStages.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.kind === 'core' ? `${s.order}. ${s.title}` : stageTitle(s)}
-                </option>
-              ))}
-            </Select>
-            <label className="choice">
-              <input type="checkbox" checked={authoredOnly} onChange={(e) => setAuthoredOnly(e.target.checked)} />
-              <span>{t('roadmap.filters.authoredOnly')}</span>
-            </label>
+          {/* Barra compacta: visão, área, busca e a legenda sob demanda. */}
+          <div className="roadmap-toolbar">
             <div className="segmented" role="group" aria-label={t('roadmap.filters.view')}>
-              <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>
-                {t('roadmap.filters.list')}
-              </button>
               <button type="button" aria-pressed={view === 'trail'} onClick={() => setView('trail')}>
                 {t('roadmap.filters.trail')}
               </button>
@@ -150,32 +88,74 @@ export function RoadmapPage() {
                 {t('roadmap.filters.graph')}
               </button>
             </div>
+            {/* Filtro, não troca de painel: botões de alternância, não role="tab". */}
+            <div className="area-tabs" role="group" aria-label={t('roadmap.filters.area')}>
+              <button type="button" aria-pressed={areaId === ''} onClick={() => setArea('')}>
+                {t('roadmap.filters.allAreas')}
+              </button>
+              {areas.map((a) => (
+                <button key={a.id} type="button" className={`area-${a.id}`} aria-pressed={areaId === a.id} onClick={() => setArea(a.id)}>
+                  <span className="area-dot" aria-hidden="true" />
+                  {a.title}
+                </button>
+              ))}
+            </div>
+            <div className="roadmap-search">
+              <TextField
+                label={t('roadmap.filters.search')}
+                type="search"
+                placeholder={t('roadmap.filters.searchPlaceholder')}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+            <details className="legend-details">
+              <summary>{t('roadmap.legendTitle')}</summary>
+              <ul className="legend" aria-label={t('roadmap.legend')}>
+                {PROGRESS_ORDER.map((status) => (
+                  <li key={status}>
+                    <ProgressTag status={status} />
+                  </li>
+                ))}
+                <li>
+                  <span className="tag">{t('roadmap.plannedLesson')}</span>
+                </li>
+                <li>
+                  <span className="next-marker" aria-hidden="true">
+                    {t('roadmap.next')}
+                  </span>
+                  {t('roadmap.nextSuggested')}
+                </li>
+              </ul>
+              <p className="muted small legend-note">{t('roadmap.legendNote')}</p>
+            </details>
           </div>
-          <p role="status" className="muted small">
-            {t('roadmap.topicCount', { count: visible.length })}
+          {/* A região viva existe sempre; o texto só aparece com busca ativa, para não virar ruído. */}
+          <p role="status" className="muted small roadmap-count">
+            {searching ? t('roadmap.topicsFound', { count: visible.length }) : ''}
           </p>
           {view === 'trail' && (
             <RoadmapTrail
-              areas={areas}
-              stages={sortedStages}
-              topics={visible}
-              progress={progress}
-              nextTopicId={nextTopicId}
-              selectedId={selected}
-              onSelect={select}
-            />
-          )}
-          {view === 'list' && (
-            <RoadmapList
+              // Remonta ao entrar e sair da busca: o que foi aberto/fechado vale por modo.
+              key={searching ? 'busca' : 'trilha'}
+              searching={searching}
               areas={areas}
               stages={sortedStages}
               topics={visible}
               progress={progress}
               nextTopicId={nextTopicId}
               currentStageId={currentStageId}
-              expandAll={filtering}
+              selectedId={selected}
               onSelect={select}
             />
+          )}
+          {view === 'graph' && !wide && (
+            <div className="callout callout-info graph-narrow">
+              <p>{t('roadmap.graph.narrow')}</p>
+              <button type="button" className="button-secondary" onClick={() => setView('trail')}>
+                {t('roadmap.graph.seeTrail')}
+              </button>
+            </div>
           )}
           {view === 'graph' && (
             <RoadmapGraph

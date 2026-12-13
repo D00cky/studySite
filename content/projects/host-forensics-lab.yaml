@@ -1,0 +1,103 @@
+- id: host-forensics-lab
+  title: Triagem forense de uma VM própria com linha do tempo e relatório
+  status: authored
+  cumulative: false
+  topics: [host-triage-timeline, memory-forensics, malware-triage-yara, incident-response-basics, incident-reporting-playbooks]
+  question: Num incidente simulado na sua própria VM, como coletar evidências na ordem de volatilidade, analisar memória e disco, procurar o artefato com YARA, montar uma linha do tempo em UTC e entregar um relatório que outra pessoa consiga verificar pelos hashes?
+  prerequisites: [host-triage-timeline]
+  minimalVersion: |
+    Duas VMs de lab: a **vítima** e a **estação de análise**. Um script de cenário, escrito por você e rodado
+    como root só na vítima, planta um "incidente" inofensivo e com gabarito: uma conta local com grupo
+    privilegiado, um timer do systemd que roda a cada minuto um script em `/tmp` com uma string marcante e
+    tenta uma conexão a um servidor do lab, uma chave extra em authorized_keys de uma conta de teste, um
+    arquivo com timestomping e o arquivo de teste EICAR numa pasta. Depois, um **coletor** em Python (biblioteca
+    padrão) roda na vítima na ordem de volatilidade, grava tudo na estação de análise, registra cada comando
+    com horário UTC e calcula sha256 de cada saída. Na estação, você analisa a memória com o Volatility 3,
+    monta a linha do tempo, varre com YARA e escreve o relatório do incidente com cadeia de custódia. Nada
+    do cenário usa malware real ou sai da rede do lab.
+  extensions:
+    - Usar o Plaso para gerar uma super timeline juntando sistema de arquivos e logs, e comparar com a sua linha do tempo.
+    - Repetir o cenário numa VM Windows com Sysmon e reconstruir a mesma história com Event IDs e ProcessGuid.
+    - Transformar os achados em regras (uma Sigma para a conta privilegiada, uma YARA para o script) e um bundle STIX com os indicadores.
+    - Rodar o coletor a partir de mídia somente leitura (ISO montada) com binários estáticos e medir o que muda na vítima.
+    - Pedir a uma colega para rodar uma variação do cenário sem contar qual, e investigar às cegas.
+  constraints:
+    - O cenário roda só na VM de lab, com snapshot antes; nada de malware real (o único "malware" é o arquivo de teste EICAR e o seu script).
+    - Coletor em Python 3 com a biblioteca padrão (subprocess, hashlib, datetime, pathlib, json); a saída vai para fora da vítima.
+    - Cada evidência tem entrada no registro de cadeia de custódia (o que, de onde, quem, quando em UTC, sha256, onde está).
+    - A memória é adquirida antes do disco, e a imagem de memória tem hash calculado na estação de análise.
+    - Todo IP de exemplo e de relatório vem da RFC 5737 ou da rede do lab; domínios terminam em .example.
+    - Relatórios são marcados como treino e com TLP.
+  milestones:
+    - id: m0-redigitar
+      title: Redigitar a referência
+      description: "Redigitar à mão o plugin de exemplo da página \"How to Write a Simple Plugin\" do Volatility 3 (as quatro seções: herdar de PluginInterface, requisitos, run e o gerador) e o exemplo de `hashlib.file_digest` da documentação do Python. Evidência: commits incrementais, um comentário \"o que faz / por quê\" em cada bloco (get_requirements, TreeGrid, _generator; leitura em blocos para o hash) e um erro provocado registrado com a saída real (por exemplo, abrir o arquivo em modo texto em vez de binário no file_digest)."
+      minutes: 50
+    - id: m1-cenario
+      title: Cenário com gabarito
+      description: "Escrever `cenario.sh`, tirar snapshot, rodar na vítima e anotar o gabarito com horário UTC de cada ação. O script também sobe o processo do timer e deixa o EICAR numa pasta de usuário."
+      minutes: 45
+    - id: m2-coletor
+      title: Coletor na ordem de volatilidade
+      description: "Coletor que adquire a memória com o AVML e depois coleta processos, conexões, binários apagados, logins, timers e cron, chaves SSH, arquivos modificados no período e trechos do journal e do audit.log, enviando cada saída para a estação de análise com diário em UTC e sha256. Testes de unidade para o diário e o cálculo de hash."
+      minutes: 75
+    - id: m3-memoria
+      title: Análise de memória
+      description: "Na estação, conferir o hash da imagem, obter o ISF do kernel exato (banners) e rodar linux.pslist, linux.pstree, linux.bash e linux.ip.Addr. Comparar com a coleta ao vivo e achar o processo do timer e os comandos do cenário."
+      minutes: 60
+    - id: m4-disco-yara
+      title: Linha do tempo de disco e varredura YARA
+      description: "Gerar a linha do tempo dos arquivos tocados no período (find com -printf ou fls + mactime numa imagem do disco da vítima), achar o timestomping pelo ctime, e varrer a vítima coletada com uma regra YARA para a string marcante do script e outra para o EICAR, medindo falso positivo em /usr/bin."
+      minutes: 60
+    - id: m5-relatorio
+      title: Relatório do incidente e playbook
+      description: "Linha do tempo única em UTC juntando memória, disco, journal e auditd; relatório blameless (resumo, impacto, linha do tempo, causa raiz e contribuintes, o que funcionou, ações com dono e prazo), registro de cadeia de custódia, TLP, e o playbook \"conta local criada com grupo privilegiado\" revisado com o que a investigação ensinou."
+      minutes: 60
+  edgeCases:
+    - Relógio da vítima diferente do da estação (VM restaurada de snapshot antes do NTP sincronizar).
+    - Processo do timer que termina entre a coleta ao vivo e a aquisição de memória.
+    - Arquivo com timestomping em sistema de arquivos com montagem relatime, em que o atime engana.
+    - Sem ISF pronto para o kernel da vítima (precisa gerar com dwarf2json ou trocar de kernel).
+    - Saída de um comando de coleta grande demais ou com erro, que não pode derrubar o resto da coleta.
+  failureExperiments:
+    - Coletar o disco antes da memória e mostrar o que se perdeu (processo encerrado, conexão fechada).
+    - Gravar a saída da coleta no próprio disco da vítima e mostrar os arquivos novos aparecendo na linha do tempo.
+    - Rodar o Volatility com o ISF de outro kernel e registrar a falha.
+    - Alterar um byte de uma evidência e mostrar o sha256 do registro de custódia não batendo.
+    - Montar a linha do tempo sem normalizar fusos e mostrar a sequência invertida.
+  tools: [python3, hashlib, avml, volatility3, sleuthkit, yara, auditd, journalctl, sha256sum, stat]
+  acceptanceCriteria:
+    - O coletor roda na ordem de volatilidade, grava fora da vítima e produz diário em UTC e hashes verificáveis.
+    - A análise acha todos os artefatos do gabarito, cada um com a evidência e a fonte que o revelou.
+    - A linha do tempo em UTC junta memória, disco e logs e mostra o timestomping.
+    - As regras YARA acham o script e o EICAR sem falso positivo em /usr/bin.
+    - O relatório tem cadeia de custódia completa, TLP, ações com dono e prazo e o playbook revisado.
+  evidence:
+    - Link do repositório com cenário, coletor, testes, regras YARA e README.
+    - Diário de coleta, arquivo de hashes e registro de cadeia de custódia.
+    - Saídas do Volatility e a linha do tempo final.
+    - Relatório do incidente e playbook revisado, marcados como treino.
+  reviewQuestions:
+    - Que evidência do seu cenário só existia na memória, e o que o relatório perderia sem ela?
+    - Como outra pessoa verificaria que as evidências não mudaram desde a coleta?
+    - Que comando do coletor mais alterou a vítima, e como você mediu?
+    - Que ação do relatório teria encurtado mais o tempo até detectar este incidente?
+  practice:
+    guidance: >-
+      Antes do marco 1, redigite à mão (sem colar), num diretório novo, o plugin de exemplo da página "How to
+      Write a Simple Plugin" do Volatility 3 e o exemplo de `hashlib.file_digest` da documentação do Python.
+      Anote o papel de cada método do plugin (requisitos, run, gerador) e por que o hash lê o arquivo em
+      blocos. Quebre de propósito: remova um requisito do plugin, faça o gerador devolver colunas a mais,
+      abra o arquivo do hash em modo texto. Modifique o plugin para filtrar por nome de processo em vez de PID
+      e, dias depois, reescreva de memória a função de hash do coletor antes de começar o marco 2.
+    references:
+      - title: "How to Write a Simple Plugin"
+        author: Volatility Foundation
+        url: https://volatility3.readthedocs.io/en/latest/simple-plugin.html
+        language: Python
+        license: "Volatility Software License 1.0 (LICENSE.txt do repositório volatility3)"
+      - title: "hashlib — Secure hashes and message digests"
+        author: Python Software Foundation
+        url: https://docs.python.org/3/library/hashlib.html
+        language: Python
+        license: "PSF License Version 2 e Zero-Clause BSD (código da documentação, a partir do Python 3.8.6)"

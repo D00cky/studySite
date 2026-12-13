@@ -1056,14 +1056,14 @@
   formats: [ctf, labs]
   access: free-enrollment
   stages: [s01-tools, s04-memory-runtime, s07-operating-systems, s14-security, b-red-team]
-  topics: [terminal-shell, filesystem-permissions, processes-streams-exit-codes, memory-debugging, c-strings, processes-syscalls, signals, authentication-sessions, authorization, input-validation, secrets-threat-modeling]
+  topics: [terminal-shell, filesystem-permissions, processes-streams-exit-codes, memory-debugging, c-strings, processes-syscalls, signals, authentication-sessions, authorization, input-validation, secrets-threat-modeling, stack-buffer-overflow, linux-privilege-escalation]
   units:
     - title: Linux Luminarium
       topics: [terminal-shell, filesystem-permissions, processes-streams-exit-codes]
     - title: Program Security
-      topics: [memory-debugging, c-strings]
+      topics: [memory-debugging, c-strings, stack-buffer-overflow]
     - title: System Security
-      topics: [processes-syscalls, signals]
+      topics: [processes-syscalls, signals, linux-privilege-escalation]
   why: Desafios graduados num workspace real, do shell à exploração de memória; é o currículo de segurança da ASU aberto a todos.
   caveat: 'A página diz "open, for free, to participation for interested people around the world"; exige registro. Há dojos em francês.'
   verification:
@@ -1080,8 +1080,33 @@
   formats: [notes, video, labs]
   access: open
   stages: [s14-security, s09-networking, s10-data-modeling-sql, b-red-team]
-  topics: [input-validation, authentication-sessions, authorization, secrets-threat-modeling, http-protocol, joins-aggregation, broken-access-control-idor, auth-attacks-lab]
-  why: Labs interativos de SQLi, XSS, CSRF e controle de acesso, em que você explora a falha num alvo real.
+  topics: [input-validation, authentication-sessions, authorization, secrets-threat-modeling, http-protocol, joins-aggregation, broken-access-control-idor, auth-attacks-lab, sql-injection, cross-site-scripting, csrf, ssrf, path-traversal-lfi, command-injection, jwt-session-attacks, api-and-business-logic]
+  units:
+    - title: "SQL injection"
+      url: https://portswigger.net/web-security/sql-injection
+      topics: [sql-injection]
+    - title: "Cross-site scripting"
+      url: https://portswigger.net/web-security/cross-site-scripting
+      topics: [cross-site-scripting]
+    - title: "CSRF"
+      url: https://portswigger.net/web-security/csrf
+      topics: [csrf]
+    - title: "SSRF"
+      url: https://portswigger.net/web-security/ssrf
+      topics: [ssrf]
+    - title: "Path traversal"
+      url: https://portswigger.net/web-security/file-path-traversal
+      topics: [path-traversal-lfi]
+    - title: "OS command injection"
+      url: https://portswigger.net/web-security/os-command-injection
+      topics: [command-injection]
+    - title: "JWT attacks"
+      url: https://portswigger.net/web-security/jwt
+      topics: [jwt-session-attacks]
+    - title: "API testing"
+      url: https://portswigger.net/web-security/api-testing
+      topics: [api-and-business-logic]
+  why: Labs interativos de SQLi, XSS, CSRF, SSRF, path traversal, injeção de comando, JWT, API e controle de acesso, em que você explora a falha num alvo autorizado da plataforma.
   caveat: '"The Academy is 100% free"; a conta serve só para acompanhar o progresso. Ameaças/segredos e SQL (via SQLi) são parciais.'
   verification:
     status: verified
@@ -1723,3 +1748,63 @@
   verification:
     status: pending
     note: Página do curso não renderizou nesta sessão; título e gratuidade vêm do blog do Spring (2024) e da InfoQ, não da página do curso.
+
+# ---------------------------------------------------------------- Blue Team (b-blue-team)
+
+- id: centri-blue-team-junior-analyst
+  title: "Blue Team Junior Analyst Pathway Bundle"
+  institution: Centri (Security Team Training Ltd)
+  platform: platform
+  url: https://www.centri.org/courses/blue-team-junior-analyst-pathway-bundle
+  altUrls:
+    - https://www.securityblue.team/courses/blue-team-junior-analyst-pathway-bundle
+  language: en
+  formats: [notes, quizzes]
+  access: free-enrollment
+  prerequisitesNote: '"there are no prerequisites for enrolling in these courses"'
+  stages: [b-blue-team]
+  topics: [host-triage-timeline, detection-engineering-hunting, vulnerability-management, packet-capture-analysis, network-security-monitoring]
+  units:
+    - title: Introduction to Digital Forensics
+      topics: [host-triage-timeline]
+    - title: Introduction to Threat Hunting
+      topics: [detection-engineering-hunting]
+    - title: Introduction to Vulnerability Management
+      topics: [vulnerability-management]
+    - title: Introduction to Network Analysis
+      topics: [packet-capture-analysis, network-security-monitoring]
+    - title: Introduction to OSINT
+    - title: Introduction to Dark Web Operations
+  why: Seis cursos introdutórios gratuitos de blue team (forense, threat hunting, vulnerabilidades, rede, OSINT, dark web) para ganhar vocabulário em paralelo aos experimentos do ramo.
+  caveat: 'O antigo endereço da Security Blue Team redireciona para a Centri, a mesma empresa do Blue Team Labs Online. A página marca o pacote como "FREE" e diz que, concluídos os seis cursos, dá para pedir o certificado BTJA, sem dizer se ele tem custo. A carga é inconsistente na própria página (cerca de 30 horas na listagem, 6 a 7 horas no FAQ), por isso effort fica ausente. Só a estrutura do curso de OSINT é detalhada; os formatos listados são inferidos dela (tópicos e quiz). OSINT e dark web não têm tópico correspondente no ramo.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para tópicos inferido dos títulos dos seis cursos; o conteúdo de cada curso não foi aberto.
+
+- id: letsdefend-soc-fundamentals-course
+  title: "SOC Fundamentals (LetsDefend)"
+  institution: LetsDefend
+  platform: platform
+  url: https://app.letsdefend.io/training/lessons/soc-fundamentals
+  language: en
+  formats: [notes, quizzes]
+  access: free-enrollment
+  stages: [b-blue-team]
+  topics: [soc-detection-response-model, siem-search-correlation, web-app-logs-normalization, threat-intel-sharing]
+  units:
+    - title: "Introduction to SOC; SOC Types and Roles; SOC Analyst and Their Responsibilities"
+      topics: [soc-detection-response-model]
+    - title: "SIEM and Analyst Relationship"
+      topics: [siem-search-correlation]
+    - title: "Log Management"
+      topics: [web-app-logs-normalization]
+    - title: "Threat Intelligence Feed"
+      topics: [threat-intel-sharing]
+    - title: "EDR; SOAR; Common Mistakes made by SOC Analysts"
+  why: Curso curto e gratuito sobre o funcionamento de um SOC (papéis, SIEM, gestão de logs, EDR, SOAR, feeds de threat intel), bom para ler antes do primeiro tópico do ramo.
+  caveat: 'A página mostra a marca "Free" ao lado do título e nove lições com quiz; o acesso usa a conta da plataforma (o plano Basic é gratuito). A página não informa carga horária e não menciona certificado, só o badge "SOC Member". Os demais cursos e o simulador de SOC da LetsDefend são em parte pagos (planos VIP).'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Lista de lições e marca Free conferidas na página do curso; mapeamento para tópicos inferido dos títulos das lições.

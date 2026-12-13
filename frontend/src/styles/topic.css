@@ -68,7 +68,7 @@ section[id], h2[id], aside[id] { scroll-margin-top: 6.5rem; }
 /* Livros ---------------------------------------------------------------------------- */
 .book-list { list-style: none; padding: 0; margin: var(--space-2) 0 var(--space-4); display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
 .book-list > li { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent-2); border-radius: var(--radius-sm); padding: var(--space-3); }
-.book-title { font-weight: 650; }
+.book-title { font-weight: 700; }
 .book-tags { margin-top: var(--space-1); }
 
 /* Vídeo: trecho a partir de um minuto */

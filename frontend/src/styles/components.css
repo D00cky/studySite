@@ -66,11 +66,9 @@ details > .details-body { padding: 0.9rem 1rem 0.3rem; }
 .team-icon { width: 0.95rem; height: 0.95rem; flex: none; }
 /* Time (Red/Blue) é classificação, não estado: cantos retos, sem fundo, só a borda esquerda do time.
    O texto fica em --text; o ícone (forma própria por time) leva a cor, que só reforça. */
-.tag.team-red, .tag.team-blue { border-radius: var(--radius-sm); background: transparent; border: 0; color: var(--text); padding-left: 0.45rem; }
-.tag.team-red { border-left: 3px solid var(--danger); }
-.tag.team-blue { border-left: 3px solid var(--accent); }
-.tag.team-red .team-icon { color: var(--danger); }
-.tag.team-blue .team-icon { color: var(--accent); }
+.tag.team-red, .tag.team-blue { border-radius: var(--radius-sm); background: transparent; border: 0; color: var(--text); padding-left: 0.2rem; }
+.tag.team-red .team-icon { color: var(--team-red); }
+.tag.team-blue .team-icon { color: var(--team-blue); }
 .tag.status-not-started { color: var(--status-not-started-fg); background: var(--status-not-started-bg); border-color: var(--status-not-started-border); }
 .tag.status-exploring { color: var(--status-exploring-fg); background: var(--status-exploring-bg); border-color: var(--status-exploring-border); }
 .tag.status-practicing { color: var(--status-practicing-fg); background: var(--status-practicing-bg); border-color: var(--status-practicing-border); }

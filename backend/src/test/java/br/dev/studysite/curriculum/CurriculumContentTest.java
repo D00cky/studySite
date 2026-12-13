@@ -26,6 +26,24 @@ class CurriculumContentTest {
     }
 
     @Test
+    void blueTeamBranchIsAFullDefensiveCurriculum() {
+        List<Topic> topics = curriculum.topics().stream().filter(t -> t.stage().equals("b-blue-team")).toList();
+        java.util.Set<String> ids = topics.stream().map(Topic::id).collect(java.util.stream.Collectors.toSet());
+        assertThat(topics).as("tópicos do ramo blue").hasSizeBetween(15, 23);
+        // Uma âncora por seção: fundamentos, telemetria, detecção, rede, endpoint/forense, malware,
+        // hardening/gestão, threat intel e fechamento.
+        assertThat(ids).contains("defensive-home-lab", "windows-event-sysmon", "sigma-detection-rules",
+                "network-security-monitoring", "memory-forensics", "malware-triage-yara",
+                "vulnerability-management", "threat-intel-sharing", "incident-reporting-playbooks");
+        // Cada tópico começa por um recurso que alguém de fato abriu.
+        assertThat(topics).allSatisfy(t -> assertThat(curriculum.resource(t.resources().start()).orElseThrow()
+                .verification().status()).as("recurso inicial de %s", t.id()).isEqualTo("verified"));
+        assertThat(curriculum.projects()).as("projetos de lab do ramo blue")
+                .filteredOn(p -> p.topics().stream().anyMatch(ids::contains))
+                .hasSizeGreaterThanOrEqualTo(4);
+    }
+
+    @Test
     void blueTeamBranchIsAuthoredAndIndependent() {
         Stage blue = curriculum.stage("b-blue-team").orElseThrow();
         assertThat(blue.kind()).isEqualTo("branch");

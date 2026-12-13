@@ -1,0 +1,376 @@
+# Projetos de laboratório do ramo Red Team (expansão 2026-12-13).
+# Todos rodam em 127.0.0.1, VM/container próprios ou alvos autorizados por plataforma.
+# Começam pela prática deliberada (m0-redigitar) e provam a correção com teste.
+
+- id: sqli-lab
+  title: "Lab de SQL injection: explorar e fechar com prepared statements"
+  status: authored
+  track: lab
+  cumulative: false
+  topics: [sql-injection]
+  question: Como uma entrada concatenada numa consulta SQL muda a lógica da query — e como um prepared statement fecha a classe inteira, provado por teste?
+  prerequisites: [sql-injection, input-validation]
+  minimalVersion: |
+    Um app próprio em `127.0.0.1` (Python stdlib + sqlite3) com um login cuja consulta é montada por
+    concatenação DE PROPÓSITO. Com dados sintéticos, você explora a injeção (`' OR '1'='1`, `UNION
+    SELECT`), corrige trocando a query concatenada por uma consulta parametrizada (`WHERE name = ?`) e
+    prova com um teste que `' OR '1'='1` deixa de logar e nenhum dado alheio vaza. Tudo local, sintético.
+  milestones:
+    - id: m0-redigitar
+      title: Redigitar a referência
+      minutes: 50
+      description: |
+        Redigite à mão (sem colar), num diretório novo, um app de login com a consulta montada por
+        concatenação (vulnerável DE PROPÓSITO), acompanhando a documentação oficial do sqlite3. Marque a
+        linha que concatena a entrada no SQL como o defeito e explique por que a entrada vira sintaxe.
+    - id: m1-explorar
+      title: Explorar a injeção
+      minutes: 40
+      description: |
+        Envie `' OR '1'='1` no campo de login e observe o bypass; use um `UNION SELECT` para trazer uma
+        coluna de outra tabela. Registre cada payload e o que ele devolve.
+    - id: m2-corrigir
+      title: Corrigir com prepared statement
+      minutes: 35
+      description: |
+        Troque a query concatenada por uma consulta parametrizada com placeholders (`?`), passando os
+        valores separados. Confirme que os payloads anteriores viram busca literal e falham.
+    - id: m3-provar
+      title: Provar com teste
+      minutes: 40
+      description: |
+        Escreva um teste (unittest) que afirma que `' OR '1'='1` NÃO loga e que o dado de outro usuário
+        não vaza. Rode vermelho contra a versão concatenada e verde após o patch — o critério de pronto.
+  extensions:
+    - Adicionar uma SQLi blind booleana e provar a extração bit a bit no app vulnerável.
+    - Adicionar uma rota com `LIKE` montado na mão e mostrar que ela também precisa de parâmetro.
+    - Rodar o módulo de SQL injection da PortSwigger Academy para ver a mesma falha num alvo autorizado.
+    - Rodar o app com um usuário de banco de menor privilégio e medir o estrago reduzido de uma injeção.
+  constraints:
+    - Apenas Python stdlib; o servidor escuta só em 127.0.0.1, nunca 0.0.0.0.
+    - Usuários, senhas e dados são sintéticos; nada vem de sistema real.
+    - A correção acontece com consulta parametrizada, não escapando aspas na mão.
+    - Nenhum teste ou experimento toca em host fora do próprio laboratório.
+  edgeCases:
+    - Entrada com aspa simples isolada (`'`) deve, antes da correção, gerar erro de SQL.
+    - Campo numérico injetável (sem aspas) também precisa de parâmetro, não só os de texto.
+    - Após a correção, `' OR '1'='1` é tratado como um nome literal inexistente.
+    - Requisição sem os campos esperados não deve derrubar o app (tratamento de ausência).
+  failureExperiments:
+    - Corrigir só escapando aspas e mostrar um bypass (campo numérico ou codificação) que ainda injeta.
+    - Esconder as mensagens de erro e demonstrar que uma SQLi blind/time-based ainda funciona.
+    - Reutilizar a conexão sem reiniciar o seed entre testes e ver a matriz falhar por estado sujo.
+  tools: [python3, curl, sqlite3, "python3 -m unittest", git]
+  acceptanceCriteria:
+    - O app vulnerável permite bypass de login e extração via SQLi em 127.0.0.1.
+    - A correção usa consulta parametrizada e os payloads anteriores deixam de funcionar.
+    - O teste passa de vermelho (pré-correção) a verde (pós-correção).
+    - Os payloads e o dado extraído estão documentados.
+  evidence:
+    - Repositório com README explicando como subir o lab, os dados sintéticos e a limitação a 127.0.0.1.
+    - Os payloads de injeção e o dado que trouxeram indevidamente.
+    - O diff da correção para prepared statement e a saída do teste antes e depois.
+    - "A consulta de login reescrita de memória, com a versão concatenada e a parametrizada comentadas."
+  reviewQuestions:
+    - Por que prepared statements fecham a classe inteira e escapar aspas não?
+    - Como uma SQLi blind prova a falha sem nenhuma mensagem de erro?
+    - Qual é o paralelo entre a parametrização aqui e a execução sem shell da injeção de comando?
+    - Onde, num app com várias telas, você procuraria a próxima query concatenada?
+  practice:
+    guidance: >-
+      Antes do marco 1, redigite à mão (sem colar), num diretório novo, o app de login vulnerável e o teste,
+      acompanhando a documentação oficial do sqlite3 da Python stdlib para entender cada chamada. Anote por
+      que a concatenação é o defeito e quebre de propósito 2-3 pontos (trocar o parâmetro de volta por
+      concatenação, esconder o erro, aceitar campo numérico) observando o efeito. Depois resolva o primeiro
+      lab de SQL injection da PortSwigger Academy num alvo autorizado da plataforma e, dias depois, reescreva
+      a consulta de memória.
+    references:
+      - title: "sqlite3 — DB-API 2.0 interface for SQLite (Python Standard Library)"
+        author: "Python Software Foundation"
+        url: https://docs.python.org/3/library/sqlite3.html
+        language: Python
+        license: "PSF License"
+      - title: "SQL injection (PortSwigger Web Security Academy)"
+        author: "PortSwigger"
+        url: https://portswigger.net/web-security/sql-injection
+        language: HTTP
+        license: "Acesso gratuito com conta"
+
+- id: linux-privesc-lab
+  title: "Lab de escalada de privilégio no Linux (container/VM própria)"
+  status: authored
+  track: lab
+  cumulative: false
+  topics: [linux-privilege-escalation]
+  question: Como SUID, sudo e cron mal configurados herdam o poder de root para um usuário comum — e como corrigir cada via, provado por reprodução?
+  prerequisites: [linux-privilege-escalation, filesystem-permissions]
+  minimalVersion: |
+    Um container ou VM SEU, com um usuário sem privilégio criado por você e UMA misconfiguração plantada de
+    propósito (um binário SUID abusável do GTFOBins, um `sudo -l` com comando abusável, ou um script de cron
+    gravável). A partir do usuário comum, você escala para root pela via, documenta o passo a passo, e então
+    corrige a configuração e prova que a via fechou. Tudo em máquina própria, com dados sintéticos.
+  milestones:
+    - id: m0-redigitar
+      title: Redigitar a referência
+      minutes: 45
+      description: |
+        Num Dockerfile/script novo, redigite à mão (sem colar) a montagem do lab: criar o usuário comum e
+        plantar UMA misconfiguração (ex.: `chmod u+s` num binário listado no GTFOBins). Consulte o GTFOBins
+        para entender por que esse binário, sob SUID, permite escalar, e anote o mecanismo.
+    - id: m1-enumerar
+      title: Enumerar as vias
+      minutes: 40
+      description: |
+        Como o usuário comum, rode `sudo -l`, `find / -perm -4000 -type f 2>/dev/null` e `getcap -r / 2>/dev/null`.
+        Liste os candidatos e cruze com o GTFOBins. Anote cada comando e saída no diretório do alvo.
+    - id: m2-escalar
+      title: Escalar a root
+      minutes: 35
+      description: |
+        Explore a via identificada e obtenha um shell com uid 0. Registre o passo a passo exato (reproduzível)
+        e a prova (`id` mostrando uid 0).
+    - id: m3-corrigir
+      title: Corrigir e provar
+      minutes: 40
+      description: |
+        Remova o SUID / restrinja o sudo / proteja o cron e repita a enumeração e a exploração, provando que
+        a via não escala mais. Esse é o critério de pronto.
+  extensions:
+    - Plantar uma segunda via (capability `cap_setuid`) e escalá-la, comparando o mecanismo.
+    - Explorar um cron com PATH manipulável (binário chamado por nome relativo) e corrigir com caminho absoluto.
+    - Resolver uma máquina easy do VulnHub ou uma sala gratuita que termine em privesc Linux.
+    - Rodar o LinPEAS no lab e comparar os achados automáticos com a sua enumeração manual.
+  constraints:
+    - Container/VM próprios; a máquina e todos os dados são seus e sintéticos.
+    - Cada exploração termina com a correção da configuração correspondente.
+    - Nada é executado fora do próprio laboratório.
+    - O passo a passo registrado precisa ser reproduzível a partir de um snapshot limpo.
+  edgeCases:
+    - "`find` sem `2>/dev/null` polui a saída com erros de permissão; filtrar."
+    - "Um SUID listado no GTFOBins só em certo modo (ex.: com argumentos) não escala sem o modo certo."
+    - Sudo com `NOPASSWD` restrito a um subcomando pode não ser abusável; validar o vetor real.
+    - Cron com script não-gravável mas chamado por PATH manipulável ainda é explorável.
+  failureExperiments:
+    - Corrigir removendo o SUID mas deixando o sudo abusável, e mostrar que ainda escala por outra via.
+    - "Deixar o script de cron gravável \"só para o grupo\" e ver que ainda dá para injetar."
+    - Confiar só no LinPEAS sem entender o achado e não conseguir reproduzir a escalada à mão.
+  tools: [docker, bash, "find", "getcap", "sudo", git]
+  acceptanceCriteria:
+    - A partir de um usuário comum, escala a root por ao menos uma via (SUID/sudo/cron/capability) no próprio lab.
+    - O passo a passo é reproduzível a partir de um snapshot limpo.
+    - A correção fecha a via e a reprodução deixa de escalar.
+    - O mecanismo de cada via está explicado com apoio do GTFOBins.
+  evidence:
+    - Repositório/Dockerfile com a montagem do lab e o README explicando o escopo (máquina própria).
+    - O comando que achou a via e a prova do shell root (uid 0).
+    - O diff de configuração que fechou a via e a prova de que não escala mais.
+    - "A montagem do lab reescrita de memória, com a misconfiguração comentada."
+  reviewQuestions:
+    - Por que o bit SUID num binário que executa comandos equivale a dar root?
+    - O que um script de cron gravável entrega, e por que caminhos absolutos ajudam?
+    - Por que a maioria das escaladas vem de configuração, e não de exploits de kernel?
+    - Como você provaria que a via realmente fechou após a correção?
+  practice:
+    guidance: >-
+      Antes do marco 1, redigite à mão (sem colar) a montagem do lab num Dockerfile novo, acompanhando a
+      página do GTFOBins do binário escolhido para entender exatamente por que ele escala sob SUID/sudo.
+      Quebre de propósito 2-3 variações (SUID em binário não-abusável, sudo restrito, cron não-gravável) e
+      observe o que muda. Depois resolva uma máquina de lab (VulnHub) que termine em privesc Linux e, dias
+      depois, reescreva a montagem e a exploração de memória.
+    references:
+      - title: "GTFOBins"
+        author: "Emilio Pinna, Andrea Cardaci e contribuidores"
+        url: https://gtfobins.github.io/
+        language: Shell
+        license: "MIT / CC (ver repositório)"
+      - title: "capabilities(7) — Linux manual page"
+        author: "Linux man-pages project (man7.org)"
+        url: https://man7.org/linux/man-pages/man7/capabilities.7.html
+        language: Shell
+        license: "Linux man-pages (GPL/BSD)"
+
+- id: buffer-overflow-lab
+  title: "Lab de estouro de buffer: do controle do retorno às proteções"
+  status: authored
+  track: lab
+  cumulative: false
+  topics: [stack-buffer-overflow]
+  question: Como um estouro de buffer sobrescreve o endereço de retorno e desvia a execução — e como canary, NX, ASLR e PIE quebram o exploit?
+  prerequisites: [stack-buffer-overflow, memory-debugging]
+  minimalVersion: |
+    Um programa C PRÓPRIO, vulnerável de propósito (buffer local + cópia sem limite), compilado sem
+    proteções. Com o GDB você mede o offset até o endereço de retorno, sobrescreve-o para desviar a execução
+    para uma função `win()` do próprio binário, e então religa canary, NX, ASLR e PIE um a um, observando o
+    exploit quebrar a cada proteção. Tudo offline, num binário que você escreveu e compilou.
+  milestones:
+    - id: m0-redigitar
+      title: Redigitar a referência
+      minutes: 45
+      description: |
+        Redigite à mão (sem colar) um C vulnerável de propósito: um buffer pequeno, uma cópia sem checagem
+        de tamanho (`gets`/`strcpy`) e uma função `win()` que não é chamada no fluxo normal. Compile sem
+        proteções (`-fno-stack-protector -z execstack -no-pie`) e leia cada linha anotando onde está o risco.
+    - id: m1-offset
+      title: Medir o offset
+      minutes: 40
+      description: |
+        Com um padrão cíclico e o GDB, descubra quantos bytes até o endereço de retorno. Confirme
+        sobrescrevendo o retorno com um valor conhecido e vendo o crash no endereço esperado.
+    - id: m2-desviar
+      title: Desviar para win()
+      minutes: 40
+      description: |
+        Monte a entrada que sobrescreve o endereço de retorno com o endereço de `win()` e observe a função
+        executar. Registre o payload e a prova da execução desviada.
+    - id: m3-protecoes
+      title: Ligar as proteções
+      minutes: 45
+      description: |
+        Recompile com `-fstack-protector` (canary), depois ligue NX, ASLR e PIE, um a um, e anote por que o
+        exploit anterior para de funcionar em cada etapa. Esse é o critério de pronto.
+  extensions:
+    - Com NX ligado, estudar a ideia de ROP (sem necessariamente completar o exploit) e por que ela contorna NX.
+    - Adicionar um info leak simples e discutir como ele derrota o ASLR.
+    - Resolver um desafio introdutório de binary exploitation no picoCTF ou pwn.college.
+    - Comparar o layout da pilha em 32 e 64 bits e o efeito no offset.
+  constraints:
+    - O binário é seu, escrito e compilado por você; tudo roda offline no lab.
+    - A exploração só acontece contra o próprio programa, nunca contra software de terceiros.
+    - Cada proteção é religada e observada separadamente.
+    - ASLR é desligado apenas no próprio lab e para fins de estudo, e religado ao final.
+  edgeCases:
+    - Offset calculado errado faz o `ret` pular para endereço inválido e dá SIGSEGV em outro ponto.
+    - Em 64 bits, bytes nulos no endereço podem truncar a cópia por string; observar.
+    - Com PIE ligado, o endereço de `win()` muda a cada execução, invalidando o endereço fixo.
+    - Alinhamento de pilha pode fazer a chamada a `win()` falhar mesmo com o endereço certo.
+  failureExperiments:
+    - Reusar o endereço fixo de `win()` com ASLR/PIE ligados e ver o exploit errar o alvo.
+    - Tentar colocar shellcode na pilha com NX ligado e ver a execução ser negada.
+    - Ignorar o canary e observar o abort "stack smashing detected" antes do `ret`.
+  tools: [gcc, gdb, python3, "pwntools (opcional)", git]
+  acceptanceCriteria:
+    - Reproduz o overflow num C próprio sem proteções e desvia a execução para win().
+    - Mede o offset ao endereço de retorno com o GDB.
+    - Demonstra canary, NX, ASLR e PIE quebrando o exploit, com o motivo de cada um.
+  evidence:
+    - Repositório com o C vulnerável, o script de exploit e um README do escopo (binário próprio, offline).
+    - O cálculo do offset e a prova do desvio de execução para win().
+    - As observações de cada proteção quebrando o exploit, com a explicação.
+    - "O programa C reescrito de memória, com a linha vulnerável comentada."
+  reviewQuestions:
+    - Por que sobrescrever o endereço de retorno dá controle da execução?
+    - O que o canary detecta, e por que isso para o desvio mas não o overflow?
+    - Por que ASLR e PIE precisam atuar juntos para randomizar de verdade?
+    - Por que NX levou à técnica de ROP?
+  practice:
+    guidance: >-
+      Antes do marco 1, redigite à mão (sem colar) o C vulnerável e o script de exploit, acompanhando um
+      dojo introdutório de memory corruption do pwn.college para entender pilha, endereço de retorno e o
+      papel do GDB. Quebre de propósito o seu exploit (offset errado, endereço fixo com ASLR ligado) e
+      observe a falha. Depois resolva um desafio introdutório de binary exploitation e, dias depois,
+      reescreva o C e o cálculo do offset de memória.
+    references:
+      - title: "pwn.college"
+        author: "Arizona State University"
+        url: https://pwn.college/
+        language: C
+        license: "Uso educacional (plataforma gratuita)"
+      - title: "picoCTF (CyLab Security Academy)"
+        author: "Carnegie Mellon University (CyLab)"
+        url: https://picoctf.org/
+        language: C
+        license: "Uso educacional"
+
+- id: pentest-report-project
+  title: "Relatório de pentest de uma máquina de laboratório"
+  status: authored
+  track: lab
+  cumulative: true
+  topics: [pentest-report]
+  question: Como transformar um teste de ponta a ponta numa máquina de lab em um relatório cujos achados outra pessoa reproduz e corrige só lendo?
+  prerequisites: [pentest-report, recon-port-service-scanning, linux-privilege-escalation]
+  minimalVersion: |
+    Um teste completo de UMA máquina de laboratório própria/autorizada (ex.: uma VM easy do VulnHub em rede
+    host-only): recon → enumeração → exploração → escalada, com cada passo anotado e datado. O produto é um
+    relatório com resumo executivo e achados estruturados (descrição/mecanismo, impacto, severidade por
+    critério explícito, reprodução passo a passo, correção, evidência). O critério de pronto é reproduzir um
+    achado do zero, a partir só do relatório e de um snapshot limpo da VM.
+  milestones:
+    - id: m0-redigitar
+      title: Redigitar a referência
+      minutes: 40
+      description: |
+        Escolha um modelo de relatório de referência (a estrutura do NIST SP 800-115 ou um exemplo público)
+        e redigite à mão (sem colar) o esqueleto: capa, escopo/RoE, resumo executivo, metodologia, achados
+        (com todos os campos) e apêndice. Entenda por que cada seção existe.
+    - id: m1-testar
+      title: Testar a máquina anotando tudo
+      minutes: 90
+      description: |
+        Rode o teste de ponta a ponta na VM de lab, registrando cada comando, saída e achado num diretório
+        datado por fase. Sem anotação, não há relatório — essa é a matéria-prima.
+    - id: m2-escrever
+      title: Escrever o relatório
+      minutes: 60
+      description: |
+        Preencha o resumo executivo (linguagem de negócio) e cada achado estruturado, atribuindo severidade
+        por um critério explícito (ex.: CVSS) e incluindo a reprodução passo a passo e a correção concreta.
+    - id: m3-reproduzir
+      title: Validar por reprodução
+      minutes: 40
+      description: |
+        A partir de um snapshot limpo da VM, reproduza um achado seguindo SÓ o relatório. Ajuste onde a
+        reprodução travou por falta de informação. Esse é o critério de pronto.
+  extensions:
+    - Pedir a um colega para reproduzir um achado e incorporar o feedback no relatório.
+    - "Acrescentar um achado de severidade baixa (ex.: header faltando) para praticar a priorização."
+    - Fazer o mesmo relatório para uma segunda máquina e comparar a estrutura.
+    - Transformar o resumo executivo numa versão de uma página para quem decide.
+  constraints:
+    - A máquina é de laboratório próprio ou de plataforma que autoriza; nada contra terceiros.
+    - Cada achado precisa ser reproduzível a partir de um snapshot limpo e do relatório.
+    - A severidade usa um critério explícito, não um rótulo subjetivo.
+    - As anotações datadas por fase são obrigatórias e precedem a escrita.
+  edgeCases:
+    - Um achado sem passo de reprodução completo não é aceitável, mesmo que a falha seja real.
+    - Severidade "alta" sem vetor/critério explícito precisa ser recalculada.
+    - Estado sujo da VM (sem snapshot) faz a reprodução divergir; sempre partir do limpo.
+    - Resumo executivo com jargão técnico não cumpre seu público.
+  failureExperiments:
+    - Escrever um achado de memória, sem as anotações, e ver a reprodução falhar por falta de um passo.
+    - Dar severidade por sensação e depois recalcular por CVSS, comparando a diferença de prioridade.
+    - Omitir o escopo/RoE e perceber que o leitor não sabe o que estava autorizado.
+  tools: [nmap, "um editor de texto/markdown", "ferramenta de captura de tela", git]
+  acceptanceCriteria:
+    - Entrega um relatório com resumo executivo e achados estruturados completos.
+    - "Usa um critério explícito de severidade (ex.: CVSS)."
+    - Ao menos um achado é reproduzido a partir só do relatório e de um snapshot limpo.
+    - O escopo/RoE e a metodologia estão documentados.
+  evidence:
+    - O relatório completo (resumo executivo + achados) da máquina de lab.
+    - As anotações datadas por fase que sustentam a reprodução.
+    - A prova de reprodução de um achado só a partir do relatório.
+    - "O esqueleto do relatório reescrito de memória, com a função de cada seção comentada."
+  reviewQuestions:
+    - Por que a reprodutibilidade é o melhor critério de qualidade de um achado?
+    - Por que a severidade precisa de um método explícito como o CVSS?
+    - Como as anotações da fase de teste determinam o que o relatório consegue afirmar?
+    - O que diferencia o resumo executivo do detalhe técnico, e por quê?
+  practice:
+    guidance: >-
+      Antes do marco 1, redigite à mão (sem colar) o esqueleto de um relatório de pentest a partir da
+      estrutura do NIST SP 800-115 (ou de um modelo público de relatório), entendendo por que cada seção
+      existe. Quebre de propósito um achado (remover o passo de reprodução, dar severidade sem critério) e
+      veja o efeito na utilidade. Depois teste uma máquina de lab de ponta a ponta e, dias depois, reescreva
+      o esqueleto do relatório de memória.
+    references:
+      - title: "Technical Guide to Information Security Testing and Assessment (NIST SP 800-115)"
+        author: "NIST"
+        url: https://csrc.nist.gov/pubs/sp/800/115/final
+        language: Markdown
+        license: "Domínio público (U.S. Government)"
+      - title: "VulnHub"
+        author: "VulnHub"
+        url: https://www.vulnhub.com/
+        language: Markdown
+        license: "Ver cada máquina"

@@ -138,16 +138,25 @@ describe('mutações em memória', () => {
 
 describe('ramos de time no conteúdo real', () => {
   // Sem id fixo: confere todo ramo com team que o conteúdo tiver (Blue já existe, Red em escrita).
-  it('cada ramo Red/Blue aparece em "Ramos opcionais" de Cibersegurança com a tag do time, em texto', async () => {
+  it('cada ramo Red/Blue é um cartão próprio em "Ramos opcionais", com a tag do time e sem link para o outro time', async () => {
     const teamStages = roadmap('pt-BR').stages.filter((st) => st.team)
     expect(teamStages.length).toBeGreaterThan(0)
     await visit('meio', '/roadmap')
-    const cyber = await screen.findByRole('region', { name: 'Cibersegurança' }, WAIT)
-    const branches = within(cyber).getByRole('list', { name: 'Ramos opcionais' })
+    const region = await screen.findByRole('region', { name: 'Ramos opcionais' }, WAIT)
+    const branches = within(region).getByRole('list', { name: 'Ramos opcionais' })
     for (const team of ['red', 'blue'] as const) {
       const expected = teamStages.filter((st) => st.team === team).length
       const label = team === 'red' ? 'Red Team' : 'Blue Team'
       expect(within(branches).queryAllByText(label, { selector: '.tag' })).toHaveLength(expected)
+    }
+    for (const stage of teamStages) {
+      const card = branches.querySelector<HTMLElement>(`#ramo-${stage.id}`)
+      expect(card, stage.id).not.toBeNull()
+      expect(within(card!).getByText(stage.team === 'red' ? 'Red Team' : 'Blue Team', { selector: '.tag' })).toBeInTheDocument()
+      // Ramos independentes: nenhum cartão aponta para um ramo do outro time.
+      for (const other of teamStages.filter((o) => o.team !== stage.team)) {
+        expect(card!.querySelector(`a[href="#ramo-${other.id}"]`), `${stage.id} → ${other.id}`).toBeNull()
+      }
     }
   })
 })

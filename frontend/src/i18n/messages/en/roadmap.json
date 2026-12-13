@@ -6,36 +6,38 @@
   "plannedLesson": "Planned lesson",
   "next": "Next",
   "nextSuggested": "suggested for you",
+  "legendTitle": "How to read the trail",
+  "legendNote": "Prerequisites guide; they don't block.",
+  "topicsFound_one": "{count} topic found",
+  "topicsFound_other": "{count} topics found",
   "filters": {
     "search": "Search topics",
-    "searchPlaceholder": "grep pointer…",
+    "searchPlaceholder": "e.g. pointers",
     "area": "Area",
-    "allAreas": "All areas",
-    "stage": "Stage",
-    "allStages": "All",
-    "authoredOnly": "Complete lessons only",
+    "allAreas": "All",
     "view": "View",
-    "list": "List",
     "trail": "Trail",
     "graph": "Dependencies"
   },
-  "topicCount_one": "{count} topic",
-  "topicCount_other": "{count} topics",
-  "groups": {
-    "core": "Core track",
-    "branch": "Optional branches"
-  },
   "youAreHere": "You are here",
-  "overview": "Overview",
   "demonstratedOf": "{demonstrated}/{total} demonstrated",
-  "details": "Details",
-  "detailsOf": "for {topic}",
   "nodeLabel": "{topic} — {status}",
   "nodePlanned": "planned lesson",
   "trail": {
     "label": "Core track trail",
-    "stageNumber": "Stage {order}: ",
-    "overview": " · overview"
+    "stageNumber": "Stage {order}:",
+    "overview": " · overview",
+    "core": "Core trunk",
+    "branches": "Optional branches",
+    "branchesIntro": "Each branch leaves from a stage of the trunk. Take only the ones that make sense for you.",
+    "leavesFrom": "Leaves from stage {order}: {stage}",
+    "forks": "Branches leaving this stage",
+    "fork": "Optional branch: {branch}",
+    "topicsOf": "Topics in {stage}",
+    "show": "Show topics",
+    "hide": "Hide topics",
+    "toggleOf": "for {stage}",
+    "goToCurrent": "Go to where I am"
   },
   "graph": {
     "help": "Tab enters the graph; arrow keys move between topics (left and right switch stages); Enter or Space shows the dependencies.",
@@ -46,7 +48,9 @@
     "unlocks": "Unlocks",
     "unlocksNone": "No topic depends directly on this one.",
     "openTopic": "Open topic",
-    "empty": "Select a topic in the graph (click, or arrow keys + Enter) to see its dependencies."
+    "empty": "Select a topic in the graph (click, or arrow keys + Enter) to see its dependencies.",
+    "narrow": "The dependency graph needs a wide screen. On a phone, the Trail shows the same content.",
+    "seeTrail": "See the Trail"
   },
   "drawer": {
     "close": "Close",

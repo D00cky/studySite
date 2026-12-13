@@ -26,7 +26,7 @@
 .journey-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
 .journey-steps li { display: grid; grid-template-columns: 6rem 1fr; gap: var(--space-3); align-items: baseline; }
 .journey-note { display: block; margin-top: var(--space-1); color: var(--muted); font-size: var(--text-sm); }
-.journey-label { font-size: var(--text-xs); font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; text-align: right; }
+.journey-label { font-size: var(--text-xs); font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; text-align: right; }
 .week-bars { list-style: none; margin: var(--space-4) 0 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-2); height: 8rem; align-items: end; }
 /* min-width: 0: o svg tem largura intrínseca de 300px e estourava a tela de 360px.
    A barra tem altura fixa: com height em %, o svg usava a proporção do viewBox e esticava. */
@@ -74,7 +74,7 @@
 .calendar-head h2 { margin: 0; }
 .calendar-head .segmented button { font-size: var(--text-xs); padding: var(--space-1) var(--space-2); }
 .calendar-summary { margin: var(--space-2) 0 var(--space-1); font-size: var(--text-sm); color: var(--muted); }
-.calendar-summary strong { color: var(--text); font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+.calendar-summary strong { color: var(--text); font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; }
 .calendar-scroll { overflow-x: auto; padding-bottom: var(--space-1); border-radius: 4px; }
 .calendar-scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* Itens de grade não encolhem abaixo do conteúdo sem isso (o calendário estourava a largura no celular). */

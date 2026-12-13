@@ -6,7 +6,6 @@ import { ApiError } from './api/client'
 import { routes } from './app/routes'
 import { I18nProvider } from './i18n'
 import { applyTheme, storedTheme } from './lib/theme'
-import '@fontsource-variable/inter'
 import '@fontsource-variable/jetbrains-mono'
 import './styles/index.css'
 

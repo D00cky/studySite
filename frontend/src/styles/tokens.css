@@ -1,139 +1,159 @@
 /* =============================================================================
-   StudySite — tokens da direção B, "Caderno de estudo".
-   Papel quente, tinta azul, serifa nos títulos e números, corpo em sans, mono só
-   para código. O claro é o padrão; sem preferência salva, lib/theme.ts segue
-   prefers-color-scheme e grava [data-theme] antes do primeiro render.
-   - --border é divisória decorativa. Tudo que delimita controle (input, botão,
-     tag, segmento) usa --line (≥ 3:1 contra --bg, --surface e --surface-2).
+   StudySite — tokens da direção "Bancada".
+   Mesa de trabalho: neutros grafite frios, índigo como cor de ação, uma família só
+   (Plus Jakarta Sans) para títulos e corpo, mono só para código e profundidade por
+   sombra (--shadow-*) em vez de fio. O claro é o padrão; sem preferência salva,
+   lib/theme.ts segue prefers-color-scheme e grava [data-theme] antes do primeiro render.
+   - --border é divisória decorativa (cartões). Tudo que delimita controle (input,
+     botão, tag, segmento) usa --line (≥ 3:1 contra --bg, --surface e --surface-2).
      --control-border é apelido de --line, mantido para as folhas que já o usam.
-   - Contrastes conferidos em tokens.test.ts: texto ≥ 4.5:1; --line, --focus,
-     --bar e bordas de status ≥ 3:1. Cor de contraste calculável precisa ser hex.
+   - Cores de área (--area-*) só na faixa lateral do cartão de etapa, no ponto da aba
+     de área e no chip de área, sempre ao lado do nome da área em texto; nunca em nó de
+     tópico (lá a cor é de status). cs = índigo coincide com "praticando" e se = teal com
+     "explorando": aceitável, porque os contextos não se misturam e sempre há texto.
+   - Contrastes conferidos em tokens.test.ts: texto ≥ 4.5:1; --line, --focus, --bar,
+     bordas de status, faixa de área e ícone de time ≥ 3:1. Cor de contraste calculável
+     precisa ser hex.
    - Cada nome é declarado uma única vez por tema.
    ========================================================================== */
 
-/* Claro — papel (padrão) ---------------------------------------------------- */
+/* Claro (padrão) -------------------------------------------------------------- */
 :root,
 :root[data-theme="light"] {
-  --bg: #f6f3ec;              /* papel */
-  --bg-grid: transparent;     /* sem quadriculado: a página é calma */
-  --surface: #fffdf8;         /* folha */
-  --surface-2: #f0ebe1;       /* folha recuada (lista, pre) */
-  --surface-3: #e6dfd2;       /* code inline, trilho */
-  --text: #1f1c17;            /* tinta */
-  --muted: #5b554b;
-  --comment: #655e53;
-  --border: #e2dbcd;          /* divisória decorativa */
-  --line: #8b8272;            /* borda de controle */
-  --accent: #23578a;          /* tinta azul: links, ação primária */
-  --accent-2: #1d6b65;        /* verde-azulado: "explorando" */
-  --accent-soft: #e4ecf5;
-  --accent-2-soft: #e0efec;
+  --bg: #f5f6f8;
+  --bg-grid: transparent;
+  --surface: #ffffff;         /* cartão */
+  --surface-2: #eef0f4;       /* recuado (pre, botões do cabeçalho) */
+  --surface-3: #e2e6ed;       /* code inline, trilho */
+  --text: #111827;
+  --muted: #454e60;
+  --comment: #505a6c;
+  --border: #e1e4ea;          /* divisória decorativa */
+  --line: #7d8597;            /* borda de controle */
+  --accent: #3f3fc8;          /* índigo: links, botão primário */
+  --accent-2: #0b6e6a;
+  --accent-soft: #ebebfd;
+  --accent-2-soft: #e1f3f1;
   --accent-text: #ffffff;
-  --warn: #8a5000;
-  --warn-soft: #f8ecd6;
-  --danger: #a3301e;
-  --danger-soft: #f8e4df;
-  --success: #2c6a3c;
-  --success-soft: #e3f0e4;
-  --focus: #b5400a;           /* anel de foco: laranja-lápis */
-  --glow: 0 0 0 1px rgba(35, 87, 138, 0.28), 0 6px 18px rgba(31, 28, 23, 0.07);
-  --highlight: #fbe7a6;       /* marca-texto da próxima ação */
-  --highlight-text: #2f2300;
-  --track: #e6dfd2;
-  --bar: #2c6a3c;
-  --status-not-started-fg: #5b554b;  --status-not-started-bg: #f3efe7;  --status-not-started-border: #8b8272;
-  --status-exploring-fg: #1d6b65;    --status-exploring-bg: #e0efec;    --status-exploring-border: #4f8f89;
-  --status-practicing-fg: #23578a;   --status-practicing-bg: #e4ecf5;   --status-practicing-border: #5b84ad;
-  --status-evidence-fg: #8a5000;     --status-evidence-bg: #f8ecd6;     --status-evidence-border: #b0802f;
-  --status-demonstrated-fg: #2c6a3c; --status-demonstrated-bg: #e3f0e4; --status-demonstrated-border: #4f8d5f;
-  --shadow-1: 0 1px 2px rgba(31, 28, 23, 0.06);
-  --shadow-2: 0 10px 28px rgba(31, 28, 23, 0.09);
+  --warn: #8f4a00;
+  --warn-soft: #fdf0dd;
+  --danger: #b42318;
+  --danger-soft: #fdeceb;
+  --success: #1d6b3a;
+  --success-soft: #e4f4e9;
+  --focus: #c2410c;           /* anel laranja, distinto do índigo */
+  --glow: 0 0 0 1px rgba(63, 63, 200, 0.25), 0 8px 24px -6px rgba(17, 24, 39, 0.12);
+  --highlight: #fde68a;
+  --highlight-text: #3b2a00;
+  --track: #e2e6ed;
+  --bar: #1d6b3a;
+  --status-not-started-fg: #4b5466;  --status-not-started-bg: #f1f3f6;  --status-not-started-border: #858d9e;
+  --status-exploring-fg: #0b6e6a;    --status-exploring-bg: #e1f3f1;    --status-exploring-border: #3f9690;
+  --status-practicing-fg: #3f3fc8;   --status-practicing-bg: #ebebfd;   --status-practicing-border: #7b7be0;
+  --status-evidence-fg: #8f4a00;     --status-evidence-bg: #fdf0dd;     --status-evidence-border: #c27a1a;
+  --status-demonstrated-fg: #1d6b3a; --status-demonstrated-bg: #e4f4e9; --status-demonstrated-border: #3f9a5f;
+  /* Áreas (ver regra de uso no cabeçalho) e times de cyber. */
+  --area-cs: #3f3fc8;    --area-cs-soft: #ebebfd;
+  --area-se: #0b6e6a;    --area-se-soft: #e1f3f1;
+  --area-cyber: #7a3fb0; --area-cyber-soft: #f3eafb;
+  --team-red: #b42318;
+  --team-blue: #1d5fbf;
+  --shadow-1: 0 1px 2px rgba(17, 24, 39, 0.05), 0 1px 1px rgba(17, 24, 39, 0.03);
+  --shadow-2: 0 12px 32px -8px rgba(17, 24, 39, 0.16), 0 2px 6px rgba(17, 24, 39, 0.06);
   /* Sintaxe (highlight.js). */
   --syn-keyword: #8b2fc9; --syn-type: #1f5fbf; --syn-string: #2e7d32; --syn-number: #b4530a;
   --syn-comment: #5d6778; --syn-func: #0a6f8a; --syn-builtin: #8a5300; --syn-meta: #0b6b8f;
   --syn-deletion: #b42318; --syn-addition: #087a45;
   /* Degraus 1–3 do calendário de foco, de --track a --bar (0 e 4 são os próprios). */
-  --heat-1: #aebca5; --heat-2: #809f7f; --heat-3: #55845d;
+  --heat-1: #a3d1b1; --heat-2: #69ad83; --heat-3: #3d8a5c;
   color-scheme: light;
 }
 
-/* Escuro — caderno à noite --------------------------------------------------- */
+/* Escuro — não é inversão: superfícies sobem em luminância com a elevação, acentos
+   clareados e dessaturados, fundos "soft" escuros tingidos e sombra real. ------- */
 :root[data-theme="dark"] {
-  --bg: #161512;
-  --surface: #1e1c18;
-  --surface-2: #262420;
-  --surface-3: #302d28;
-  --text: #ede8de;
-  --muted: #b4ac9f;
-  --comment: #a8a092;
-  --border: #35322c;
-  --line: #75705f;
-  --accent: #8fb9e8;
-  --accent-2: #7cc8bd;
-  --accent-soft: #1d2836;
-  --accent-2-soft: #1a2b29;
-  --accent-text: #0f1722;
-  --warn: #e8b866;
-  --warn-soft: #2e2617;
-  --danger: #f2907d;
-  --danger-soft: #331e1a;
-  --success: #8fcf98;
-  --success-soft: #1c2b1e;
-  --focus: #f2c14e;
-  --glow: 0 0 0 1px rgba(143, 185, 232, 0.30), 0 8px 22px rgba(0, 0, 0, 0.35);
-  --highlight: #3a3115;
-  --highlight-text: #fbe7a6;
-  --track: #34302a;
-  --bar: #8fcf98;
-  --status-not-started-fg: #b4ac9f;  --status-not-started-bg: #23211d;  --status-not-started-border: #75705f;
-  --status-exploring-fg: #7cc8bd;    --status-exploring-bg: #1a2b29;    --status-exploring-border: #4f8f87;
-  --status-practicing-fg: #8fb9e8;   --status-practicing-bg: #1d2836;   --status-practicing-border: #5a7ea6;
-  --status-evidence-fg: #e8b866;     --status-evidence-bg: #2e2617;     --status-evidence-border: #a3803f;
-  --status-demonstrated-fg: #8fcf98; --status-demonstrated-bg: #1c2b1e; --status-demonstrated-border: #5a9663;
-  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
-  --shadow-2: 0 10px 28px rgba(0, 0, 0, 0.4);
+  --bg: #12151b;
+  --surface: #1a1e26;
+  --surface-2: #222731;
+  --surface-3: #2b313d;
+  --text: #e7eaf0;
+  --muted: #a9b0bf;
+  --comment: #9ea6b6;
+  --border: #2c323d;
+  --line: #6b7487;
+  --accent: #a5a8ff;
+  --accent-2: #6fd0c6;
+  --accent-soft: #25264a;
+  --accent-2-soft: #183330;
+  --accent-text: #14143a;
+  --warn: #f0b45c;
+  --warn-soft: #33270f;
+  --danger: #ff8f84;
+  --danger-soft: #3a1d1b;
+  --success: #7fd49b;
+  --success-soft: #173022;
+  --focus: #f5b94a;
+  --glow: 0 0 0 1px rgba(165, 168, 255, 0.30), 0 10px 28px -6px rgba(0, 0, 0, 0.5);
+  --highlight: #4a3c10;
+  --highlight-text: #fde68a;
+  --track: #2b313d;
+  --bar: #a3ebb9;
+  --status-not-started-fg: #a9b0bf;  --status-not-started-bg: #20242d;  --status-not-started-border: #646d80;
+  --status-exploring-fg: #6fd0c6;    --status-exploring-bg: #183330;    --status-exploring-border: #3d8c85;
+  --status-practicing-fg: #a5a8ff;   --status-practicing-bg: #25264a;   --status-practicing-border: #6668c8;
+  --status-evidence-fg: #f0b45c;     --status-evidence-bg: #33270f;     --status-evidence-border: #a5782f;
+  --status-demonstrated-fg: #7fd49b; --status-demonstrated-bg: #173022; --status-demonstrated-border: #3f8c5a;
+  --area-cs: #a5a8ff;    --area-cs-soft: #25264a;
+  --area-se: #6fd0c6;    --area-se-soft: #183330;
+  --area-cyber: #cfa6f5; --area-cyber-soft: #2e2240;
+  --team-red: #ff8f84;
+  --team-blue: #8ab4ff;
+  --shadow-1: 0 0 0 1px rgba(255, 255, 255, 0.02);
+  --shadow-2: 0 16px 40px -8px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
   --syn-keyword: #c792ea; --syn-type: #82aaff; --syn-string: #c3e88d; --syn-number: #f78c6c;
   --syn-comment: #8a96a8; --syn-func: #7cc8bd; --syn-builtin: #ffcb6b; --syn-meta: #89ddff;
   --syn-deletion: #f2907d; --syn-addition: #8fcf98;
   /* O primeiro degrau é mais claro que a mistura linear: no escuro ele sumia no trilho. */
-  --heat-1: #587056; --heat-2: #6b8f6c; --heat-3: #7daf82;
+  --heat-1: #3d7752; --heat-2: #4f9c6a; --heat-3: #6fc28a;
   color-scheme: dark;
 }
 
 /* Sem JS (antes de lib/theme.ts rodar) e com o sistema escuro: só o que aparece
-   numa página ainda vazia, para não piscar papel claro. Os valores repetem o
-   tema escuro (o teste confere); o resto chega com [data-theme]. */
+   numa página ainda vazia, para não piscar o claro. Os valores repetem o tema
+   escuro (o teste confere); o resto chega com [data-theme]. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --bg: #161512;
-    --text: #ede8de;
+    --bg: #12151b;
+    --text: #e7eaf0;
     color-scheme: dark;
   }
 }
 
 /* Independentes do tema ------------------------------------------------------ */
 :root {
-  /* Inter e JetBrains Mono vêm de @fontsource-variable (main.tsx); a Source Serif 4
-     Variable, de index.css. O fallback cobre o intervalo até o woff2 carregar. */
-  --font: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Source Serif 4 Variable", "Source Serif 4", "IBM Plex Serif", Georgia, serif;
+  /* Plus Jakarta Sans vem de index.css e JetBrains Mono de main.tsx (@fontsource-variable).
+     --font-display é só um papel semântico (títulos, marca, números grandes): a
+     hierarquia vem de peso e tamanho, não de troca de família. */
+  --font: "Plus Jakarta Sans Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font);
   --mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   /* Borda de controles (input, select, textarea, checkbox): apelido de --line. */
   --control-border: var(--line);
 
-  /* Escala de fonte (razão ~1.2); nada abaixo de 0.8rem. */
-  --text-xs: 0.8rem;     /* tags, metadados */
-  --text-sm: 0.875rem;   /* legendas, nav */
+  /* Escala de fonte (razão ~1.2 sobre 16px); nada abaixo de 0.8rem.
+     Pesos permitidos: 400, 500, 600, 700, 800 (css-rules.test.ts). */
+  --text-xs: 0.8125rem;  /* tags, metadados, eyebrow */
+  --text-sm: 0.875rem;   /* nav, legendas, nós de tópico */
   --text-base: 1rem;     /* corpo */
-  --text-md: 1.125rem;   /* lead, h3 */
-  --text-lg: 1.375rem;   /* h2 de seção */
-  --text-xl: 1.75rem;    /* números de destaque */
-  --text-2xl: clamp(1.75rem, 1.3rem + 1.8vw, 2.375rem); /* h1 */
+  --text-md: 1.125rem;   /* h3, título do cartão de etapa, lead */
+  --text-lg: 1.3125rem;  /* h2 */
+  --text-xl: 1.625rem;   /* título da próxima ação, números de destaque */
+  --text-2xl: clamp(1.75rem, 1.4rem + 1.4vw, 2.25rem); /* h1 */
   --leading-tight: 1.2;
-  --leading-snug: 1.4;
-  --leading-body: 1.65;
+  --leading-snug: 1.35;
+  --leading-body: 1.6;
 
-  /* Espaço (base 4px; 6 passos). */
+  /* Espaço (base 4px; 6 passos). Ritmo: 16px dentro de cartão, 24px entre cartões, 40px entre seções. */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -141,9 +161,9 @@
   --space-5: 1.5rem;
   --space-6: 2.5rem;
 
-  --radius-sm: 6px;
-  --radius: 10px;
-  --radius-lg: 16px;
+  --radius-sm: 8px;   /* tags, nós de tópico, botões */
+  --radius: 12px;     /* cartão de etapa, painéis internos */
+  --radius-lg: 16px;  /* painéis, drawer, paleta */
   --measure: 68ch;
   --target-min: 2.75rem; /* 44px: alvo confortável (WCAG 2.5.8 pede ≥ 24px) */
 }

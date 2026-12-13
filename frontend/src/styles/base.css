@@ -10,11 +10,11 @@ body {
   -webkit-font-smoothing: antialiased;
   background-color: var(--bg);
 }
-/* Serifa só nos títulos de página e de seção; h3/h4 ficam no sans do corpo. */
+/* Uma família só: a hierarquia vem de peso e tamanho (h1 800; h2–h4 700). */
 h1, h2, h3, h4 { line-height: var(--leading-tight); margin: 1.6em 0 0.5em; }
-h1, h2 { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.01em; }
-h3, h4 { font-family: var(--font); font-weight: 650; }
-h1 { font-size: var(--text-2xl); margin-top: 0.2em; }
+h1, h2 { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.02em; }
+h3, h4 { font-family: var(--font); font-weight: 700; letter-spacing: -0.01em; }
+h1 { font-size: var(--text-2xl); margin-top: 0.2em; font-weight: 800; letter-spacing: -0.025em; line-height: 1.15; }
 h2 { font-size: var(--text-lg); }
 h3 { font-size: var(--text-md); line-height: var(--leading-snug); }
 h4 { font-size: var(--text-base); }
@@ -74,7 +74,9 @@ main:focus { outline: none; }
 .page-hero { margin-bottom: 1.5rem; }
 .page-hero h1 { margin-bottom: 0.35rem; }
 .page-hero > p { color: var(--muted); font-size: var(--text-md); }
-.eyebrow { margin: 0; font-size: var(--text-sm); font-weight: 500; color: var(--muted); }
+/* Eyebrow: rótulo curto em maiúsculas acima do título; no topo da página, na cor de ação. */
+.eyebrow { margin: 0; font-size: var(--text-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.page-hero .eyebrow { color: var(--accent); }
 .eyebrow a { color: inherit; }
 
 /* Rótulo curto antes de uma lista (política de IA: "Combinados:"). */

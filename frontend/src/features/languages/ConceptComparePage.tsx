@@ -11,7 +11,7 @@ import { useT } from '../../i18n'
 import { contentLang, type ContentLangOf } from '../../lib/translation'
 import { useDocumentTitle } from '../../lib/useDocumentTitle'
 import { LANGUAGE_IDS, parsePair } from './shared'
-import { useMediaQuery } from './useMediaQuery'
+import { useMediaQuery } from '../../lib/useMediaQuery'
 
 /**
  * /linguagens/conceitos/:id: o mecanismo, as perguntas e duas linguagens lado a lado

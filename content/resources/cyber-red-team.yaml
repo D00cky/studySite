@@ -50,7 +50,7 @@
   language: en
   format: video
   difficulty: intro
-  topics: [red-team-scope-authorization]
+  topics: [red-team-scope-authorization, red-team-lab-methodology, pentest-report]
   why: "Como definir o escopo de um pentest na prática: o que entra, o que fica de fora e por que isso precede qualquer teste."
   access: free
   priority: core
@@ -260,3 +260,426 @@
   access: mixed
   priority: optional
   verification: { status: verified, checkedOn: "2026-12-13" }
+
+# ================================================================================
+# EXPANSÃO 2026-12-13: recon, web (SQLi/XSS/CSRF/SSRF/traversal/command/JWT/API),
+# cracking de senha, escalada de privilégio (Linux/Windows/AD), estouro de buffer e
+# relatório. Links abertos e conferidos em 2026-12-13, salvo os marcados pending.
+# ================================================================================
+
+# --- Vídeos (format: video) -----------------------------------------------------
+
+- id: hackersploit-nmap-intro-video
+  title: "Nmap Tutorial For Beginners - 1 - What is Nmap?"
+  author: "HackerSploit"
+  url: https://www.youtube.com/watch?v=5MTZdN9TEO4
+  language: en
+  format: video
+  difficulty: intro
+  topics: [recon-port-service-scanning, web-content-discovery]
+  why: "Introdução prática ao nmap: o que é varredura de portas, estados de porta e como enumerar serviços contra um alvo autorizado (scanme.nmap.org)."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: computerphile-sql-injection-video
+  title: "Running an SQL Injection Attack - Computerphile"
+  author: "Computerphile"
+  url: https://www.youtube.com/watch?v=ciNHn38EyRc
+  language: en
+  format: video
+  difficulty: intro
+  topics: [sql-injection]
+  why: "Dr. Mike Pound demonstra, num app PHP de laboratório, como uma entrada não parametrizada muda a lógica da consulta SQL."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: computerphile-xss-video
+  title: "Cracking Websites with Cross Site Scripting - Computerphile"
+  author: "Computerphile"
+  url: https://www.youtube.com/watch?v=L5l9lSnNMxg
+  language: en
+  format: video
+  difficulty: intro
+  topics: [cross-site-scripting]
+  why: "Explicação do mecanismo de XSS: por que uma entrada refletida sem escape vira JavaScript executado no navegador da vítima."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: computerphile-password-storage-video
+  title: "How NOT to Store Passwords! - Computerphile"
+  author: "Computerphile"
+  url: https://www.youtube.com/watch?v=8ZtInClXe1Q
+  language: en
+  format: video
+  difficulty: intro
+  topics: [password-cracking]
+  why: "Por que texto puro, hash rápido e falta de salt tornam o cracking trivial, e por que KDFs lentas com salt são a defesa."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: computerphile-buffer-overflow-video
+  title: "Running a Buffer Overflow Attack - Computerphile"
+  author: "Computerphile"
+  url: https://www.youtube.com/watch?v=1S0aBV-Waeo
+  language: en
+  format: video
+  difficulty: intermediate
+  topics: [stack-buffer-overflow]
+  why: "Dr. Mike Pound sobrescreve o endereço de retorno na pilha de um programa C sem proteções e desvia a execução — o mecanismo central do estouro de buffer."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: owasp-top10-fullcourse-video
+  title: "OWASP Top 10 Full Course — All 10 Web Vulnerabilities Explained for Beginners"
+  author: "High Level Cyber"
+  url: https://www.youtube.com/watch?v=k9o7AbjLDTs
+  language: en
+  format: video
+  difficulty: intro
+  topics: [csrf, ssrf, path-traversal-lfi, command-injection, jwt-session-attacks, api-and-business-logic]
+  why: "Panorama em vídeo das dez classes do OWASP Top 10, com o mecanismo de cada falha web e por que surge."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: akamai-linux-privesc-video
+  title: "Linux Privilege Escalation Techniques | Red Team Series 9-13"
+  author: "Akamai Developers"
+  url: https://www.youtube.com/watch?v=zkzZnkxRP0A
+  language: en
+  format: video
+  difficulty: intermediate
+  topics: [linux-privilege-escalation, windows-privilege-escalation-ad]
+  why: "Série HackerSploit: enumeração pós-acesso e exploração de SUID e sudo mal configurados para obter root num alvo de laboratório."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+# --- Metodologia e lab ----------------------------------------------------------
+
+- id: owasp-wstg
+  title: "OWASP Web Security Testing Guide (WSTG)"
+  author: "OWASP (Web Security Testing Guide)"
+  url: https://owasp.org/www-project-web-security-testing-guide/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [red-team-lab-methodology, web-content-discovery]
+  why: "Guia de referência que organiza o teste de uma aplicação web em categorias (configuração, autenticação, autorização, input) com um procedimento por falha; o mapa do que enumerar e como."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: mitre-attack-matrix
+  title: "MITRE ATT&CK (Enterprise matrix)"
+  author: "MITRE ATT&CK"
+  url: https://attack.mitre.org/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [red-team-lab-methodology, windows-privilege-escalation-ad]
+  why: "Base de táticas (Recon, Execution, Privilege Escalation, Lateral Movement...) e técnicas observadas no mundo real; serve de vocabulário comum para nomear o que o ataque faz e o que fica detectável."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: owasp-top-ten
+  title: "OWASP Top 10"
+  author: "OWASP Foundation"
+  url: https://owasp.org/www-project-top-ten/
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [red-team-lab-methodology, sql-injection]
+  why: "Documento de referência das classes de risco mais críticas em aplicações web, usado para priorizar o que testar e reportar."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+# --- Recon e enumeração ---------------------------------------------------------
+
+- id: nmap-reference-guide
+  title: "Nmap Reference Guide (man page)"
+  author: "Gordon Lyon (Nmap Project)"
+  url: https://nmap.org/book/man.html
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [recon-port-service-scanning]
+  why: "Manual oficial do nmap: tipos de varredura (-sS, -sV, -sC), estados de porta, detecção de serviço/versão e o scripting engine. A referência para montar o scan certo."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+# --- Web: injeção e falhas de aplicação -----------------------------------------
+
+- id: portswigger-sql-injection
+  title: "SQL injection"
+  author: "PortSwigger (Web Security Academy)"
+  url: https://portswigger.net/web-security/sql-injection
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [sql-injection]
+  why: "Como detectar SQLi, explorar em cada parte da consulta, extrair dados (UNION, blind, time-based) e por que prepared statements fecham a classe inteira. Tem labs autorizados da plataforma."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: portswigger-xss
+  title: "Cross-site scripting (XSS)"
+  author: "PortSwigger (Web Security Academy)"
+  url: https://portswigger.net/web-security/cross-site-scripting
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [cross-site-scripting]
+  why: "Os três tipos (refletido, armazenado, DOM), os contextos de saída (HTML, atributo, JS) e por que a defesa é escape por contexto + CSP. Labs autorizados por tipo."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: portswigger-csrf
+  title: "Cross-site request forgery (CSRF)"
+  author: "PortSwigger (Web Security Academy)"
+  url: https://portswigger.net/web-security/csrf
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [csrf]
+  why: "Como uma requisição de mudança de estado é forjada a partir de outro site usando o cookie da vítima, e por que token anti-CSRF + SameSite fecham isso."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: portswigger-ssrf
+  title: "Server-side request forgery (SSRF)"
+  author: "PortSwigger (Web Security Academy)"
+  url: https://portswigger.net/web-security/ssrf
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [ssrf]
+  why: "Como forçar o servidor a fazer requisições para alvos internos (localhost, metadata da nuvem), os bypasses comuns de defesa e por que allowlist supera blocklist."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: portswigger-path-traversal
+  title: "Path traversal"
+  author: "PortSwigger (Web Security Academy)"
+  url: https://portswigger.net/web-security/file-path-traversal
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [path-traversal-lfi]
+  why: "Como ../ num parâmetro de arquivo lê arquivos arbitrários, os obstáculos comuns (filtros, prefixos) e por que a defesa é canonicalizar e validar o caminho resolvido."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: portswigger-command-injection
+  title: "OS command injection"
+  author: "PortSwigger (Web Security Academy)"
+  url: https://portswigger.net/web-security/os-command-injection
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [command-injection]
+  why: "Como uma entrada concatenada num comando de shell executa comandos do sistema, a variante blind, e por que a defesa é não chamar o shell (API com args separados)."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: portswigger-file-upload
+  title: "File upload vulnerabilities"
+  author: "PortSwigger (Web Security Academy)"
+  url: https://portswigger.net/web-security/file-upload
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [command-injection, path-traversal-lfi]
+  why: "Como upload sem validação vira web shell (RCE), bypasses de validação de tipo e por que checar conteúdo, renomear e servir de fora do webroot é a defesa."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: portswigger-jwt
+  title: "JWT attacks"
+  author: "PortSwigger (Web Security Academy)"
+  url: https://portswigger.net/web-security/jwt
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [jwt-session-attacks]
+  why: "Verificação de assinatura falha (alg none, chave fraca, confusão de algoritmo) e injeção de parâmetros no header; por que validar assinatura e algoritmo é obrigatório."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: portswigger-api-testing
+  title: "API testing"
+  author: "PortSwigger (Web Security Academy)"
+  url: https://portswigger.net/web-security/api-testing
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [api-and-business-logic]
+  why: "Recon de API (endpoints, documentação, parâmetros ocultos, mass assignment) e como testar a superfície que o navegador não mostra."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: owasp-api-top-10
+  title: "OWASP API Security Top 10 (2023)"
+  author: "OWASP API Security Project"
+  url: https://api-security.owasp.org/editions/2023/en/0x11-t10/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [api-and-business-logic]
+  why: "As dez classes de risco específicas de API em 2023: BOLA (API1), autenticação quebrada (API2), BFLA (API5), SSRF (API7) e consumo irrestrito de recursos/fluxos de negócio."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+# --- Cracking de senha ----------------------------------------------------------
+
+- id: hashcat-wiki
+  title: "hashcat wiki"
+  author: "hashcat project"
+  url: https://hashcat.net/wiki/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [password-cracking]
+  why: "Modos de ataque (dicionário, máscara/força bruta, regras, híbrido) e tipos de hash suportados; a ferramenta para medir, no próprio hash, quanto uma KDF lenta com salt atrasa o cracking."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: john-the-ripper
+  title: "John the Ripper password cracker"
+  author: "Openwall"
+  url: https://www.openwall.com/john/
+  language: en
+  format: tool
+  difficulty: intermediate
+  topics: [password-cracking]
+  why: "Cracker de senhas que entende muitos formatos de hash; útil para auditar hashes próprios e entender salt, formato e modos single/wordlist/incremental."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+# --- Escalada de privilégio -----------------------------------------------------
+
+- id: gtfobins
+  title: "GTFOBins"
+  author: "Emilio Pinna, Andrea Cardaci e contribuidores"
+  url: https://gtfobins.github.io/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [linux-privilege-escalation]
+  why: "Catálogo de binários Unix legítimos que, sob sudo/SUID/capabilities, viram leitura de arquivo, shell ou escalada; a referência para explicar POR QUE um SUID mal escolhido dá root."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: man7-capabilities
+  title: "capabilities(7) — Linux manual page"
+  author: "Linux man-pages project (man7.org)"
+  url: https://man7.org/linux/man-pages/man7/capabilities.7.html
+  language: en
+  format: documentation
+  difficulty: advanced
+  topics: [linux-privilege-escalation]
+  why: "Define as capabilities (CAP_SETUID, CAP_DAC_OVERRIDE, CAP_SYS_ADMIN...) que dividem o poder do root; por que uma capability num binário pode equivaler a root."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: lolbas-project
+  title: "LOLBAS (Living Off The Land Binaries, Scripts and Libraries)"
+  author: "LOLBAS Project"
+  url: https://lolbas-project.github.io/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [windows-privilege-escalation-ad]
+  why: "O equivalente do GTFOBins para Windows: binários assinados pela Microsoft abusáveis; base para entender execução e escalada 'living off the land' num Windows de lab."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+# --- Alvos vulneráveis e plataformas --------------------------------------------
+
+- id: dvwa
+  title: "DVWA (Damn Vulnerable Web Application)"
+  author: "Robin Wood (digininja) e contribuidores"
+  url: https://github.com/digininja/DVWA
+  language: en
+  format: lab
+  difficulty: intro
+  topics: [sql-injection, cross-site-scripting, command-injection]
+  why: "App PHP/MariaDB vulnerável de propósito, com níveis de dificuldade; roda local em container/VM próprio para praticar SQLi, XSS e command injection com código à vista."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: owasp-juice-shop
+  title: "OWASP Juice Shop"
+  author: "Björn Kimminich / OWASP"
+  url: https://owasp.org/www-project-juice-shop/
+  language: en
+  format: lab
+  difficulty: intermediate
+  topics: [broken-access-control-idor, jwt-session-attacks, api-and-business-logic]
+  why: "App moderno (Node/Angular) intencionalmente inseguro com falhas do Top 10 e desafios tipo CTF; roda local para treinar web, JWT e lógica de negócio."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: vulnhub
+  title: "VulnHub"
+  author: "VulnHub"
+  url: https://www.vulnhub.com/
+  language: en
+  format: lab
+  difficulty: intermediate
+  topics: [recon-port-service-scanning, linux-privilege-escalation, pentest-report]
+  why: "Repositório de VMs vulneráveis para baixar e rodar em rede host-only; alvo de ponta a ponta (recon → exploração → privesc → relatório) sem depender de internet."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: pwn-college-platform
+  title: "pwn.college"
+  author: "Arizona State University (Yan Shoshitaishvili e equipe)"
+  url: https://pwn.college/
+  language: en
+  format: lab
+  difficulty: intermediate
+  topics: [stack-buffer-overflow, linux-privilege-escalation]
+  why: "Plataforma gratuita da ASU que ensina do básico de computação à exploração, com desafios práticos em terminal; dojos de memory corruption cobrem o estouro de buffer e as proteções."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: picoctf
+  title: "picoCTF (CyLab Security Academy)"
+  author: "Carnegie Mellon University (CyLab)"
+  url: https://picoctf.org/
+  language: en
+  format: lab
+  difficulty: intro
+  topics: [stack-buffer-overflow, pentest-report]
+  why: "CTF educacional da CMU com desafios por categoria (binary exploitation, web, forense) e alvos autorizados; bom para praticar as técnicas num ambiente projetado para iniciantes."
+  access: free
+  priority: optional
+  verification: { status: pending }

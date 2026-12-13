@@ -2,13 +2,301 @@
 # Todo IP de exemplo vem dos blocos de documentação da RFC 5737 (192.0.2.0/24,
 # 198.51.100.0/24, 203.0.113.0/24). Experimentos rodam na sua máquina ou VM de laboratório.
 
+# Organização do ramo em seções (pela ordem deste arquivo e pelos prerequisites):
+#   1. Fundamentos: soc-detection-response-model, attack-defend-frameworks, defensive-home-lab
+#   2. Logs e telemetria: auth-log-sources, linux-audit-telemetry, windows-event-sysmon,
+#      web-app-logs-normalization, cloud-audit-logs
+#   3. Detecção: alert-triage, siem-search-correlation, sigma-detection-rules, detection-engineering-hunting
+#   4. Rede: packet-capture-analysis, network-security-monitoring
+#   5. Endpoint e forense: host-triage-timeline, memory-forensics
+#   6. Malware: malware-triage-yara
+#   7. Hardening e gestão: hardening-least-privilege, vulnerability-management
+#   8. Threat intelligence: threat-intel-sharing
+#   9. Fechamento: incident-response-basics, incident-reporting-playbooks
+# Nenhum tópico daqui tem pré-requisito no ramo Red Team (o validador recusa).
+
+# ============================================================================
+# 1. Fundamentos: o SOC, os mapas e o laboratório próprio
+# ============================================================================
+
+- id: soc-detection-response-model
+  stage: b-blue-team
+  title: O SOC e o caminho de um evento até o caso fechado
+  status: authored
+  objective: Descrever o caminho de um evento até um caso fechado num SOC (fonte, coleta, normalização, armazenamento, regra, alerta, triagem, caso, resposta e ajuste), apontar onde cada etapa pode perder dados, medir o caminho com MTTD e MTTR e usar a Pyramid of Pain para escolher o que vale a pena detectar.
+  whyItMatters: Quem começa no blue team costuma ver só a ponta, o alerta. Se você não sabe por onde o evento passou, não consegue distinguir "não houve ataque" de "o agente estava parado" ou "o parser descartou a linha", e escolhe detectar o que é barato para o atacante trocar (um hash, um IP) em vez do que custa caro para ele (o comportamento).
+  prerequisites: [secrets-threat-modeling, logs-metrics-traces]
+  related: [alert-triage, incident-response-basics, attack-defend-frameworks]
+  mathThreads: [probability]
+  explanation: |
+    Um SOC é uma linha de produção de decisões. O evento nasce numa **fonte** (sshd, kernel, servidor web, API de nuvem), é lido por um **coletor** ou agente, viaja por um **transporte**, é **normalizado** (campos com nomes e tipos combinados), **armazenado** num índice e avaliado por **regras**, que são consultas agendadas ou em fluxo. Uma regra que casa gera um **alerta**, que entra numa fila de **triagem**. O nível 1 (L1) classifica e decide; o que é real vira **caso** e sobe para quem investiga (L2/L3), que conduz a **resposta**. O que se aprendeu volta como **ajuste** da regra, da coleta ou do hardening.
+
+    Cada seta desse desenho é um ponto de perda:
+    - o agente parou ou perdeu a conexão e acumulou fila;
+    - o parser não reconheceu o formato e descartou a linha (ou a jogou num campo "mensagem" que nenhuma regra lê);
+    - o relógio da fonte está errado e o evento cai fora da janela da regra;
+    - a retenção expirou antes da investigação;
+    - a regra foi desligada por ruído e ninguém registrou.
+
+    Por isso a primeira pergunta de um SOC não é "temos regra para isso?", e sim "**temos visibilidade** disso?". Ausência de alerta só significa ausência de ataque quando a fonte, a coleta e a regra foram testadas.
+
+    Duas métricas medem a linha: **MTTD** (tempo médio entre o primeiro evento malicioso e a detecção) e **MTTR** (tempo médio até responder ou recuperar; cada equipe define o ponto final e precisa escrever qual é). Por regra, mede-se o volume de alertas e a fração de verdadeiros positivos, que diz se a regra paga o tempo de quem tria.
+
+    A **Pyramid of Pain**, de David Bianco, ordena os indicadores pelo custo que você impõe ao adversário quando os detecta: na base, **hashes** (mudar um byte do arquivo troca o hash), depois **IPs** e **domínios** (trocar é barato), **artefatos de rede e de host** (um caminho de arquivo, um User-Agent, uma chave de registro), **ferramentas** e, no topo, **TTPs**, o comportamento. Detectar no topo é mais difícil e gera mais falsos positivos, mas obriga o atacante a mudar o jeito de trabalhar. Ao longo do ramo, cada detecção que você escrever terá um nível da pirâmide anotado.
+  misconceptions:
+    - claim: Se nenhum alerta disparou, não houve ataque.
+      correction: Só vale se a fonte gerou o evento, o coletor o entregou, o parser o entendeu e a regra foi testada contra ele. Sem esses testes, silêncio pode ser só um ponto cego.
+    - claim: Bloquear o hash ou o IP do alerta resolve.
+      correction: É a base da Pyramid of Pain; o atacante troca isso em minutos. Serve como contenção rápida, mas a detecção que dura é a de comportamento (TTP).
+    - claim: SOC é a equipe que olha o dashboard.
+      correction: É um processo de ponta a ponta, da coleta ao ajuste da regra. Quem tria também alimenta a engenharia de detecção e o hardening com o que aprendeu.
+  resources:
+    start: bianco-pyramid-of-pain
+    deeper: [nist-sp-800-61r3, nist-sp-800-92, letsdefend-platform, sans-posters, tryhackme-soc-level-1, btlo-platform]
+    videos: [bsidesaugusta-bianco-pyramid-of-pain-origins, messer-701-security-monitoring]
+  exercise:
+    id: ex-soc-pipeline-blind-spots
+    title: Mapa do pipeline e dos pontos cegos da sua máquina
+    prediction: Antes de rodar qualquer coisa, desenhe o caminho de um evento de falha do sudo na sua máquina até um arquivo que um script consiga ler, e marque em que seta você acha que o evento se perderia primeiro se você desligasse um componente.
+    steps:
+      - "Gere um evento conhecido: `logger -p auth.warning -t lab-soc \"evento de teste $(date -u +%FT%TZ)\"`."
+      - "Siga o evento: `journalctl -t lab-soc -o short-iso-precise -n 3` e, se existir rsyslog, `sudo grep lab-soc /var/log/auth.log /var/log/secure 2>/dev/null`."
+      - "Escreva a \"regra\" mais simples possível: `journalctl -t lab-soc -o json --since \"5 min ago\" | jq -r .MESSAGE` e trate cada linha impressa como um alerta."
+      - "Pare o rsyslog, se existir (`sudo systemctl stop rsyslog.service syslog.socket`; sem parar o socket, a ativação por socket pode religá-lo sozinha), gere outro evento, veja onde ele aparece e onde não aparece, e religue com `sudo systemctl start syslog.socket rsyslog.service`."
+      - "Classifique seis indicadores na Pyramid of Pain: um SHA-256, o IP 203.0.113.45, o domínio lab-beacon.example, o User-Agent \"curl/8.5.0\", o uso de `useradd` para criar conta com grupo sudo, e um beacon HTTP a cada 30 segundos. Para cada um, diga quanto custa para o atacante trocar."
+    checks:
+      - O desenho tem fonte, coleta, transporte, armazenamento e regra, com pelo menos três pontos de perda anotados.
+      - A classificação na pirâmide explica, para cada indicador, o que o atacante precisaria mudar para fugir da detecção.
+  experiment:
+    title: Medir a latência e a perda de cada salto
+    steps:
+      - "Grave 20 eventos com o horário de origem na mensagem: `for i in $(seq 20); do logger -t lab-lat \"$i $(date +%s.%N)\"; done`."
+      - "Exporte com `journalctl -t lab-lat -o json | jq -r '[.__REALTIME_TIMESTAMP, .MESSAGE] | @tsv'` e calcule, para cada evento, a diferença entre o horário da mensagem e o carimbo do journal."
+      - "Repita com o rsyslog parado e conte quantos dos 20 eventos chegaram ao arquivo de texto e quantos ao journal."
+    observe:
+      - A latência típica entre gerar e gravar, em microssegundos ou milissegundos.
+      - Que componente guarda o evento quando outro está parado, e o que um SOC que só lê o arquivo de texto deixaria de ver.
+  reflectionQuestions:
+    - Como você provaria, para o seu chefe, que a ausência de alertas de uma regra significa ausência de atividade e não falta de visibilidade?
+    - Por que detecções no topo da Pyramid of Pain geram mais falsos positivos, e por que mesmo assim valem a pena?
+    - Que ponto final você escolheria para o MTTR na sua equipe, e que comportamento ruim cada escolha pode incentivar?
+  completionCriteria:
+    - Desenha o pipeline de detecção da própria máquina com os pontos de perda e mostra um evento sumindo de uma etapa quando um componente para.
+    - Classifica indicadores na Pyramid of Pain e justifica o custo de troca de cada um.
+    - Define MTTD e MTTR com os pontos inicial e final explícitos.
+  evidencePrompts:
+    - Desenho do pipeline com os pontos cegos e a saída dos comandos que provaram cada um.
+    - Tabela de indicadores com o nível da pirâmide e o custo de troca.
+  firstAction: "Rode `logger -t lab-soc teste` e depois `journalctl -t lab-soc -o verbose -n 1`, e anote quais componentes da sua máquina tocaram nesse evento."
+  kit:
+    - term: "fonte → coleta → normalização → armazenamento → regra → alerta → caso"
+      use: "O caminho do evento; cada seta é um lugar onde ele pode se perder."
+    - term: "visibilidade antes de regra"
+      use: "Primeiro provar que o evento chega e é entendido; só depois escrever a detecção."
+    - term: "L1 / L2 / L3"
+      use: "Triagem, investigação e resposta aprofundada: quem decide o quê na fila."
+    - term: "MTTD e MTTR"
+      use: "Tempo até detectar e tempo até responder, com o ponto final definido por escrito."
+    - term: "Pyramid of Pain (hash, IP, domínio, artefatos, ferramentas, TTPs)"
+      use: "Escolher detecções que custam caro para o adversário contornar."
+  deepDive:
+    - title: A origem da Pyramid of Pain contada pelo autor
+      why: Para entender o contexto em que o modelo nasceu e onde ele é mal usado.
+      resource: bsidesaugusta-bianco-pyramid-of-pain-origins
+    - title: Gestão de logs na organização (NIST SP 800-92)
+      why: Quando precisar definir retenção, armazenamento e responsabilidades da coleta para uma equipe.
+      resource: nist-sp-800-92
+    - title: Praticar triagem num SOC simulado
+      why: Depois do ramo, para ganhar volume de alertas que um lab pessoal não gera.
+      resource: letsdefend-platform
+
+- id: attack-defend-frameworks
+  stage: b-blue-team
+  title: ATT&CK, D3FEND e Kill Chain como mapas de cobertura
+  status: authored
+  objective: Ler uma técnica do MITRE ATT&CK a partir das seções de detecção e mitigação, ligá-la às fontes de log do seu lab e às contramedidas do D3FEND, e pintar uma camada no ATT&CK Navigator que separe "temos log", "temos regra" e "regra testada".
+  whyItMatters: Sem um mapa, a defesa vira uma lista de regras soltas que ninguém sabe o que cobrem. O ATT&CK dá nomes estáveis ao comportamento do adversário e o D3FEND dá nomes às contramedidas; usados juntos, mostram onde você é cego. Usados como checklist, viram teatro de cobertura.
+  prerequisites: [soc-detection-response-model]
+  related: [detection-engineering-hunting, threat-intel-sharing, sigma-detection-rules]
+  explanation: |
+    O **ATT&CK** organiza o comportamento observado de adversários em três níveis:
+    - **táticas**, o objetivo de curto prazo (Initial Access, Persistence, Privilege Escalation, Command and Control...);
+    - **técnicas** e **subtécnicas**, o como (T1136.001, Create Account: Local Account; T1071, Application Layer Protocol);
+    - **procedimentos**, a forma concreta como um grupo usou a técnica.
+
+    Cada técnica traz **Mitigations** e uma parte de **Detection**, que hoje aponta para **estratégias de detecção** (como a DET0463 usada em alert-triage), cada uma com analytics por plataforma. Para o ramo Blue Team, leia as páginas de técnica a partir dessas seções.
+
+    O **D3FEND** é o espelho defensivo: um grafo de contramedidas organizado nas táticas **Model, Harden, Detect, Isolate, Deceive, Evict e Restore**, ligado às técnicas ofensivas pelos artefatos digitais que ambas tocam (um processo, uma conexão, uma conta). A técnica D3-NTA (Network Traffic Analysis), por exemplo, é o que o Zeek do seu lab faz.
+
+    A **Cyber Kill Chain** da Lockheed Martin descreve a intrusão em sete etapas lineares (reconhecimento, armamento, entrega, exploração, instalação, comando e controle, ações no objetivo). É útil para perguntar "quanto antes eu quebro a cadeia?", mas muitos incidentes não são lineares (um insider, uma credencial de nuvem vazada), e é aí que o ATT&CK, sem ordem obrigatória, descreve melhor.
+
+    O uso honesto desses mapas é como **matriz de cobertura** com três estados por técnica: há **telemetria** que mostraria a técnica; há **regra**; a regra foi **testada** com um evento real ou sintético. Pintar a matriz inteira de verde não significa nada: uma técnica tem muitos procedimentos, e uma regra pega só alguns. O ATT&CK Navigator salva essas camadas em JSON, que você pode versionar junto com as regras.
+  misconceptions:
+    - claim: O objetivo é cobrir 100% da matriz do ATT&CK.
+      correction: Cobertura é por procedimento e por fonte de dado, não por célula. Priorize as técnicas relevantes para o seu ambiente e prove cada cobertura com um teste.
+    - claim: ATT&CK é material de Red Team.
+      correction: As páginas de técnica trazem detecção, mitigação e fontes de dado; é um vocabulário comum para os dois lados. No ramo Blue Team você o lê pelo lado defensivo.
+    - claim: A Kill Chain mostra a ordem em que todo ataque acontece.
+      correction: É um modelo linear de intrusão. Ataques reais pulam etapas, repetem outras e às vezes começam do meio (credencial roubada), por isso o ATT&CK não impõe ordem.
+  resources:
+    start: mitre-attack-enterprise
+    deeper: [mitre-d3fend, mitre-attack-navigator, mitre-attack-t1136-001, mitre-attack-t1071, d3fend-network-traffic-analysis, lockheed-cyber-kill-chain, bianco-pyramid-of-pain]
+    videos: [mitre-attack-framework-video]
+  exercise:
+    id: ex-attack-coverage-layer
+    title: Camada de cobertura para duas técnicas
+    prediction: Para T1136.001 (criar conta local) e T1071 (comando e controle por protocolo de aplicação), diga antes de abrir as páginas qual fonte do seu lab mostraria cada uma e qual das duas será mais difícil de detectar sem falso positivo.
+    steps:
+      - Abra as duas páginas de técnica e anote, das seções de detecção e mitigação, as fontes de dado e as mitigações citadas.
+      - Para cada técnica, liste as fontes que o seu lab já tem (journald, auditd, Sysmon, logs do servidor web, Zeek) e as que faltam.
+      - "No ATT&CK Navigator, crie uma camada, pinte as duas técnicas com uma cor por estado (só telemetria, regra escrita, regra testada) e exporte o JSON."
+      - No D3FEND, ache uma contramedida da tática Detect para T1071 e uma da tática Harden para T1136.001, e escreva em uma frase o que cada uma faria no seu lab.
+    checks:
+      - O JSON da camada está salvo e cada técnica tem um comentário dizendo qual evidência sustenta a cor.
+      - Cada contramedida do D3FEND está ligada a uma ação concreta no lab.
+  experiment:
+    title: Ver a T1136.001 acontecer no seu próprio log
+    steps:
+      - "Numa VM de laboratório (nunca numa máquina de outra pessoa), crie uma conta descartável com grupo primário privilegiado: `sudo useradd -M -g sudo -s /usr/sbin/nologin lab-teste` (na família Red Hat o grupo é wheel)."
+      - "Procure o rastro: `journalctl --since \"5 min ago\" | grep -E 'useradd|new user'` e anote a linha `new user:` com UID e GID."
+      - "Remova a conta com `sudo userdel lab-teste` e veja o evento de remoção."
+      - Marque na camada do Navigator que T1136.001 passou de "telemetria suposta" para "telemetria confirmada" e guarde as linhas como dado de teste para o tópico de Sigma.
+    observe:
+      - Que processo grava o evento, que campos ele traz e em que formato (texto livre, como o sshd).
+      - Que informação falta para saber quem criou a conta (dica - o journal guarda _UID e _PID de quem escreveu; o auditd guarda o auid).
+  reflectionQuestions:
+    - Que técnica do ATT&CK você não conseguiria detectar no seu lab de jeito nenhum hoje, e que fonte de dado resolveria?
+    - Por que uma camada do Navigator toda verde pode ser pior que uma com poucas técnicas e testes documentados?
+    - Em que tipo de incidente a Kill Chain ajuda a pensar e em qual ela atrapalha?
+  completionCriteria:
+    - Entrega uma camada do ATT&CK Navigator com pelo menos duas técnicas e o estado de cobertura de cada uma justificado.
+    - Mostra no próprio log o evento de criação de conta e o liga à técnica T1136.001.
+    - Relaciona cada técnica a pelo menos uma contramedida do D3FEND.
+  evidencePrompts:
+    - JSON da camada do Navigator e a captura da matriz pintada.
+    - Linhas do journal com a criação e a remoção da conta de teste.
+  firstAction: "Abra a página da T1136.001 no ATT&CK, vá direto às seções de detecção e mitigação e anote três fontes de dado citadas."
+  kit:
+    - term: "tática → técnica/subtécnica → procedimento"
+      use: "Os três níveis do ATT&CK: o porquê, o como e o caso concreto."
+    - term: "Detection e Mitigations da página da técnica"
+      use: "Por onde o defensor lê o ATT&CK."
+    - term: "D3FEND: Model, Harden, Detect, Isolate, Deceive, Evict, Restore"
+      use: "As táticas defensivas para nomear contramedidas."
+    - term: "camada do ATT&CK Navigator (JSON)"
+      use: "Registrar e versionar o estado de cobertura."
+    - term: "telemetria / regra / regra testada"
+      use: "Os três estados honestos de cobertura por técnica."
+  deepDive:
+    - title: Estratégias de detecção do ATT&CK
+      why: Ao escrever regras próprias, comparar com a forma como o MITRE descreve analytics por plataforma.
+      resource: mitre-attack-detection-strategies
+    - title: O grafo de contramedidas do D3FEND
+      why: Para propor mitigação e não só detecção depois de um incidente.
+      resource: mitre-d3fend
+    - title: Kill Chain como modelo de intrusão
+      why: Para conversar com quem usa o vocabulário da Lockheed Martin e saber onde ele se encaixa.
+      resource: lockheed-cyber-kill-chain
+
+- id: defensive-home-lab
+  stage: b-blue-team
+  title: Montar o laboratório defensivo e gerar a própria telemetria
+  status: authored
+  objective: Montar um laboratório isolado (uma ou duas VMs, ou containers) com coleta centralizada de logs, relógios sincronizados e snapshots, gerar eventos conhecidos de propósito e manter um inventário de telemetria que diga o que cada fonte registra, onde e por quanto tempo.
+  whyItMatters: Todo o resto do ramo depende de ter eventos para olhar. Usar logs de terceiros ou malware real para começar é arriscado e ensina pouco, porque você não sabe o que aconteceu. Com telemetria gerada por você, cada linha tem gabarito, e dá para errar, restaurar o snapshot e tentar de novo.
+  prerequisites: [soc-detection-response-model, processes-syscalls]
+  related: [containers-deployment, auth-log-sources, siem-search-correlation]
+  explanation: |
+    Um laboratório defensivo tem quatro peças: **sensores** (o que gera evento: journald, auditd, Sysmon, o servidor web, um sensor de rede), **coletor** (agente que lê e envia), **armazenamento com busca** (um SIEM ou, no mínimo, arquivos JSON e `jq`) e **interface** para consultar e criar alertas.
+
+    Há dois tamanhos razoáveis:
+    - **Lab mínimo**, numa VM só: journald + auditd + um nginx em container, com os eventos exportados em JSON (`journalctl -o json`) e consultados com `jq` ou SQLite. Cabe em qualquer notebook.
+    - **Lab com SIEM**: o **Wazuh** instala indexer, server e dashboard num host com o assistente (`wazuh-install.sh -a`); a documentação pede 4 vCPU, 8 GiB de RAM e 50 GB para 1 a 25 agentes. Uma segunda VM com o agente vira o "endpoint monitorado". O **Security Onion** junta monitoramento de rede e logs, mas pede bem mais hardware.
+
+    Três cuidados fazem o lab servir para investigação:
+    - **Isolamento.** Rede host-only ou rede interna do hipervisor; nada de expor o lab à internet. Containers isolam processos, não são sandbox para malware.
+    - **Tempo.** Linha do tempo exige relógios certos: confira `timedatectl` em cada VM e mantenha NTP ligado. Uma VM restaurada de snapshot volta com o relógio do snapshot até sincronizar.
+    - **Snapshots.** Tire um antes de cada experimento; restaurar é o seu "desfazer".
+
+    A telemetria vem de ações suas, sempre na própria VM: errar a senha do sudo, criar e remover uma conta, fazer requisições ao seu nginx, rodar `logger`. Exemplos com IP usam os blocos de documentação da RFC 5737 e nomes de domínio terminados em `.example`, reservados para documentação. Por fim, o **inventário de telemetria**: uma tabela com fonte, evento de teste, onde aparece, atraso e retenção. É ela que diz o que o lab consegue ver.
+  misconceptions:
+    - claim: Sem um SIEM comercial não dá para estudar detecção.
+      correction: O mecanismo (evento, campo, consulta, janela, alerta) aparece inteiro com journald, auditd, JSON e jq. O SIEM acrescenta escala e interface, não o conceito.
+    - claim: Para aprender defesa é preciso executar malware de verdade no lab.
+      correction: No início é o contrário. Eventos gerados por você têm gabarito; malware real exige isolamento rigoroso e esconde o que aconteceu. O arquivo de teste EICAR e ações administrativas comuns bastam para quase todo o ramo.
+    - claim: Rodar algo suspeito dentro de um container Docker é seguro.
+      correction: O container compartilha o kernel do host. Para qualquer coisa não confiável, use uma VM sem rede ou com rede só host-only e com snapshot.
+  resources:
+    start: wazuh-quickstart
+    deeper: [wazuh-docker-deployment, security-onion-docs, misp-docker, rfc-5737, freedesktop-journalctl]
+    videos: [christian-lempa-wazuh-homelab]
+  exercise:
+    id: ex-telemetry-inventory
+    title: Inventário de telemetria do lab
+    prediction: Para cada fonte (journald, auditd, nginx, e Sysmon se você tiver uma VM Windows), diga antes de testar quanto tempo o evento leva para aparecer no destino e por quanto tempo ele fica guardado com a configuração padrão.
+    steps:
+      - Crie uma VM de laboratório numa rede host-only ou interna, tire um snapshot e confira `timedatectl` (NTP ativo e fuso conhecido).
+      - "Suba um nginx local: `docker run --rm -d --name lab-web -p 127.0.0.1:8080:80 nginx` e gere requisições com `curl -s localhost:8080/ -o /dev/null`."
+      - Para cada fonte, gere um evento de teste, ache-o no destino e anote o comando de consulta, o atraso observado e a configuração de retenção (journald.conf, auditd.conf, rotação do log do container).
+      - "Monte a tabela: fonte, evento de teste, onde aparece, campos úteis, atraso, retenção, quem pode apagar."
+    checks:
+      - Cada linha da tabela tem um comando que reproduz o evento e um que o encontra.
+      - A coluna de retenção tem o valor configurado, não um palpite.
+  experiment:
+    title: Wazuh com um agente, ou o lab mínimo
+    steps:
+      - "Se a máquina aguenta (8 GiB livres para a VM do servidor), siga o Quickstart do Wazuh numa VM, instale o agente numa segunda VM e erre a senha do sudo nela."
+      - Ache o alerta no dashboard e abra o evento bruto; anote quanto tempo passou entre a ação e o alerta.
+      - "Se não aguenta, monte o lab mínimo: `journalctl -o json -f > eventos.jsonl` num terminal, gere os mesmos eventos em outro e filtre com `jq 'select(._COMM == \"sudo\")' eventos.jsonl`."
+      - Restaure o snapshot da VM do agente e veja o que acontece com o relógio e com os eventos gerados depois.
+    observe:
+      - O atraso entre a ação e o alerta (ou a linha filtrada) e onde ele é gasto.
+      - O que o SIEM acrescenta em relação ao lab mínimo, e o que ele esconde (o evento bruto fica a um clique de distância).
+  reflectionQuestions:
+    - Que evento do seu inventário tem a menor retenção, e o que isso significa para um incidente descoberto duas semanas depois?
+    - Por que relógios dessincronizados quebram a linha do tempo mesmo quando todos os eventos estão presentes?
+    - Qual fonte do lab um atacante com root apagaria primeiro, e como você saberia?
+  completionCriteria:
+    - Mostra o lab isolado funcionando, com snapshot e relógios sincronizados.
+    - Entrega o inventário de telemetria com evento de teste, consulta, atraso e retenção de cada fonte.
+    - Demonstra um evento gerado numa máquina aparecendo no armazenamento central (SIEM ou arquivo JSON).
+  evidencePrompts:
+    - Tabela do inventário de telemetria.
+    - Captura do alerta no Wazuh (ou a saída do jq no lab mínimo) com o evento bruto correspondente.
+  firstAction: "Rode `timedatectl` e `journalctl --disk-usage` na máquina que vai virar lab e anote se o NTP está ativo e quanto espaço o journal ocupa."
+  kit:
+    - term: "rede host-only + snapshot"
+      use: "Isolar o lab e ter um desfazer antes de cada experimento."
+    - term: "timedatectl (NTP ativo)"
+      use: "Garantir relógios certos antes de montar qualquer linha do tempo."
+    - term: "curl -sO .../wazuh-install.sh && sudo bash ./wazuh-install.sh -a"
+      use: "Instalar o Wazuh tudo-em-um pelo assistente oficial (confira a versão na documentação)."
+    - term: "journalctl -o json -f > eventos.jsonl"
+      use: "O lab mínimo: eventos estruturados num arquivo que jq e SQLite leem."
+    - term: "inventário de telemetria"
+      use: "Saber o que o lab vê, com que atraso e por quanto tempo."
+  deepDive:
+    - title: Wazuh em containers
+      why: Quando quiser recriar o lab rápido ou versionar a configuração do servidor.
+      resource: wazuh-docker-deployment
+    - title: Security Onion
+      why: Quando o lab precisar de monitoramento de rede integrado (Zeek, Suricata) e gestão de casos.
+      resource: security-onion-docs
+    - title: Um MISP no lab
+      why: Para a seção de threat intelligence, importar e cruzar indicadores com os seus logs.
+      resource: misp-docker
+
+# ============================================================================
+# 2. Logs e telemetria
+# ============================================================================
+
 - id: auth-log-sources
   stage: b-blue-team
   title: Fontes de log de autenticação
   status: authored
   objective: Explicar quem escreve cada evento de autenticação no Linux (sshd, sudo e PAM via syslog até o journald e, se houver rsyslog, o auth.log) e no Windows (eventos 4624 e 4625), e ler os campos que importam para a triagem.
   whyItMatters: Toda detecção de abuso de credenciais começa num log de autenticação. Se você não sabe que processo escreveu a linha, que campos são confiáveis e onde o arquivo mora em cada distribuição, vai procurar no lugar errado, confiar num texto forjável ou concluir "não houve tentativas" só porque o auth.log não existe.
-  prerequisites: [authentication-sessions, processes-syscalls]
+  prerequisites: [authentication-sessions, processes-syscalls, defensive-home-lab]
   related: [logs-metrics-traces, tcp-udp-sockets, filesystem-permissions]
   explanation: |
     Um login por SSH passa por várias camadas, e cada uma pode registrar algo. O `sshd` decide o método (senha, chave), o **PAM** (`pam_unix`) confere a senha e abre a sessão, e ambos chamam `syslog(3)`, que escreve no socket `/dev/log`. Num sistema com systemd quem escuta esse socket é o **journald**, que guarda cada evento como um registro com campos, em arquivos binários lidos pelo `journalctl`.
@@ -99,6 +387,373 @@
     - title: Vocabulário padronizado para logs da sua aplicação
       why: Ao instrumentar o login de uma aplicação própria, usar nomes como authn_login_fail e authn_login_lock facilita a correlação.
       resource: owasp-logging-vocabulary
+
+- id: linux-audit-telemetry
+  stage: b-blue-team
+  title: Telemetria Linux com auditd
+  status: authored
+  objective: Escrever regras do auditd para execução de processos e alteração de arquivos sensíveis, ler os registros que um único evento gera (SYSCALL, EXECVE, PATH, PROCTITLE), atribuir a ação a quem fez login usando o auid e medir o custo em volume de cada regra.
+  whyItMatters: O journal conta o que os programas decidiram registrar; o auditd registra o que o kernel viu acontecer, inclusive em programas que não logam nada. É a fonte que mostra "quem rodou chage -l" ou "quem mexeu em /etc/passwd", e é a que as regras Sigma de Linux mais usam. Uma regra mal escrita, porém, enche o disco ou deixa um buraco silencioso.
+  prerequisites: [auth-log-sources, processes-syscalls]
+  related: [file-descriptors, filesystems, sigma-detection-rules, host-triage-timeline]
+  explanation: |
+    O **subsistema de auditoria** mora no kernel. Regras carregadas com `auditctl` dizem quais syscalls ou caminhos observar; quando uma regra casa, o kernel monta registros e o daemon **auditd** os grava em `/var/log/audit/audit.log`.
+
+    Há dois tipos de regra:
+    - **syscall**: `-a always,exit -F arch=b64 -S execve -k exec` avalia na saída de cada `execve` de 64 bits e marca o evento com a chave `exec`. A manpage recomenda pôr `-F arch=` antes de `-S`, porque o número da syscall depende da arquitetura; num sistema x86_64 que roda binários de 32 bits, uma regra só com `b64` deixa as chamadas de 32 bits passarem.
+    - **watch de arquivo**: `-w /etc/passwd -p wa -k identity` observa escrita e mudança de atributo. A manpage marca essa forma como lenta e mostra a equivalente com `-F path=/etc/passwd -F perm=wa`.
+
+    Uma única execução gera **vários registros** com o mesmo identificador `msg=audit(1765600000.123:4567)` (horário em segundos desde a época e número de série): `SYSCALL` (quem, qual syscall, sucesso, `exe`, `pid`, `ppid`, `uid`, `auid`), `EXECVE` (`argc`, `a0`, `a1`...), `CWD`, `PATH` (cada arquivo tocado) e `PROCTITLE` (a linha de comando em hexadecimal). Juntar os registros pelo número de série é o trabalho do `ausearch -i`, que também traduz números em nomes.
+
+    O campo mais valioso é o **auid** (audit UID, ou login UID): o usuário que fez login, que **não muda** com `sudo` ou `su`. Se `alice` roda `sudo -i` e depois apaga um arquivo, o `uid` é 0, mas o `auid` continua sendo o de alice. É por isso que o auditd responde "quem foi" melhor que o journal.
+
+    Toda regra tem custo: `execve` num servidor ocupado gera milhares de eventos por minuto. Use chaves (`-k`) para filtrar, `aureport` para ver volume e exclusões explícitas e documentadas quando algo for ruído conhecido. As regras persistentes ficam em `/etc/audit/rules.d/`; a opção `-e 2` torna a configuração imutável até o próximo boot, o que impede um atacante de desligar a auditoria sem reiniciar.
+  misconceptions:
+    - claim: Depois de sudo, o log mostra root e não dá para saber quem foi.
+      correction: O auditd grava o auid, o usuário do login original, que sobrevive a sudo e su. Procure com `ausearch -ua <usuário> -i`.
+    - claim: Uma regra com arch=b64 cobre todos os processos de um sistema de 64 bits.
+      correction: Chamadas de 32 bits usam outra tabela de syscalls. Para cobrir as duas, escreva a regra com arch=b32 e com arch=b64.
+    - claim: Quanto mais regras de auditoria, mais seguro.
+      correction: Cada regra custa CPU e disco, e log que ninguém lê é só custo. Comece pelo que alguma detecção vai consumir e meça o volume com aureport.
+  resources:
+    start: auditctl-man
+    deeper: [ausearch-man, aureport-man, neo23x0-auditd-config, sigmahq-rules-repo, mitre-attack-det0463]
+    videos: [redhat-mastering-auditd]
+  exercise:
+    id: ex-auditd-execve-auid
+    title: Rastrear um comando até quem fez login
+    prediction: Você vai rodar `chage -l $USER` como você mesmo e depois `sudo passwd -S $USER`. Antes de olhar o log, diga quantos registros de auditoria cada comando gera, que valores terão `uid` e `auid` no segundo e em que campo aparece o argumento `-l`.
+    steps:
+      - "Na VM de lab, instale o auditd (pacote auditd no Debian e Ubuntu, audit na família Red Hat) e confira com `sudo auditctl -s` que o daemon está rodando (pid diferente de 0)."
+      - "Carregue as regras: `sudo auditctl -a always,exit -F arch=b64 -S execve -k exec` e `sudo auditctl -a always,exit -F arch=b64 -F path=/etc/passwd -F perm=wa -k identity`; liste com `sudo auditctl -l`."
+      - "Rode `chage -l $USER` e `sudo passwd -S $USER`."
+      - "Leia com `sudo ausearch -k exec -i --start recent` e ache os registros SYSCALL, EXECVE e PROCTITLE de cada comando; anote `a0`, `a1`, `uid`, `auid` e `exe`."
+      - "Crie e remova uma conta descartável (`sudo useradd -M lab-aud` e `sudo userdel lab-aud`) e encontre os eventos com `sudo ausearch -k identity -i`."
+    checks:
+      - O registro EXECVE do segundo comando mostra a0=passwd e a1=-S, com uid de root e auid do seu usuário.
+      - Você explica por que um único comando gerou vários registros com o mesmo número de série.
+  experiment:
+    title: Quanto custa uma regra de execve
+    project: detection-pipeline-lab
+    steps:
+      - "Sem a regra de execve (`sudo auditctl -d always,exit -F arch=b64 -S execve -k exec`), conte as linhas novas do audit.log durante 60 segundos de uso normal."
+      - "Recoloque a regra e repita os mesmos 60 segundos, agora rodando um laço de comandos curtos (`for i in $(seq 200); do true; /bin/true; done`)."
+      - "Compare com `sudo aureport -x --summary` e `sudo aureport -k --summary`."
+      - "Teste a imutabilidade: `sudo auditctl -e 2`, tente `sudo auditctl -D` e observe a recusa; reinicie a VM (ou restaure o snapshot) para voltar ao normal."
+    observe:
+      - O volume por minuto com e sem a regra, e quais executáveis dominam o relatório.
+      - A mensagem de erro ao tentar mudar regras com a configuração imutável.
+  reflectionQuestions:
+    - Por que o auid é mais útil que o uid para atribuir uma ação, e em que situação ele fica sem valor (unset)?
+    - Que exclusão você faria na regra de execve de um servidor de build, e como documentaria o ponto cego que ela cria?
+    - O que um atacante com root pode fazer contra o auditd sem reiniciar a máquina quando `-e 2` está ligado, e o que fica registrado?
+  completionCriteria:
+    - Mostra regras de execve e de arquivo carregadas e os registros de um comando juntados pelo número de série.
+    - Atribui um comando executado via sudo ao usuário do login pelo auid.
+    - Mede o volume gerado pela regra de execve e propõe uma exclusão justificada.
+  evidencePrompts:
+    - Saída de auditctl -l e de ausearch -i com os registros do comando rodado via sudo.
+    - Números de volume com e sem a regra de execve e a saída do aureport.
+  firstAction: "Rode `sudo auditctl -s` (ou instale o auditd na VM de lab) e anote se o subsistema está habilitado e quantas regras estão carregadas."
+  kit:
+    - term: "auditctl -a always,exit -F arch=b64 -S execve -k exec"
+      use: "Registrar toda execução de programa de 64 bits com uma chave de busca."
+    - term: "auditctl -a always,exit -F arch=b64 -F path=/etc/passwd -F perm=wa -k identity"
+      use: "Observar escrita em arquivo sensível sem a forma lenta -w."
+    - term: "ausearch -k <chave> -i"
+      use: "Juntar os registros de cada evento e traduzir números em nomes."
+    - term: "auid (login UID)"
+      use: "Saber quem fez login, mesmo depois de sudo ou su."
+    - term: "aureport -x --summary"
+      use: "Ver o volume por executável antes de ajustar regras."
+    - term: "/etc/audit/rules.d/ e -e 2"
+      use: "Regras persistentes e configuração imutável até o próximo boot."
+  deepDive:
+    - title: Uma configuração de referência comentada
+      why: Comparar as suas regras com uma configuração mantida pela comunidade e ver o que ela cobre a mais.
+      resource: neo23x0-auditd-config
+    - title: Regras Sigma que consomem auditd
+      why: Ver que campos (type, a0, a1, name) as regras de Linux esperam do seu pipeline.
+      resource: sigmahq-rules-repo
+    - title: Relatórios do aureport
+      why: Quando precisar resumir semanas de auditoria antes de decidir o que excluir.
+      resource: aureport-man
+
+- id: windows-event-sysmon
+  stage: b-blue-team
+  title: Windows Event Log e Sysmon
+  status: authored
+  objective: Ler os Event IDs essenciais do log Security do Windows (logon, criação de processo, contas e grupos, limpeza de log), instalar o Sysmon com uma configuração explícita e usar os eventos 1, 3, 11 e 22 com o ProcessGuid para reconstruir o que um processo fez.
+  whyItMatters: A maior parte dos endpoints corporativos é Windows, e o log Security sozinho, com a política padrão, mostra pouco. Saber quais eventos importam, o que precisa ser ligado na política e o que o Sysmon acrescenta é o que separa "não temos log disso" de "temos, mas não ligamos".
+  prerequisites: [auth-log-sources]
+  related: [linux-audit-telemetry, sigma-detection-rules, host-triage-timeline]
+  explanation: |
+    O Windows grava eventos em **canais**: Security, System, Application e canais de aplicação como `Microsoft-Windows-Sysmon/Operational`. O que entra no Security depende da **política de auditoria** (Advanced Audit Policy): muitos itens vêm como "Not Configured", e a própria Microsoft avisa que alguns eventos só aparecem depois de configurar a política.
+
+    O Appendix L da Microsoft classifica os eventos por criticidade potencial. **High** significa que uma única ocorrência merece investigação (por exemplo, **4719**, política de auditoria alterada); **Medium** e **Low** só quando fogem da linha de base. Os que você mais vai ler:
+    - **4624 / 4625 / 4634**: logon, falha, logoff (vistos em auth-log-sources); **4648**, logon com credenciais explícitas; **4672**, privilégios especiais no logon;
+    - **4688**: processo criado (a linha de comando depende de configuração adicional da política);
+    - **4697**: tentativa de instalar serviço; **4698**: tarefa agendada criada;
+    - **4720 / 4726**: conta criada ou removida; **4728 / 4732**: membro adicionado a grupo global ou local de segurança; **4740**: conta bloqueada;
+    - **1102**: o log de auditoria foi limpo (Medium to High).
+
+    O **Sysmon** é um serviço com driver que grava no canal Sysmon/Operational, com horários em UTC:
+    - **1 (Process creation)**: linha de comando completa do processo e do pai, hashes e o **ProcessGuid**, único por processo, que permite correlacionar mesmo quando o Windows reutiliza o PID;
+    - **3 (Network connection)**: conexão TCP/UDP ligada ao processo, desligada por padrão;
+    - **11 (FileCreate)** e **22 (DNSEvent)**: arquivo criado e consulta DNS feita por um processo.
+
+    O que o Sysmon grava é decidido pela **configuração XML**: para cada tipo de evento, regras `include` ou `exclude` por campo, com condições como `is`, `contains`, `end with` e `image`; exclude vence include. Cada exclusão é um ponto cego escolhido, por isso a configuração (SwiftOnSecurity, sysmon-modular ou a sua) precisa ser lida e versionada.
+  misconceptions:
+    - claim: O log Security do Windows já registra todo processo criado com a linha de comando.
+      correction: O 4688 depende da política de auditoria, e a linha de comando de uma configuração adicional. Sem isso, o processo não aparece ou aparece sem argumentos; o Sysmon 1 traz a linha de comando quando instalado.
+    - claim: O PID identifica um processo na investigação.
+      correction: O Windows reutiliza PIDs. Para ligar eventos de um mesmo processo, use o ProcessGuid do Sysmon.
+    - claim: Instalar o Sysmon sem configuração dá visibilidade completa.
+      correction: Com a configuração padrão a rede (evento 3) fica desligada e vários tipos não são gravados. A cobertura é a da configuração que você escolheu.
+  resources:
+    start: ms-sysmon
+    deeper: [ms-appendix-l-events-to-monitor, ms-event-4688, ms-event-4624, ms-event-4625, swiftonsecurity-sysmon-config, sysmon-modular, evtx-attack-samples, sysmon-for-linux]
+    videos: [russinovich-defrag-tools-sysmon, sans-threat-hunting-via-sysmon]
+  exercise:
+    id: ex-windows-account-trail
+    title: O rastro de uma conta local criada e removida
+    prediction: Numa VM Windows de lab, você vai criar e remover uma conta local pelo `net user` e adicioná-la ao grupo Administradores no meio. Antes de rodar, liste quais Event IDs do Security e quais do Sysmon você espera ver, e quais podem faltar por causa da política de auditoria.
+    steps:
+      - "Numa VM Windows de lab (snapshot antes), instale o Sysmon com uma configuração lida por você: `sysmon64 -accepteula -i sysmonconfig.xml`."
+      - "Num prompt de administrador, rode `net user labteste SenhaDeLab123! /add`, `net localgroup Administrators labteste /add` e `net user labteste /delete` (em Windows em português o grupo se chama Administradores)."
+      - "Liste os eventos com PowerShell: `Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4720,4726,4732} -MaxEvents 10 | Format-List TimeCreated, Id, Message`."
+      - "Liste os Sysmon 1 do período: `Get-WinEvent -LogName 'Microsoft-Windows-Sysmon/Operational' -FilterXPath '*[System[EventID=1]]' -MaxEvents 20` e ache os três comandos com o processo pai."
+      - Monte uma linha do tempo em UTC juntando os eventos do Security e do Sysmon e marque o que faltou em relação à sua previsão.
+    checks:
+      - A linha do tempo tem a criação, a inclusão no grupo e a remoção, com os Event IDs e o processo pai de cada comando.
+      - Os eventos que faltaram estão explicados (política de auditoria ou configuração do Sysmon).
+  experiment:
+    title: ProcessGuid contra PID, e o custo de ligar a rede
+    steps:
+      - "Abra e feche o mesmo programa várias vezes (`1..30 | % { Start-Process notepad; Start-Sleep 1; Stop-Process -Name notepad }`) e procure nos eventos Sysmon 1 e 5 um PID repetido com ProcessGuid diferente."
+      - "Ligue o evento 3 só para um processo, com uma regra include por Image na configuração, aplique com `sysmon64 -c config.xml` e gere tráfego com `curl.exe http://127.0.0.1` (ou um servidor do lab)."
+      - "Se não tiver VM Windows, faça a leitura sobre um arquivo do EVTX-ATTACK-SAMPLES aberto no Visualizador de Eventos de qualquer Windows, ou instale o Sysmon for Linux na VM Linux e compare o formato."
+    observe:
+      - Se o PID se repete e o ProcessGuid não.
+      - Quantos eventos de rede aparecem com a regra restrita, e quantos apareceriam sem filtro.
+  reflectionQuestions:
+    - Por que a Microsoft classifica o 4720 como Low e o 4719 como High, se criar conta parece mais grave?
+    - O que o 1102 prova e o que ele não prova sobre quem limpou o log?
+    - Que exclusão da sua configuração de Sysmon um atacante que a conhecesse exploraria primeiro?
+  completionCriteria:
+    - Mostra o Sysmon instalado com configuração versionada e eventos 1 de três comandos com processo pai.
+    - Monta a linha do tempo de criação, inclusão em grupo e remoção de conta com os Event IDs do Security.
+    - Explica a diferença entre PID e ProcessGuid com um exemplo do próprio log.
+  evidencePrompts:
+    - Configuração do Sysmon usada e a saída dos Get-WinEvent.
+    - Linha do tempo em UTC com os Event IDs.
+  firstAction: "Abra a tabela do Appendix L e anote cinco Event IDs com criticidade High ou Medium to High e o que cada um significa."
+  kit:
+    - term: "Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4625}"
+      use: "Filtrar eventos por canal e ID direto no PowerShell."
+    - term: "4624/4625, 4688, 4720/4726, 4728/4732, 4719, 1102"
+      use: "Logon, processo, conta, grupo, política de auditoria e log limpo."
+    - term: "sysmon64 -accepteula -i config.xml / -c config.xml"
+      use: "Instalar o Sysmon e trocar a configuração sem reinstalar."
+    - term: "Sysmon 1, 3, 11, 22"
+      use: "Processo com linha de comando, conexão de rede, arquivo criado e consulta DNS."
+    - term: "ProcessGuid"
+      use: "Ligar eventos do mesmo processo mesmo com PID reutilizado."
+    - term: "include / exclude (exclude vence)"
+      use: "Ler a configuração para saber o que não está sendo gravado."
+  deepDive:
+    - title: Configuração modular de Sysmon
+      why: Quando precisar manter uma configuração própria por tipo de evento e revisar mudanças em pull request.
+      resource: sysmon-modular
+    - title: Amostras de eventos de técnicas reais
+      why: Para treinar leitura e testar regras com eventos que você não pode gerar no lab.
+      resource: evtx-attack-samples
+    - title: Caçar com Sysmon
+      why: Depois de dominar os eventos, ver como uma equipe usa o Sysmon para hunting.
+      resource: sans-threat-hunting-via-sysmon
+
+- id: web-app-logs-normalization
+  stage: b-blue-team
+  title: Logs de aplicação e web, normalização e retenção
+  status: authored
+  objective: Configurar um access log estruturado (JSON) num servidor web, explicar o que cada campo prova e o que pode ser forjado (X-Forwarded-For, User-Agent), normalizar fontes diferentes para um esquema comum (ECS) e definir retenção com base em perguntas de investigação.
+  whyItMatters: Aplicação web é a superfície mais exposta da maioria das empresas, e o access log é muitas vezes o único registro de um ataque a ela. Log em texto livre quebra parsers; campos que o cliente controla enganam a investigação; nomes de campo diferentes em cada fonte obrigam a reescrever cada regra. Normalizar uma vez, na entrada, é o que faz uma regra servir para todas as fontes.
+  prerequisites: [auth-log-sources, http-protocol, logs-metrics-traces]
+  related: [input-validation, siem-search-correlation, cloud-audit-logs]
+  explanation: |
+    O formato clássico é o **Combined Log Format**, herdado do Apache e usado como `combined` no nginx: `IP - usuário [data] "MÉTODO URI PROTOCOLO" status bytes "Referer" "User-Agent"`. É texto, e um parser precisa saber onde termina cada campo. Se o User-Agent tiver aspas, o servidor precisa escapá-las; o nginx decide como com o parâmetro `escape=default|json|none` do `log_format`. Com `escape=json` e um `log_format` que monta um objeto JSON, cada linha já chega estruturada.
+
+    Cada campo tem um grau de confiança:
+    - `$remote_addr` é o IP do outro lado da conexão TCP, não forjável por quem envia o pedido. Atrás de um proxy reverso ou balanceador, porém, ele é o IP do proxy.
+    - `X-Forwarded-For`, `User-Agent` e `Referer` são cabeçalhos enviados pelo cliente: qualquer um escreve o que quiser. Só confie no X-Forwarded-For acrescentado pelo **seu** proxy, e saiba qual posição da lista ele ocupa.
+    - `$status`, `$request_time` e `$body_bytes_sent` são medidos pelo servidor.
+
+    **Normalizar** é traduzir cada fonte para um contrato de campos comum. No **ECS** (Elastic Common Schema), o IP de origem é `source.ip`, o usuário `user.name`, o resultado `event.outcome`, o horário `@timestamp`; o **OCSF** propõe outro contrato, organizado em classes de evento. A regra "muitas falhas do mesmo IP" escrita sobre `source.ip` e `event.outcome: failure` funciona para sshd, nginx e uma API, desde que cada fonte tenha passado pelo normalizador. Horários vão para UTC em ISO 8601 na entrada.
+
+    **Retenção** é uma decisão de investigação, não de disco: pergunte "quanto tempo depois um incidente costuma ser descoberto?" e "que pergunta vou querer responder sobre esse período?". O NIST SP 800-92 trata gestão de logs como processo da organização. E nunca registre senhas, tokens ou IDs de sessão (OWASP Logging Cheat Sheet): o log vira alvo.
+  misconceptions:
+    - claim: O IP no access log é sempre o do cliente.
+      correction: Atrás de proxy ou balanceador, $remote_addr é o proxy. O IP do cliente vem no X-Forwarded-For, que o cliente também pode preencher; só vale a entrada que o seu proxy acrescentou.
+    - claim: Normalizar é só converter para JSON.
+      correction: JSON resolve a fronteira dos campos; normalizar é também dar o mesmo nome, tipo e significado ao mesmo conceito em todas as fontes (source.ip, user.name, event.outcome).
+    - claim: Guardar tudo para sempre é o mais seguro.
+      correction: Custa caro, aumenta o dano de um vazamento do próprio log e pode violar regras de privacidade. A retenção deve sair das perguntas de investigação e das obrigações legais.
+  resources:
+    start: nginx-log-module
+    deeper: [apache-httpd-logs, elastic-ecs, ocsf-schema, nist-sp-800-92, owasp-logging-cheat-sheet, owasp-top10-2021-ptbr-a09-registro-monitoramento]
+    videos: [messer-701-log-data]
+  exercise:
+    id: ex-nginx-json-normalize
+    title: Access log em JSON e um normalizador para ECS
+    prediction: Você vai mandar ao seu nginx uma requisição com `X-Forwarded-For` 203.0.113.9 e User-Agent contendo aspas. Antes de rodar, diga que IP aparece em $remote_addr, como as aspas aparecem no formato combined e como aparecem com escape=json.
+    steps:
+      - "Escreva um `nginx.conf` mínimo com dois logs: `access_log /var/log/nginx/combined.log combined;` e um `log_format json_lab escape=json` montando um objeto com time_iso8601, remote_addr, request_method, request_uri, status, body_bytes_sent, request_time, http_user_agent e http_x_forwarded_for."
+      - "Suba com `docker run --rm -d --name lab-web -p 127.0.0.1:8080:80 -v $PWD/nginx.conf:/etc/nginx/nginx.conf:ro nginx` e gere tráfego: `curl -s -H 'X-Forwarded-For: 203.0.113.9' -A 'lab \"aspas\" agente' localhost:8080/nao-existe`."
+      - "Copie os dois arquivos do container (`docker cp`) e compare as duas linhas da mesma requisição."
+      - "Escreva um normalizador (Python com a biblioteca padrão ou jq) que leia o JSON e emita, por linha, `@timestamp` em UTC, `source.ip`, `http.request.method`, `url.path`, `http.response.status_code`, `user_agent.original` e `event.outcome` (failure para status 4xx e 5xx)."
+    checks:
+      - O relatório explica qual IP é confiável em cada cenário (sem proxy e com proxy) e por quê.
+      - O normalizador processa as duas linhas de teste e uma linha malformada sem parar, contando a malformada.
+  experiment:
+    title: Injeção de linha no log
+    project: detection-pipeline-lab
+    steps:
+      - "Envie um User-Agent com quebra de linha: `curl -s -A $'linha1\\nFAKE 198.51.100.7 - - \"GET /admin HTTP/1.1\" 200' localhost:8080/`."
+      - Veja como a requisição aparece no log combined e no JSON.
+      - "Mude o log_format para `escape=none` e repita; observe se uma linha falsa passa a aparecer no arquivo."
+    observe:
+      - Como cada modo de escape trata bytes de controle e aspas.
+      - Por que um parser de texto pode ser enganado e um parser de JSON bem formado não.
+  reflectionQuestions:
+    - Que campos do seu access log o cliente controla, e qual regra sua quebraria se ele mentisse em cada um?
+    - Por que normalizar na entrada é melhor que normalizar dentro de cada regra?
+    - Quanto tempo de retenção o seu lab precisaria para investigar um incidente descoberto 30 dias depois, e quanto disco isso custaria?
+  completionCriteria:
+    - Mostra o nginx gravando o mesmo pedido em combined e em JSON e explica as diferenças.
+    - Entrega um normalizador que produz campos ECS em UTC e tolera linhas malformadas.
+    - Demonstra o efeito do escape na tentativa de injeção de linha.
+  evidencePrompts:
+    - Configuração do nginx, as linhas de log em cada formato e a saída do normalizador.
+    - Nota sobre confiança de cada campo e a retenção proposta para o lab.
+  firstAction: "Rode `docker run --rm nginx cat /etc/nginx/nginx.conf` e ache a linha `log_format main` e a diretiva `access_log` da configuração padrão."
+  kit:
+    - term: "log_format json_lab escape=json '{...}'"
+      use: "Emitir cada requisição como um objeto JSON com escape seguro."
+    - term: "$remote_addr vs X-Forwarded-For"
+      use: "Saber qual IP é a conexão e qual é um cabeçalho que alguém escreveu."
+    - term: "combined: IP - user [data] \"req\" status bytes \"ref\" \"UA\""
+      use: "Ler o formato de texto mais comum de access log."
+    - term: "ECS: @timestamp, source.ip, user.name, event.outcome"
+      use: "Dar o mesmo nome ao mesmo conceito em todas as fontes."
+    - term: "jq -c 'select(.status >= 400)'"
+      use: "Filtrar JSON Lines direto no terminal."
+    - term: "nunca logar senha, token ou ID de sessão"
+      use: "Não transformar o log no próximo alvo."
+  deepDive:
+    - title: Outro contrato de campos (OCSF)
+      why: Para comparar com o ECS quando a ferramenta da equipe usar OCSF.
+      resource: ocsf-schema
+    - title: Gestão de logs como processo
+      why: Ao definir retenção, armazenamento e responsabilidades para uma organização.
+      resource: nist-sp-800-92
+    - title: Falhas de registro e monitoramento no OWASP Top 10 (em português)
+      why: Para ver como a falta de log entra na lista de riscos de aplicação.
+      resource: owasp-top10-2021-ptbr-a09-registro-monitoramento
+
+- id: cloud-audit-logs
+  stage: b-blue-team
+  title: Logs de auditoria em nuvem
+  status: authored
+  objective: Explicar o que os logs de auditoria do plano de controle de uma nuvem registram (quem, que API, de onde, quando, resultado), o que fica de fora por padrão (data events, Data Access) e quanto custa ligar, e escrever três detecções sobre eventos de auditoria, como desligar a trilha ou criar chaves de acesso.
+  whyItMatters: Em nuvem não há disco nem rede para coletar do jeito tradicional; quase tudo é uma chamada de API. Se o log de auditoria não está ligado, guardado fora da conta e lido por alguém, um incidente com credencial vazada vira uma pergunta sem resposta. E o padrão de cada provedor deixa de fora justamente a leitura de dados.
+  prerequisites: [web-app-logs-normalization, authorization]
+  related: [containers-deployment, siem-search-correlation, incident-response-basics]
+  explanation: |
+    Num provedor de nuvem, criar uma máquina, mudar uma permissão ou ler um objeto é uma **chamada de API**, e o log de auditoria registra cada chamada com o mesmo esqueleto: **quem** (identidade, papel, chave usada), **o quê** (o nome da operação e o serviço), **onde** (região, IP de origem, agente), **quando** e **resultado** (sucesso ou código de erro). É o equivalente ao 4624 + 4688 da nuvem.
+
+    Na **AWS**, o CloudTrail tem três formas de registro:
+    - **Event history**: 90 dias de *management events* por região, imutável e sem custo, ligado ao criar a conta;
+    - **Trails**: entregam os eventos num bucket S3 (uma cópia dos management events sem custo do CloudTrail, mas com custo de armazenamento), opcionalmente para CloudWatch Logs e EventBridge;
+    - **CloudTrail Lake**: armazenamento consultável, cobrado.
+    *Data events* (por exemplo, leitura de objetos no S3) não vêm por padrão e são cobrados.
+
+    No **Google Cloud**, os Cloud Audit Logs têm quatro tipos: **Admin Activity** e **System Event**, sempre gravados e impossíveis de desligar; **Data Access**, desligado por padrão (exceto BigQuery); **Policy Denied**, gerado por padrão.
+
+    O padrão é igual nos dois: **mudanças de configuração ficam registradas; leitura de dados, não**. Um vazamento por leitura de bucket pode não deixar rastro se ninguém ligou os eventos de dados.
+
+    Detecções clássicas sobre auditoria de nuvem, que valem como primeiras regras: desligar ou apagar a trilha de auditoria; login no console com a conta raiz; criação de nova chave de acesso para um usuário; mudança de política que dá acesso público; chamadas negadas em sequência de uma mesma identidade (alguém testando permissões). Como no resto do ramo, cada uma tem falsos positivos de automação legítima que precisam de contexto.
+
+    Custo é parte da segurança aqui: ligue só o que alguém vai ler, numa conta pessoal de estudo use o Event history (gratuito) e apague o que criou ao terminar.
+  misconceptions:
+    - claim: O log de auditoria da nuvem registra todo acesso a dados.
+      correction: Por padrão registra o plano de controle (configuração). Leitura de objetos e dados exige data events (AWS) ou Data Access (Google Cloud), que são opcionais e cobrados.
+    - claim: Se a trilha está na mesma conta, ela serve de evidência.
+      correction: Quem compromete a conta com privilégio pode parar ou apagar a trilha. Guarde a cópia fora do alcance da conta monitorada e alerte quando a trilha for alterada.
+    - claim: Para estudar logs de nuvem é preciso gastar dinheiro.
+      correction: O Event history do CloudTrail e os Admin Activity do Google Cloud não têm custo de leitura. Com eventos sintéticos no formato documentado, dá para treinar as regras sem conta nenhuma.
+  resources:
+    start: aws-cloudtrail-user-guide
+    deeper: [gcp-cloud-audit-logs, cyberdefenders-blue-team-labs, elastic-ecs]
+    videos: [sans-ir-prep-detection-cloud]
+  exercise:
+    id: ex-cloud-audit-detections
+    title: Três detecções sobre eventos de auditoria
+    prediction: Antes de escrever as regras, diga qual das três detecções (trilha desligada, chave de acesso criada, chamadas negadas em sequência) vai gerar mais falso positivo num ambiente com automação, e por quê.
+    steps:
+      - "Se tiver uma conta pessoal de estudo, faça três ações inofensivas no console (listar buckets, criar e apagar um usuário IAM de teste sem permissões) e exporte o Event history do período em JSON."
+      - "Se não tiver conta, escreva dez eventos sintéticos em JSON com os campos eventTime, eventSource, eventName, userIdentity, sourceIPAddress (bloco da RFC 5737) e errorCode, incluindo um StopLogging e três AccessDenied seguidos."
+      - "Escreva as três detecções como filtros `jq` ou consultas SQL e rode sobre os eventos."
+      - "Para cada detecção, escreva o falso positivo esperado e o contexto que a triagem precisa (quem é a identidade, se é automação, se houve mudança aprovada)."
+    checks:
+      - Cada detecção dispara no evento esperado e em nenhum outro do conjunto.
+      - Cada regra tem o falso positivo previsto e a pergunta de triagem associada.
+  experiment:
+    title: O que não aparece por padrão
+    steps:
+      - Com a conta de estudo, leia um objeto de um bucket seu e procure a leitura no Event history.
+      - "Compare com a documentação: o tipo de evento é management ou data event, e em que caso ele seria gravado?"
+      - "Faça o mesmo raciocínio para o Google Cloud com a página dos Cloud Audit Logs: em qual tipo cairia a leitura, e ele vem ligado?"
+      - Apague tudo o que criou e confira que não ficou recurso cobrado.
+    observe:
+      - Se a leitura do objeto aparece ou não, e o que seria preciso ligar para vê-la.
+      - Quanto custaria ligar esse registro para todos os buckets, segundo a documentação de preços citada.
+  reflectionQuestions:
+    - Por que "desligaram a trilha de auditoria" é uma das poucas detecções que valem uma página no meio da noite?
+    - Que chamada de API de leitura você gostaria de ver num incidente de vazamento, e quanto pagaria para isso?
+    - Como separar a automação legítima (pipelines de deploy) de uma credencial roubada usando só os campos do evento?
+  completionCriteria:
+    - Explica as formas de registro do CloudTrail e os quatro tipos de Cloud Audit Logs, com o que vem ligado por padrão.
+    - Entrega três detecções testadas sobre eventos reais da conta de estudo ou sintéticos no formato documentado.
+    - Mostra uma leitura de dados que não aparece no log padrão, ou explica pela documentação por que não apareceria.
+  evidencePrompts:
+    - Eventos usados (exportados ou sintéticos) e as três regras com a saída de cada uma.
+    - Tabela de falsos positivos esperados e perguntas de triagem.
+  firstAction: "Leia a seção das três formas de registro na página do CloudTrail e anote qual delas não tem custo e por quantos dias guarda os eventos."
+  kit:
+    - term: "quem, o quê, onde, quando, resultado"
+      use: "O esqueleto de todo evento de auditoria de nuvem."
+    - term: "CloudTrail Event history (90 dias, management events)"
+      use: "O registro gratuito que já vem ligado na AWS."
+    - term: "data events / Data Access"
+      use: "A leitura de dados, que fica fora do padrão e é cobrada."
+    - term: "StopLogging, DeleteTrail, CreateAccessKey"
+      use: "Operações que viram as primeiras detecções."
+    - term: "cópia da trilha fora da conta monitorada"
+      use: "Evidência que um atacante com privilégio não apaga."
+  deepDive:
+    - title: Os quatro tipos de audit log do Google Cloud
+      why: Para comparar o modelo de outro provedor e ver o padrão de controle versus dados.
+      resource: gcp-cloud-audit-logs
+    - title: Preparar resposta e detecção na nuvem
+      why: Antes de ter um ambiente real, para saber o que precisa estar ligado antes do incidente.
+      resource: sans-ir-prep-detection-cloud
+    - title: Desafios de Cloud Forensics
+      why: Para praticar investigação sobre logs de nuvem prontos, sem montar conta.
+      resource: cyberdefenders-blue-team-labs
+
+# ============================================================================
+# 3. Detecção
+# ============================================================================
 
 - id: alert-triage
   stage: b-blue-team
@@ -193,6 +848,1043 @@
     - title: Adverse Event Analysis (DE.AE) no NIST 800-61r3
       why: Para ver como o NIST organiza análise, correlação, contexto e declaração de incidente numa operação real.
       resource: nist-sp-800-61r3
+
+- id: siem-search-correlation
+  stage: b-blue-team
+  title: SIEM, consultas e correlação
+  status: authored
+  objective: Escrever consultas que filtram, agregam por janela de tempo e correlacionam eventos de fontes diferentes por uma chave (IP, usuário, host), primeiro em SQL sobre os eventos normalizados do lab e depois na linguagem de um SIEM, e explicar por que o intervalo de tempo e a ordem dos eventos fazem parte da consulta.
+  whyItMatters: Um SIEM é, por baixo, um banco de eventos com uma linguagem de consulta e um agendador. Quem entende a consulta como filtro, agregação e junção por janela de tempo escreve detecções que funcionam em qualquer ferramenta; quem só decora a interface de uma não consegue explicar por que a correlação dele perde eventos que chegam atrasados.
+  prerequisites: [alert-triage, web-app-logs-normalization]
+  related: [joins-aggregation, sigma-detection-rules, logs-metrics-traces]
+  mathThreads: [probability]
+  explanation: |
+    Um SIEM faz quatro coisas: **ingere** (com parsing na entrada, ou guardando o bruto e extraindo campos na hora da busca, como a Splunk faz), **indexa** por tempo, **consulta** e **agenda** consultas que viram alertas.
+
+    Quase toda consulta de detecção tem a mesma forma:
+    1. **intervalo de tempo** (os últimos 15 minutos, ontem inteiro): é parte da consulta, e mudar o intervalo muda o resultado;
+    2. **filtro** (`event.outcome = failure AND event.category = authentication`);
+    3. **agregação por janela** (`count by source.ip` em baldes de 1 minuto);
+    4. **limiar** (`count >= 5`);
+    5. opcionalmente, **correlação**: juntar o resultado com eventos de outra fonte pela mesma chave dentro de outra janela ("falhas do IP X seguidas de sucesso do mesmo IP em até 5 minutos", ou "falha no SSH e, depois, `sudo` do mesmo usuário").
+
+    É SQL com tempo. No lab, os eventos normalizados em JSON Lines cabem num SQLite: `json_extract` tira os campos, `GROUP BY` com o horário truncado faz a janela e um `JOIN` com condição de tempo faz a correlação. Na SPL da Splunk, os mesmos passos aparecem como busca, `bin`, `stats` e comparação; no Wazuh, como regras com frequência e janela.
+
+    Três detalhes derrubam correlações:
+    - **eventos atrasados**: uma consulta agendada a cada 5 minutos sobre os últimos 5 minutos perde o evento que chegou com 6 minutos de atraso. Por isso consultas usam janelas sobrepostas ou um atraso proposital;
+    - **horário do evento x horário de ingestão**: o SIEM guarda os dois; a janela deve usar o horário do evento, e o atraso entre eles é uma métrica de saúde;
+    - **chaves sujas**: o mesmo usuário como `alice`, `ALICE` e `CORP\alice` quebra o JOIN. Normalização de novo.
+
+    Para treinar em escala, o **Boss of the SOC** da Splunk publica datasets pré-indexados (o v3 tem 320 MB, licença CC0) com perguntas e respostas; ele exige o Splunk Enterprise e add-ons em versões específicas.
+  misconceptions:
+    - claim: Correlação é uma função mágica do SIEM.
+      correction: É uma junção por chave dentro de uma janela de tempo, que você pode escrever em SQL. O SIEM a agenda e a escala, mas as escolhas de chave e janela são suas.
+    - claim: Uma consulta agendada a cada 5 minutos sobre os últimos 5 minutos não perde nada.
+      correction: Eventos que chegam atrasados caem fora de todas as execuções. Use janelas sobrepostas ou atraso proposital e monitore a diferença entre horário do evento e de ingestão.
+    - claim: Mais fontes no SIEM significam mais detecção.
+      correction: Fonte sem normalização e sem regra só aumenta custo e ruído. O ganho vem da fonte que alguma consulta usa e que foi testada.
+  resources:
+    start: splunk-botsv3
+    deeper: [splunk-botsv1, splunk-search-reference, wazuh-quickstart, elastic-ecs, letsdefend-platform]
+    videos: [messer-701-security-tools, splunk-boss-of-the-soc-stream]
+  exercise:
+    id: ex-sqlite-correlation
+    title: Correlação de falha seguida de sucesso em SQLite
+    prediction: Com os eventos normalizados do lab (os do auth-triage-lab convertidos para JSON e os do nginx), diga antes de consultar quantos pares "5 ou mais falhas seguidas de sucesso do mesmo IP em até 5 minutos" existem e se a resposta muda ao trocar a janela por 1 minuto.
+    steps:
+      - "Converta o log sintético do auth-triage-lab para JSON Lines com @timestamp em UTC, source.ip, user.name e event.outcome (pode reaproveitar o normalizador do tópico anterior)."
+      - "Carregue em SQLite: `CREATE TABLE ev(raw TEXT);` e importe uma linha por registro; crie uma view com `json_extract(raw, '$.\"source.ip\"')` e os demais campos."
+      - Escreva a consulta de falhas por IP em baldes de 1 minuto com limiar 5.
+      - Escreva a correlação com um JOIN entre falhas e sucessos do mesmo IP, exigindo que o sucesso venha depois da última falha e em até 5 minutos.
+      - Rode com janelas de 1, 5 e 15 minutos e anote o resultado de cada uma.
+    checks:
+      - A correlação encontra o caso de 203.0.113.45 (falhas e depois sucesso de alice) e explica por que 198.51.100.7 não passa do limiar.
+      - O relatório mostra como cada janela muda o resultado.
+  experiment:
+    title: O evento atrasado que a consulta agendada perde
+    project: auth-triage-lab
+    steps:
+      - "Simule uma consulta agendada a cada 5 minutos sobre os 5 minutos anteriores, rodando a consulta de limiar sobre fatias consecutivas do arquivo por horário de ingestão."
+      - "Atrase artificialmente dois eventos de falha (mude o horário de ingestão para 6 minutos depois do horário do evento) e rode de novo."
+      - Corrija com janela sobreposta (10 minutos, executada a cada 5) e com deduplicação do alerta.
+      - "Se tiver hardware, carregue o BOTS v1 ou v3 num Splunk de lab e refaça a mesma lógica em SPL para uma pergunta do conjunto."
+    observe:
+      - Em que configuração o alerta some, e em qual ele volta sem duplicar.
+      - Quanto do trabalho de cada consulta é o mesmo em SQL e na linguagem do SIEM.
+  reflectionQuestions:
+    - Por que a janela da regra deve usar o horário do evento e não o de ingestão, e quando isso sai caro?
+    - Que chave você usaria para correlacionar eventos de VPN, SSH e aplicação web da mesma pessoa, e o que pode deixá-la suja?
+    - Qual pergunta do BOTS (ou do seu lab) não dá para responder com uma única fonte?
+  completionCriteria:
+    - Entrega consultas de limiar e de correlação em SQL sobre eventos normalizados, com o resultado para três janelas.
+    - Demonstra a perda de um evento atrasado numa consulta agendada e a correção.
+    - Escreve a mesma lógica na linguagem de um SIEM (SPL, Wazuh ou outro) e compara.
+  evidencePrompts:
+    - Consultas SQL, a saída de cada janela e a versão na linguagem do SIEM.
+    - Demonstração do evento atrasado antes e depois da correção.
+  firstAction: "Abra o README do BOTS v3 e anote o tamanho do dataset, a licença e a versão do Splunk exigida; decida se o seu hardware comporta ou se vai treinar em SQLite."
+  kit:
+    - term: "intervalo → filtro → agregação por janela → limiar → correlação"
+      use: "A forma de quase toda consulta de detecção."
+    - term: "SELECT ip, strftime('%Y-%m-%dT%H:%M', ts) AS m, count(*) ... GROUP BY ip, m HAVING count(*) >= 5"
+      use: "Janela de 1 minuto com limiar em SQLite."
+    - term: "JOIN por chave com condição de tempo"
+      use: "Correlacionar eventos de fontes diferentes."
+    - term: "horário do evento x horário de ingestão"
+      use: "Detectar atraso e escolher a janela certa."
+    - term: "janela sobreposta + deduplicação"
+      use: "Não perder eventos atrasados nem alertar duas vezes."
+  deepDive:
+    - title: Boss of the SOC v1 e v3
+      why: Para treinar consultas em datasets grandes e realistas, com gabarito.
+      resource: splunk-botsv3
+    - title: Referência de comandos da SPL
+      why: Quando for traduzir as consultas do lab para a Splunk.
+      resource: splunk-search-reference
+    - title: Esquema comum para correlacionar fontes
+      why: Ao montar correlação entre muitas fontes, padronizar os campos-chave.
+      resource: elastic-ecs
+
+- id: sigma-detection-rules
+  stage: b-blue-team
+  title: Regras Sigma
+  status: authored
+  objective: Ler e escrever regras Sigma (logsource, seleções, condição, falsos positivos, nível e tags do ATT&CK), avaliar à mão se uma regra casa um evento, testá-la contra eventos sintéticos positivos e negativos e convertê-la com o sigma-cli, verificando se os nomes de campo batem com o seu pipeline.
+  whyItMatters: Sigma é o formato aberto que permite escrever uma detecção uma vez e convertê-la para o SIEM da vez, e o repositório da SigmaHQ é a maior biblioteca pública de detecções. Mas uma regra é um contrato com a fonte de log; se o seu parser chama o campo de outro nome, a regra converte sem erro e nunca dispara. Saber ler, testar e converter evita essa cegueira silenciosa.
+  prerequisites: [siem-search-correlation, linux-audit-telemetry]
+  related: [attack-defend-frameworks, detection-engineering-hunting, windows-event-sysmon]
+  mathThreads: [logic]
+  explanation: |
+    Uma regra Sigma é um YAML com três partes:
+    - **logsource**: de onde vêm os eventos (`product: linux`, `service: auditd`; ou `category: process_creation`, `product: windows`). É o que o conversor usa para escolher índice e mapeamento de campos.
+    - **detection**: seleções nomeadas e uma `condition`. Dentro de uma seleção, **chaves de um dicionário se combinam com E** e **valores numa lista se combinam com OU**. Uma seleção pode ser também uma lista de palavras-chave procuradas na mensagem inteira. A condição combina seleções: `selection and not filter`, `1 of selection_*`, `all of selection_*`.
+    - **metadados**: title, id, status, description, references, author, date, `falsepositives` (para quem tria; os conversores não leem), `level` e `tags` como `attack.t1136.001`.
+
+    Duas regras reais da SigmaHQ servem de modelo no lab:
+    - **Password Policy Discovery - Linux** (`service: auditd`): `selection_files` casa registros `type: PATH` com `name` em `/etc/login.defs`, `/etc/pam.d/...`; `selection_chage` casa `type: EXECVE` com `a0: chage` e `a1` em `--list` ou `-l`; `selection_passwd` casa `a0: passwd` com `a1` em `-S` ou `--status`; a condição é `1 of selection_*`. São exatamente os campos que o seu `ausearch` mostrou.
+    - **Privileged User Has Been Created** (log de autenticação): palavras-chave `new user` E (`GID=0,` ou `UID=0,` ou `GID=10,` ou `GID=27,`), com `condition: all of selection_*`. É a linha do `useradd` que você gerou em attack-defend-frameworks.
+
+    A **conversão** é feita pelo pySigma, via `sigma-cli`: um **backend** gera a linguagem do destino e **processing pipelines** traduzem nomes de campo genéricos para os do destino (`sigma convert -t <backend> -p <pipeline> regra.yml`). Se o seu pipeline de logs chama `a0` de `process.args[0]`, ou o `type` de `auditd.message_type`, você precisa de um pipeline que faça esse mapeamento, ou a consulta gerada procura campos que não existem.
+
+    Por isso toda regra precisa de **teste**: pelo menos um evento positivo (deve casar) e um negativo parecido (não deve), guardados junto da regra. As regras da SigmaHQ estão sob a Detection Rule License 1.1, que exige manter a atribuição.
+  misconceptions:
+    - claim: Se o sigma-cli converteu sem erro, a regra funciona no meu SIEM.
+      correction: A conversão só traduz sintaxe. Se os nomes de campo do seu pipeline não batem com os do backend, a consulta nunca casa. Só um evento de teste prova que funciona.
+    - claim: Numa seleção Sigma, todos os valores listados precisam aparecer.
+      correction: "Chaves do mesmo dicionário são E; valores de uma lista são OU. Em `a1: ['--list', '-l']`, basta um dos dois."
+    - claim: O campo falsepositives filtra os falsos positivos.
+      correction: É documentação para quem tria; os conversores não o usam. Para excluir algo, escreva uma seleção de filtro e use `and not` na condição.
+  resources:
+    start: sigma-rules-docs
+    deeper: [sigmahq-rules-repo, sigma-cli, sigma-specification, evtx-attack-samples, mitre-attack-t1136-001]
+    videos: [john-hammond-sigma-rules]
+  exercise:
+    id: ex-sigma-hand-eval
+    title: Avaliar regras Sigma à mão e escrever a sua
+    prediction: Para seis eventos (EXECVE de `chage -l alice`, EXECVE de `chage -E 0 alice`, PATH de `/etc/login.defs` lido por `cat`, a linha `useradd ... new user - name=svc, UID=1002, GID=27,`, a mesma linha com GID=100 e a linha de `userdel`), diga antes de testar quais casam cada uma das duas regras da SigmaHQ.
+    steps:
+      - "Baixe as duas regras do repositório SigmaHQ (`rules/linux/auditd/lnx_auditd_password_policy_discovery.yml` e `rules/linux/builtin/lnx_privileged_user_creation.yml`) e leia cada seleção."
+      - Gere os eventos reais na VM de lab (com as regras do auditd do tópico anterior e `useradd`/`userdel` de contas descartáveis) e escreva os seis eventos num arquivo de teste.
+      - Avalie à mão cada evento contra cada regra, seleção por seleção, e compare com a previsão.
+      - "Escreva uma regra sua, \"Falha de autenticação do sudo\", com logsource, seleção, condição, falsepositives, level e tag do ATT&CK, mais um evento positivo e um negativo gerados por você."
+    checks:
+      - A tabela evento x regra mostra o resultado e a seleção responsável por cada casamento.
+      - A regra nova tem teste positivo e negativo e o motivo do level escolhido.
+  experiment:
+    title: Converter e quebrar o contrato de campos
+    project: detection-pipeline-lab
+    steps:
+      - "Instale o conversor: `pipx install sigma-cli`, liste os backends com `sigma plugin list` e instale um com `sigma plugin install <backend>`."
+      - "Converta a regra de Password Policy Discovery com `sigma convert -t <backend> <arquivo>` (alguns backends exigem `-p <pipeline>`; leia a mensagem de erro) e leia a consulta gerada."
+      - Compare os nomes de campo da consulta com os nomes que o seu normalizador produz para os eventos do auditd.
+      - Rode a consulta gerada (ou a sua tradução manual dela) sobre os eventos do lab, troque o nome de um campo no normalizador e rode de novo.
+    observe:
+      - Se a consulta gerada usa os mesmos nomes de campo que o seu pipeline.
+      - Que a conversão continua funcionando depois da troca de nome, mas a detecção para de disparar.
+  reflectionQuestions:
+    - Por que a regra Privileged User Has Been Created usa palavras-chave e não campos, e que falso positivo isso permite?
+    - Que evento negativo "quase igual" você precisa guardar para garantir que uma mudança na regra não a deixou larga demais?
+    - Onde, no seu pipeline, você colocaria o teste automático que roda os eventos de teste contra todas as regras?
+  completionCriteria:
+    - Avalia à mão duas regras reais da SigmaHQ contra eventos do próprio lab e acerta a explicação de cada casamento.
+    - Escreve uma regra Sigma própria com metadados completos e testes positivo e negativo.
+    - Converte uma regra com o sigma-cli e demonstra a dependência dos nomes de campo.
+  evidencePrompts:
+    - Tabela evento x regra, a regra nova e os eventos de teste.
+    - Consulta gerada pelo sigma-cli e a demonstração do campo renomeado.
+  firstAction: "Abra a regra Password Policy Discovery no repositório da SigmaHQ e escreva, em português, o que cada seleção exige e o que `1 of selection_*` significa."
+  kit:
+    - term: "logsource: product / service / category"
+      use: "Dizer de que fonte a regra espera eventos."
+    - term: "dicionário = E, lista = OU"
+      use: "Ler qualquer seleção sem errar a lógica."
+    - term: "condition: selection and not filter / 1 of selection_* / all of selection_*"
+      use: "Combinar seleções e excluir casos conhecidos."
+    - term: "falsepositives, level, tags: attack.tNNNN"
+      use: "Metadados para triagem e cobertura do ATT&CK."
+    - term: "sigma convert -t <backend> -p <pipeline> regra.yml"
+      use: "Traduzir a regra para a linguagem do SIEM."
+    - term: "evento positivo + evento negativo por regra"
+      use: "Provar que a regra dispara e que não é larga demais."
+  deepDive:
+    - title: A especificação do formato
+      why: Quando um modificador ou condição não se comportar como você esperava.
+      resource: sigma-specification
+    - title: Testar regras com eventos de Windows prontos
+      why: Para regras de Windows sem uma VM Windows, usando arquivos .evtx de técnicas reais.
+      resource: evtx-attack-samples
+    - title: A biblioteca de regras da SigmaHQ
+      why: Antes de escrever uma regra nova, procurar se ela já existe e aprender com a revisão da comunidade.
+      resource: sigmahq-rules-repo
+
+- id: detection-engineering-hunting
+  stage: b-blue-team
+  title: Detection engineering e threat hunting
+  status: authored
+  objective: Conduzir uma detecção pelo ciclo hipótese, verificação de dados, regra, teste com dados sintéticos, implantação, medição e ajuste, documentá-la no formato ADS (Alerting and Detection Strategy) e fazer uma caçada guiada por hipótese que termine em achado, em detecção nova ou em lacuna de visibilidade registrada.
+  whyItMatters: Regras sem dono, sem teste e sem documentação apodrecem; em meses ninguém sabe por que existem, quantos falsos positivos dão ou que ponto cego aceitaram. Tratar detecção como software, com ciclo de vida, testes e revisão, é o que faz o SOC melhorar com o tempo. A caçada é como se descobre o que as regras ainda não veem.
+  prerequisites: [sigma-detection-rules, attack-defend-frameworks]
+  related: [alert-triage, siem-search-correlation, incident-reporting-playbooks]
+  mathThreads: [probability]
+  explanation: |
+    **Detection engineering** é desenvolver detecções como produto:
+    1. **Hipótese**: um comportamento, de preferência alto na Pyramid of Pain, ligado a uma técnica do ATT&CK ("contas locais criadas com grupo privilegiado fora da janela de mudança").
+    2. **Verificação de dados**: a telemetria existe, chega e tem os campos? (o inventário do lab responde).
+    3. **Regra**: em Sigma ou na linguagem do SIEM.
+    4. **Teste**: eventos sintéticos positivos e negativos, reproduzíveis; idealmente rodados automaticamente a cada mudança (detection as code: regras e testes no Git, testes no CI).
+    5. **Implantação** e **medição**: alertas por dia, fração de verdadeiros positivos, tempo de triagem.
+    6. **Ajuste**: cada exclusão com justificativa e dono; e **aposentadoria** quando a regra não paga o custo.
+
+    O framework **ADS** da Palantir fixa a documentação de cada detecção em nove seções: Goal, Categorization, Strategy Abstract, Technical Context, **Blind Spots and Assumptions**, False Positives, Validation, Priority e Response. As seções de pontos cegos e de validação são as que mais faltam nas regras do mundo real.
+
+    **Threat hunting** é a busca proativa pelo que as regras não pegam. Também parte de uma hipótese ("algum processo do servidor web está abrindo shells?"), mas a saída é uma de três: um **achado** (vira incidente), uma **detecção nova** (o padrão encontrado vira regra) ou uma **lacuna de visibilidade** (não havia dado para responder). Duas técnicas simples rendem muito:
+    - **contagem de pilha / cauda longa**: agrupe por algo (executável, processo pai, User-Agent, destino) e olhe os **menos frequentes**; o raro numa frota grande merece explicação;
+    - **linha de base**: compare com o que é normal (o pôster Hunt Evil da SANS mostra o normal de um host Windows).
+
+    A matemática da taxa de base, vista em alert-triage, volta aqui: uma regra com 1% de falso positivo sobre milhões de eventos por dia afoga a equipe. Medir é parte da regra.
+  misconceptions:
+    - claim: Uma detecção está pronta quando a regra dispara no teste.
+      correction: Falta saber o que ela não pega (pontos cegos), quanto ruído dá em dados normais, quem responde e como. O ADS existe para registrar isso antes da produção.
+    - claim: Threat hunting é procurar IOCs de relatórios nos logs.
+      correction: Varrer IOCs é útil, mas é detecção retroativa na base da pirâmide. Caçar é testar uma hipótese de comportamento, e o resultado vale mesmo quando nada é encontrado, porque prova cobertura ou revela lacuna.
+    - claim: Exclusões são só ajuste fino.
+      correction: Cada exclusão é um ponto cego deliberado que um atacante pode usar. Precisa de justificativa, dono e revisão periódica.
+  resources:
+    start: palantir-ads-framework
+    deeper: [mitre-attack-detection-strategies, mitre-car, sigmahq-rules-repo, sans-hunt-evil-poster, ms-appendix-l-events-to-monitor, mitre-attack-navigator]
+    videos: [bhis-detection-engineering-process, sans-threat-hunting-via-sysmon]
+  exercise:
+    id: ex-ads-and-hunt
+    title: Um ADS completo e uma caçada de cauda longa
+    prediction: Antes de começar, estime quantos executáveis distintos aparecem num dia de uso normal da sua VM de lab com a regra de execve do auditd, e quantos deles aparecem uma única vez.
+    steps:
+      - "Escreva o ADS da regra \"conta local criada com grupo privilegiado\" (a do Sigma de useradd) com as nove seções, incluindo pelo menos dois pontos cegos e como validar."
+      - "Monte os testes: três eventos positivos e três negativos, num arquivo versionado junto da regra, e um script que roda a regra sobre eles e falha se algum resultado mudar."
+      - "Faça a caçada: com um dia de eventos EXECVE do auditd, agrupe por `exe` (`ausearch -k exec -i --start today | grep -o 'exe=[^ ]*' | sort | uniq -c | sort -n | head -20`) e explique cada um dos 10 menos frequentes."
+      - Registre o resultado da caçada como achado, detecção nova ou lacuna de visibilidade.
+    checks:
+      - O ADS tem as nove seções, e Blind Spots e Validation são concretos (não "nenhum").
+      - O script de teste falha quando você altera a regra para algo errado de propósito.
+  experiment:
+    title: Medir o ruído antes de implantar
+    project: detection-pipeline-lab
+    steps:
+      - Rode a regra nova sobre 24 horas de eventos normais do lab (sem gerar nada de propósito) e conte os alertas.
+      - Gere dois eventos positivos no meio do período e confira que só eles disparam.
+      - Adicione uma exclusão de propósito larga demais e veja um dos positivos sumir; escreva a exclusão certa.
+    observe:
+      - Quantos alertas a regra daria por dia sem ajuste, e quantos depois.
+      - Como uma exclusão larga cria um falso negativo que nenhum alerta denuncia.
+  reflectionQuestions:
+    - Que seção do ADS você teria mais dificuldade de preencher para uma regra que já existe no seu trabalho, e o que isso revela?
+    - Por que uma caçada sem achados ainda é um resultado útil?
+    - Quando vale aposentar uma regra, e quem deveria decidir?
+  completionCriteria:
+    - Entrega um ADS completo para uma regra própria, com testes automatizados que falham quando a regra quebra.
+    - Conduz uma caçada de cauda longa e registra o resultado como achado, detecção ou lacuna.
+    - Mede o ruído da regra em dados normais antes de considerá-la pronta.
+  evidencePrompts:
+    - ADS, regra, eventos de teste e saída do script de teste (passando e falhando).
+    - Tabela da caçada com os executáveis raros e a explicação de cada um.
+  firstAction: "Leia a lista das nove seções do ADS no README da Palantir e escreva, para a regra de useradd, uma frase em Goal e uma em Blind Spots and Assumptions."
+  kit:
+    - term: "hipótese → dados → regra → teste → implantação → medição → ajuste"
+      use: "O ciclo de vida de uma detecção."
+    - term: "ADS: Goal ... Blind Spots and Assumptions ... Validation ... Response"
+      use: "Documentar cada detecção antes da produção."
+    - term: "sort | uniq -c | sort -n | head"
+      use: "Contagem de pilha: achar os eventos mais raros."
+    - term: "achado / detecção nova / lacuna de visibilidade"
+      use: "As três saídas possíveis de uma caçada."
+    - term: "regras e testes no Git, testes no CI"
+      use: "Detection as code: não quebrar uma regra sem perceber."
+  deepDive:
+    - title: Analytics do MITRE CAR
+      why: Para ver como outra equipe descreve hipótese, dados e pseudocódigo de detecções.
+      resource: mitre-car
+    - title: Como é o normal num host Windows
+      why: Antes de caçar em Windows, ter a linha de base de processos legítimos.
+      resource: sans-hunt-evil-poster
+    - title: O processo contado por quem faz
+      why: Para comparar o seu ciclo com o de uma equipe de detecção em produção.
+      resource: bhis-detection-engineering-process
+
+# ============================================================================
+# 4. Rede
+# ============================================================================
+
+- id: packet-capture-analysis
+  stage: b-blue-team
+  title: Análise de tráfego com tcpdump e Wireshark
+  status: authored
+  objective: Capturar tráfego do próprio lab com tcpdump usando filtros de captura (BPF), analisá-lo no Wireshark com filtros de exibição, seguir streams, usar as estatísticas de conversas e endpoints e dizer o que dá e o que não dá para ver em tráfego cifrado.
+  whyItMatters: Logs dizem o que os programas contaram; pacotes mostram o que de fato passou pela rede. Na triagem de rede, saber capturar no ponto certo, filtrar sem perder o que importa e ler um PCAP de exercício é a habilidade de base, e é também a que mais gera conclusões erradas quando se confunde filtro de captura com filtro de exibição.
+  prerequisites: [tcp-udp-sockets, dns-ip, defensive-home-lab]
+  related: [http-protocol, tls-concepts, network-security-monitoring]
+  explanation: |
+    **Onde** você captura decide o que vê: na interface de um host vê o tráfego dele (e o de loopback, se capturar em `lo` ou `any`); numa porta espelhada (SPAN) ou TAP vê o segmento inteiro. Captura só no que é seu ou do seu lab.
+
+    O **tcpdump** usa a libpcap, e o **filtro de captura** (sintaxe BPF, como `host 192.0.2.10 and port 53`) é aplicado no kernel **antes** de gravar: o que não casa nunca existiu na captura. O **snaplen** (`-s`) corta cada pacote num tamanho; com um snaplen pequeno você tem cabeçalhos e perde a carga útil. `-w arquivo.pcap` grava o binário para análise posterior; `-n` evita resolver nomes (que gera tráfego DNS próprio e atrasa).
+
+    O **Wireshark** abre o PCAP e aplica **dissectors** por protocolo. O **filtro de exibição** (`dns`, `http.request`, `tcp.flags.syn == 1 && tcp.flags.ack == 0`, `tls.handshake.extensions_server_name`) só esconde linhas; o pacote continua no arquivo. A referência de filtros dá o nome exato de cada campo. Três ferramentas resolvem a maior parte da triagem:
+    - **Statistics > Conversations / Endpoints**: quem fala com quem e quanto;
+    - **Statistics > Protocol Hierarchy**: que protocolos aparecem e em que proporção;
+    - **Follow > TCP Stream**: a conversa remontada na ordem.
+
+    Em **TLS**, o conteúdo é cifrado, mas ainda se vê: IPs e portas, horários e tamanhos, o **SNI** (o nome do servidor pedido no ClientHello) e o certificado em versões anteriores ao TLS 1.3. Padrões de tempo e tamanho continuam visíveis, o que importa para detectar beaconing no próximo tópico. No DNS, consulta e resposta se ligam pelo ID da transação.
+
+    Para treinar com tráfego que você não pode gerar, o malware-traffic-analysis.net publica PCAPs de infecções reais com respostas: abra só numa VM isolada e não extraia arquivos de dentro deles.
+  misconceptions:
+    - claim: Filtro de captura e filtro de exibição são a mesma coisa com sintaxes diferentes.
+      correction: O de captura (BPF) descarta no kernel e o pacote nunca é gravado; o de exibição só esconde no Wireshark. Errar o de captura perde evidência para sempre.
+    - claim: Com HTTPS não há nada para analisar na rede.
+      correction: IPs, portas, horários, tamanhos, SNI e o padrão de conexões continuam visíveis. Muito de detecção de rede (beaconing, destinos raros) funciona sem decifrar nada.
+    - claim: Se o tcpdump não mostrou o pacote, ele não passou pela máquina.
+      correction: Pode ter passado por outra interface, ter sido descartado por um filtro de captura ou perdido por buffer cheio (o tcpdump informa "dropped by kernel" ao terminar).
+  resources:
+    start: wireshark-user-guide
+    deeper: [tcpdump-manpage, wireshark-display-filter-reference, wireshark-sample-captures, malware-traffic-analysis-exercises]
+    videos: [chris-greer-learn-wireshark, hussein-wiresharking-tls]
+  exercise:
+    id: ex-pcap-one-request
+    title: Uma requisição, pacote por pacote
+    prediction: Você vai fazer um `curl http://localhost:8080/` para o nginx do lab numa conexão nova. Antes de capturar, diga quantos pacotes TCP a conversa terá do SYN ao último ACK e quais flags cada um leva.
+    steps:
+      - "Capture o loopback: `sudo tcpdump -i lo -n -w uma-req.pcap 'tcp port 8080'` e, em outro terminal, rode `curl -s localhost:8080/ -o /dev/null`; pare com Ctrl+C e anote a linha de pacotes descartados."
+      - "Abra no Wireshark, aplique `tcp.port == 8080` e numere os pacotes: handshake, requisição, resposta e encerramento."
+      - "Use Follow > TCP Stream e Statistics > Conversations e anote bytes em cada sentido."
+      - "Capture também uma consulta DNS (`sudo tcpdump -i any -n -w dns.pcap port 53` e `dig example.com`) e ligue consulta e resposta pelo ID da transação."
+    checks:
+      - A contagem de pacotes e as flags batem com a previsão ou a diferença está explicada.
+      - O relatório mostra o ID de transação do DNS na consulta e na resposta.
+  experiment:
+    title: O que o filtro e o snaplen apagam
+    project: beacon-hunt-lab
+    steps:
+      - "Repita a captura com `-s 64` e veja no Wireshark que a carga HTTP sumiu, mas os cabeçalhos TCP ficaram."
+      - "Capture com um filtro de captura errado de propósito (porta 80 em vez de 8080) e confirme que não há como recuperar o tráfego depois."
+      - "Faça uma requisição HTTPS para um servidor TLS do lab (ou `curl -s https://example.com -o /dev/null`, capturando só o seu tráfego) e ache o SNI com `tls.handshake.extensions_server_name`."
+      - Abra o exercício mais recente do malware-traffic-analysis.net numa VM isolada, use Statistics > Conversations e liste os três destinos com mais bytes.
+    observe:
+      - A diferença entre perder dados na captura e esconder dados na exibição.
+      - O que continua visível numa conexão TLS sem decifrar nada.
+  reflectionQuestions:
+    - Onde você colocaria o ponto de captura para ver o tráfego entre duas VMs do lab, e o que perderia capturando só num host?
+    - Que informação do TLS 1.3 deixou de ser visível para quem observa a rede, e o que continua?
+    - Por que `-n` é recomendado ao capturar durante um incidente?
+  completionCriteria:
+    - Captura e explica pacote por pacote uma requisição HTTP e uma consulta DNS do próprio lab.
+    - Demonstra a diferença entre filtro de captura, snaplen e filtro de exibição.
+    - Identifica o SNI numa conexão TLS e lista os principais destinos de um PCAP de exercício.
+  evidencePrompts:
+    - PCAPs do lab, capturas de tela com os filtros usados e a tabela de pacotes.
+    - Tabela de conversas do PCAP de exercício.
+  firstAction: "Rode `sudo tcpdump -i any -n -c 10` enquanto faz um `curl` qualquer e leia cada linha: horário, interface, origem, destino, flags e tamanho."
+  kit:
+    - term: "tcpdump -i any -n -s 0 -w cap.pcap 'host X and port Y'"
+      use: "Capturar só o que interessa, sem resolver nomes, gravando para análise."
+    - term: "filtro de captura (BPF) x filtro de exibição"
+      use: "Saber o que foi descartado de vez e o que só está escondido."
+    - term: "dns, http.request, tcp.flags.syn == 1 && tcp.flags.ack == 0"
+      use: "Filtros de exibição do dia a dia."
+    - term: "tls.handshake.extensions_server_name"
+      use: "Ver o nome do servidor pedido em conexões TLS."
+    - term: "Statistics > Conversations / Protocol Hierarchy; Follow > TCP Stream"
+      use: "Resumir quem fala com quem e remontar uma conversa."
+  deepDive:
+    - title: Exercícios com PCAPs de infecções reais
+      why: Depois de dominar o próprio tráfego, treinar triagem com respostas publicadas.
+      resource: malware-traffic-analysis-exercises
+    - title: Referência de campos de filtro
+      why: Quando precisar filtrar por um campo de protocolo que você nunca usou.
+      resource: wireshark-display-filter-reference
+    - title: Capturas de exemplo por protocolo
+      why: Para estudar protocolos que o seu lab não gera.
+      resource: wireshark-sample-captures
+
+- id: network-security-monitoring
+  stage: b-blue-team
+  title: Monitoramento de rede com Zeek e Suricata, DNS e beaconing
+  status: authored
+  objective: Transformar um PCAP em logs de transação com o Zeek, escrever e testar uma regra do Suricata, e detectar beaconing calculando, por par de origem e destino, a regularidade dos intervalos e dos tamanhos das conexões, separando beacons maliciosos de periódicos legítimos.
+  whyItMatters: Ninguém lê pacotes de uma rede inteira. O monitoramento de rede funciona porque ferramentas como o Zeek resumem cada conexão numa linha e o Suricata compara o tráfego com assinaturas. Comando e controle, mesmo cifrado, costuma ter uma regularidade que esses resumos expõem; saber medir essa regularidade é uma das caçadas de rede mais rentáveis.
+  prerequisites: [packet-capture-analysis, alert-triage]
+  related: [dns-ip, siem-search-correlation, threat-intel-sharing]
+  mathThreads: [probability]
+  explanation: |
+    O **Zeek** lê pacotes (ao vivo ou de um PCAP: `zeek -r arquivo.pcap`) e escreve **logs de transação**, um por protocolo. O `conn.log` tem uma linha por conexão: `ts`, `uid` (o identificador que liga a mesma conexão nos outros logs), `id.orig_h`/`id.resp_h`, portas, `duration`, `orig_bytes`/`resp_bytes`, `conn_state` (SF é abertura e fechamento normais) e `history` (letras das flags e dados; maiúsculas para quem iniciou, minúsculas para quem respondeu). O `dns.log`, o `http.log` e o `ssl.log` detalham cada protocolo. Com `LogAscii::use_json=T` os logs saem em JSON.
+
+    O **Suricata** é um IDS de assinaturas. Uma regra tem **ação** (alert, pass, drop, reject...), **cabeçalho** (protocolo, origem, direção `->` ou `<>`, destino) e **opções** entre parênteses, separadas por ponto e vírgula, em que a ordem importa: `alert http any any -> any any (msg:"LAB beacon path"; flow:established,to_server; http.uri; content:"/lab-beacon"; sid:1000001; rev:1;)`. Rodando sobre um PCAP, ele grava os alertas no `eve.json`. Os dois se completam: o Zeek descreve tudo, o Suricata aponta o que casou com uma assinatura.
+
+    **Beaconing** é o implante "ligando para casa" periodicamente. Para cada par (origem, destino), olhe:
+    - **número de conexões** no período;
+    - **intervalos** entre conexões consecutivas: a mediana e a dispersão (desvio absoluto mediano, ou coeficiente de variação). Um beacon a cada 30 s com jitter de 10% tem intervalos concentrados perto de 30;
+    - **tamanhos**: requisições e respostas quase iguais;
+    - **cobertura do dia**: o padrão segue de madrugada, quando ninguém usa a máquina.
+
+    Muita coisa legítima é periódica: NTP, verificação de atualizações, telemetria, sincronização de e-mail. A detecção sozinha não basta: cada candidato precisa de contexto (o destino é conhecido, o processo é esperado?). O RITA, da Active Countermeasures, faz essa pontuação sobre logs do Zeek.
+
+    No **DNS**, os sinais clássicos são muitos NXDOMAIN de um host, subdomínios longos e com cara de aleatórios (dados codificados) e volume alto de consultas TXT para um mesmo domínio, que sugerem túnel. No ATT&CK, isso está em T1071 (Application Layer Protocol); no D3FEND, a contramedida é D3-NTA.
+  misconceptions:
+    - claim: Tráfego periódico é sinal de malware.
+      correction: Muito software legítimo é periódico (NTP, atualizações, telemetria). A periodicidade gera candidatos; a decisão vem do contexto do destino, do processo e do horário.
+    - claim: Zeek e Suricata fazem a mesma coisa.
+      correction: O Zeek registra todas as transações com campos ricos, sem julgar; o Suricata compara com assinaturas e alerta. Um responde "o que aconteceu", o outro "o que casou com algo conhecido".
+    - claim: Jitter aleatório esconde o beacon.
+      correction: Jitter espalha os intervalos em torno da média, mas a distribuição continua concentrada e o número de conexões ao longo do dia continua alto. Medidas robustas, como a mediana e o desvio absoluto mediano, ainda separam o padrão.
+  resources:
+    start: zeek-quickstart
+    deeper: [zeek-conn-log, zeek-dns-log, suricata-rules-format, suricata-quickstart, rita-github, mitre-attack-t1071, d3fend-network-traffic-analysis, malware-traffic-analysis-exercises]
+    videos: [zeek-hunting-threats-fundamentals, chris-brenton-beacon-analysis, univesp-ids-honeypot]
+  exercise:
+    id: ex-beacon-intervals
+    title: Medir o intervalo de um beacon sintético
+    prediction: Você vai gerar um beacon HTTP a cada 30 s com jitter de até 5 s para o nginx do lab, mais requisições aleatórias de "uso normal". Antes de medir, diga a mediana e a faixa de intervalos que espera para o beacon e para o ruído.
+    steps:
+      - "Comece a captura: `sudo tcpdump -i lo -n -w beacon.pcap 'tcp port 8080'`."
+      - "Gere o beacon: `for i in $(seq 40); do curl -s localhost:8080/lab-beacon -o /dev/null; sleep $((25 + RANDOM % 11)); done` e, em paralelo, ruído com intervalos irregulares para outras URLs."
+      - "Rode `zeek -r beacon.pcap LogAscii::use_json=T` e confira conn.log e http.log."
+      - "Extraia os horários das requisições ao /lab-beacon com `jq` sobre o http.log, calcule os intervalos e, em Python com o módulo statistics, a mediana, o desvio absoluto mediano e o coeficiente de variação; faça o mesmo para o ruído."
+    checks:
+      - O relatório mostra as duas distribuições de intervalos e as medidas que as separam.
+      - A conclusão diz qual limiar de dispersão separaria beacon de ruído neste PCAP e qual risco ele tem.
+  experiment:
+    title: Suricata no mesmo PCAP e um periódico legítimo
+    project: beacon-hunt-lab
+    steps:
+      - "Escreva `local.rules` com a regra do /lab-beacon (sid na faixa local, como 1000001) e rode `suricata -r beacon.pcap -S local.rules -l saida/`; leia `saida/eve.json` com `jq 'select(.event_type == \"alert\")'`."
+      - Mude a regra para exigir `flow:established,to_server` e confirme que ela ainda casa.
+      - "Capture 30 minutos de tráfego normal da VM (sem o beacon) e procure pares com intervalos regulares; identifique o processo ou serviço legítimo de cada um."
+    observe:
+      - O alerta do Suricata e o mesmo evento no http.log do Zeek, ligados pelo horário e pelos endereços.
+      - Quais periódicos legítimos a sua métrica de beaconing pegaria e que contexto os descarta.
+  reflectionQuestions:
+    - Que métrica de dispersão é mais resistente a um único intervalo muito longo (a máquina dormiu), e por quê?
+    - Por que uma assinatura no caminho /lab-beacon é fácil de contornar e a medida de periodicidade não?
+    - Que três perguntas de contexto você faria antes de chamar um par periódico de comando e controle?
+  completionCriteria:
+    - Gera um beacon sintético, transforma o PCAP em logs do Zeek e mede intervalos com mediana e dispersão.
+    - Escreve e testa uma regra do Suricata sobre o mesmo PCAP.
+    - Identifica pelo menos um periódico legítimo na própria VM e explica como descartá-lo.
+  evidencePrompts:
+    - conn.log/http.log em JSON, o script de intervalos e as medidas do beacon e do ruído.
+    - local.rules, o alerta no eve.json e a lista de periódicos legítimos.
+  firstAction: "Siga a seção Running Zeek do Quick Start com qualquer PCAP do seu lab e abra o conn.log gerado, identificando o uid, o conn_state e o history de uma conexão."
+  kit:
+    - term: "zeek -r cap.pcap LogAscii::use_json=T"
+      use: "Transformar um PCAP em logs de transação em JSON."
+    - term: "conn.log: uid, duration, orig_bytes, conn_state, history"
+      use: "Ler o resumo de cada conexão e ligar com os outros logs."
+    - term: "alert http any any -> any any (msg:...; content:...; sid:...; rev:...;)"
+      use: "A forma de uma regra do Suricata."
+    - term: "suricata -r cap.pcap -S local.rules -l saida/"
+      use: "Rodar assinaturas sobre um PCAP e ler o eve.json."
+    - term: "mediana e desvio absoluto mediano dos intervalos"
+      use: "Medir a regularidade de um par origem/destino."
+    - term: "NXDOMAIN em excesso, subdomínios longos, muito TXT"
+      use: "Sinais de abuso de DNS para olhar no dns.log."
+  deepDive:
+    - title: Pontuação de beaconing com o RITA
+      why: Comparar o seu cálculo com o de uma ferramenta usada em caçadas reais.
+      resource: rita-github
+    - title: Campo a campo do dns.log
+      why: Quando for caçar túnel por DNS ou domínios gerados por algoritmo.
+      resource: zeek-dns-log
+    - title: Análise de beacons como base de threat hunting
+      why: Para ver a lógica de priorização de quem mantém o RITA.
+      resource: chris-brenton-beacon-analysis
+
+# ============================================================================
+# 5. Endpoint e forense
+# ============================================================================
+
+- id: host-triage-timeline
+  stage: b-blue-team
+  title: Triagem de host, linha do tempo e cadeia de custódia
+  status: authored
+  objective: Fazer a triagem ao vivo de um host Linux seguindo a ordem de volatilidade, registrando cada comando com horário e hash da saída, montar uma linha do tempo de sistema de arquivos a partir dos horários MAC (com fls e mactime numa imagem) e manter um registro de cadeia de custódia.
+  whyItMatters: Na primeira hora de um incidente, o que se coleta e em que ordem decide o que dá para provar depois. Desligar a máquina apaga memória e conexões; rodar comandos sem registro muda o sistema sem deixar rastro de quem mudou. Uma triagem disciplinada e uma linha do tempo confiável transformam suspeita em sequência de fatos.
+  prerequisites: [linux-audit-telemetry, filesystems, alert-triage]
+  related: [incident-response-basics, memory-forensics, processes-syscalls]
+  explanation: |
+    A **ordem de volatilidade** da RFC 3227 manda coletar do mais volátil para o menos: registradores e cache; tabela de rotas, cache ARP, tabela de processos, estatísticas do kernel e **memória**; sistemas de arquivos temporários; **disco**; logs remotos; configuração física e topologia; mídia de arquivo. Na prática de triagem: memória e processos e conexões primeiro, depois `/tmp` e `/dev/shm`, depois o disco.
+
+    **Todo comando de coleta altera o sistema**: carrega bibliotecas, atualiza horários de acesso, ocupa memória. Por isso:
+    - use binários confiáveis (de mídia somente leitura, se o host pode estar comprometido);
+    - grave a saída fora do disco analisado (pendrive, compartilhamento, `nc` para outra máquina do lab);
+    - registre cada comando com horário em UTC e calcule `sha256sum` de cada arquivo de saída.
+
+    Comandos de triagem num Linux: `ps -eo pid,ppid,user,lstart,cmd --forest` (árvore de processos), `ss -tupan` (conexões e quem as abriu), `ls -l /proc/*/exe 2>/dev/null | grep deleted` (processo rodando de binário apagado), `last -F` e `journalctl` (logins), `systemctl list-timers --all` e `/etc/cron*` (persistência agendada), `~/.ssh/authorized_keys` de cada usuário e `find / -xdev -newermt '<data>'` (arquivos modificados desde o início suspeito).
+
+    A **linha do tempo** de sistema de arquivos usa os horários de cada inode: **mtime** (conteúdo mudou), **atime** (acesso; pouco confiável, pois montagens com `relatime` só o atualizam às vezes), **ctime** (metadados mudaram) e, em sistemas de arquivos que guardam, **crtime/birth**. `touch -d` reescreve mtime e atime, mas o ctime registra o momento do `touch`: é o que denuncia **timestomping** num Linux. Numa imagem de disco, o `fls -r -m /` gera um *body file* com esses horários (inclusive de arquivos apagados cujo nome ainda está no diretório), e o `mactime -b` ordena tudo numa linha do tempo. O Plaso estende isso para uma super timeline com logs e outros artefatos.
+
+    A **cadeia de custódia** é um registro de cada evidência: o que é, de onde veio, quem coletou, quando (UTC), hash, onde está guardada e cada transferência. Se o hash mudou ou há lacuna no registro, a evidência perde valor.
+  misconceptions:
+    - claim: O primeiro passo num host suspeito é desligá-lo para preservar a evidência.
+      correction: Desligar apaga a memória, as conexões e os processos, que estão no topo da ordem de volatilidade. Isole da rede se precisar conter, colete o volátil e só então decida.
+    - claim: O mtime diz quando o arquivo foi criado.
+      correction: Diz quando o conteúdo mudou pela última vez, e pode ser reescrito com touch. Criação é o crtime (quando existe); o ctime ajuda a perceber timestomping.
+    - claim: Coletar com cuidado significa não mudar nada no sistema.
+      correction: Toda coleta ao vivo muda algo. O cuidado é minimizar, saber o que mudou e registrar cada ação com horário e hash.
+  resources:
+    start: rfc-3227
+    deeper: [nist-sp-800-86, sleuthkit-fls, sleuthkit-mactime, plaso-users-guide, digital-corpora, ausearch-man, sans-posters, btlo-platform]
+    videos: [messer-701-digital-forensics, 13cubed-plaso-log2timeline]
+  exercise:
+    id: ex-live-triage-script
+    title: Triagem ao vivo de uma VM com artefatos plantados
+    prediction: Você vai plantar três artefatos na VM de lab (um timer do systemd que roda um script em /tmp, uma chave extra em authorized_keys e um arquivo com mtime falso). Antes de procurar, diga qual comando de triagem acha cada um e qual deles o timestomping esconderia de uma busca por mtime.
+    steps:
+      - "Tire um snapshot e plante, como root: um script `/tmp/.lab-tarefa.sh` que escreve a data em `/tmp/.lab-saida`, um timer do systemd que o roda a cada minuto, uma linha de comentário extra em `~/.ssh/authorized_keys` de um usuário de teste, e `touch -d '2020-01-01' /usr/local/bin/lab-ferramenta` num arquivo novo."
+      - "Escreva `triagem.sh` que roda, nesta ordem, processos, conexões, binários apagados, logins, timers e cron, chaves SSH e arquivos modificados no último dia, gravando cada saída num diretório fora da VM (pasta compartilhada só para escrita ou `nc` para o host) e um diário com `date -u +%FT%TZ` antes de cada comando."
+      - "Calcule `sha256sum` de cada saída e abra o registro de cadeia de custódia (evidência, origem, coletor, horário UTC, hash, local)."
+      - "Ache os três artefatos nas saídas e use `stat` no arquivo com timestomping para comparar mtime e ctime."
+    checks:
+      - Os três artefatos aparecem nas saídas com o comando que os revelou.
+      - O diário, os hashes e o registro de custódia permitem a outra pessoa refazer a coleta e verificar que nada mudou.
+  experiment:
+    title: Linha do tempo de uma imagem com arquivo apagado
+    project: host-forensics-lab
+    steps:
+      - "Crie uma imagem pequena: `dd if=/dev/zero of=lab.img bs=1M count=64 && mkfs.ext4 -q lab.img`, monte com `sudo mount -o loop lab.img /mnt/lab`."
+      - "Crie três arquivos com alguns segundos de intervalo, apague um, mude o conteúdo de outro e desmonte."
+      - "Gere a linha do tempo: `fls -r -m / lab.img > body.txt` e `mactime -b body.txt -d > timeline.csv` (pacote sleuthkit)."
+      - Ache na linha do tempo o arquivo apagado e a ordem das operações.
+    observe:
+      - Que informação sobre o arquivo apagado ainda está na imagem e qual se perdeu.
+      - Como a sequência criar, modificar, apagar aparece nas colunas de mtime, atime e ctime.
+  reflectionQuestions:
+    - Que item da ordem de volatilidade você coletaria primeiro num servidor de banco de dados suspeito, e o que perderia se invertesse a ordem?
+    - Por que o ctime é mais difícil de falsificar que o mtime, e o que ainda assim pode alterá-lo?
+    - Que lacuna no registro de cadeia de custódia tornaria a sua evidência inútil num processo?
+  completionCriteria:
+    - Executa uma triagem ao vivo na ordem de volatilidade, com diário em UTC, hashes e registro de custódia.
+    - Encontra artefatos de persistência plantados e explica o timestomping pelo ctime.
+    - Monta uma linha do tempo com fls e mactime de uma imagem e identifica um arquivo apagado.
+  evidencePrompts:
+    - triagem.sh, o diário de ações, os hashes e o registro de cadeia de custódia.
+    - timeline.csv da imagem com as linhas do arquivo apagado destacadas.
+  firstAction: "Leia a seção 2.1 da RFC 3227 e escreva a ordem de volatilidade adaptada para a sua VM de lab, com um comando de coleta para cada item."
+  kit:
+    - term: "ordem de volatilidade (RFC 3227)"
+      use: "Coletar memória, processos e conexões antes do disco."
+    - term: "ps -eo pid,ppid,user,lstart,cmd --forest; ss -tupan"
+      use: "Ver árvore de processos e conexões com quem as abriu."
+    - term: "ls -l /proc/*/exe | grep deleted"
+      use: "Achar processo rodando de binário apagado."
+    - term: "stat arquivo (mtime, atime, ctime, birth)"
+      use: "Ler os horários de um inode e perceber timestomping."
+    - term: "fls -r -m / imagem > body.txt; mactime -b body.txt -d"
+      use: "Linha do tempo de sistema de arquivos de uma imagem."
+    - term: "sha256sum + diário date -u + registro de custódia"
+      use: "Provar que a evidência não mudou e quem a manuseou."
+  deepDive:
+    - title: Super timeline com o Plaso
+      why: Quando a linha do tempo precisar juntar sistema de arquivos, logs e outros artefatos.
+      resource: plaso-users-guide
+    - title: Forense integrada à resposta a incidente (NIST SP 800-86)
+      why: Para ver como coleta, exame, análise e relatório se encaixam no processo de resposta.
+      resource: nist-sp-800-86
+    - title: Imagens de disco para praticar
+      why: Para treinar em imagens maiores que as do seu lab.
+      resource: digital-corpora
+
+- id: memory-forensics
+  stage: b-blue-team
+  title: Forense de memória com Volatility 3
+  status: authored
+  objective: Adquirir a memória de uma VM Linux de lab com o AVML, preparar a tabela de símbolos do kernel exato e usar plugins do Volatility 3 (banners, linux.pslist, linux.pstree, linux.bash, linux.ip.Addr, linux.malfind) para reconstruir processos, comandos e rede, comparando com o que o sistema mostrava ao vivo.
+  whyItMatters: "Muita coisa só existe na memória: processos rodando de binários apagados, comandos digitados que não foram gravados no histórico em disco, conexões abertas, código injetado. A análise de memória também é independente do sistema investigado, que pode estar mentindo para o ps. É a parte da forense que mais assusta iniciantes e a que mais revela."
+  prerequisites: [host-triage-timeline, virtual-memory]
+  related: [processes-syscalls, malware-triage-yara]
+  explanation: |
+    Uma imagem de memória é uma cópia da RAM física. O kernel guarda nela as estruturas que descrevem o sistema: a lista de tarefas (`task_struct`) com cada processo, os mapeamentos de memória de cada um, sockets, módulos carregados. O Volatility lê essas estruturas **sem pedir nada ao sistema investigado**: se um rootkit esconde um processo do `ps`, a estrutura pode continuar na memória.
+
+    **Aquisição.** O Volatility não adquire memória; o tutorial de Linux aponta o **AVML** (da Microsoft), que roda em espaço de usuário e grava a imagem num arquivo. Grave fora do disco analisado quando puder, calcule o hash e registre na cadeia de custódia. A aquisição de uma máquina viva leva tempo, e a memória muda enquanto é lida ("smear"): estruturas podem sair inconsistentes.
+
+    **Símbolos.** Para interpretar as estruturas, o Volatility 3 precisa de uma **tabela de símbolos (ISF)** do **kernel exato** da imagem. O plugin `banners` lê a versão do kernel da própria imagem; com ela, procure um ISF pronto (o tutorial cita o repositório volatility3-symbols) ou gere um a partir dos símbolos de depuração do kernel (o `dwarf2json` converte DWARF para o JSON do Volatility). O ISF vai para `volatility3/symbols`. Sem o ISF certo, os plugins de Linux falham.
+
+    **Plugins** (forma: `python3 vol.py -f memoria.lime <plugin>`):
+    - `linux.pslist` percorre a lista de tarefas; `linux.pstree` mostra a hierarquia;
+    - `linux.bash` recupera o histórico de comandos da memória dos processos bash, inclusive o que não foi gravado no arquivo;
+    - `linux.ip.Addr` e `linux.ip.Link` mostram endereços e interfaces;
+    - `linux.malfind` aponta regiões de memória executáveis suspeitas (onde código injetado costuma morar).
+    No Windows, os equivalentes começam com `windows.` (`windows.pslist`, `windows.pstree`, `windows.netscan`, `windows.malfind`).
+
+    O método é comparar: o que a triagem ao vivo mostrou (ps, ss) contra o que a memória mostra. Diferenças são pistas, ou efeitos do smear; documente as duas hipóteses.
+  misconceptions:
+    - claim: O Volatility tira a imagem de memória.
+      correction: Ele só analisa. A aquisição é feita por outra ferramenta (AVML no Linux, por exemplo) ou pelo hipervisor.
+    - claim: Qualquer imagem de Linux abre no Volatility 3 direto.
+      correction: É preciso a tabela de símbolos do kernel exato. O banners diz qual kernel é; sem o ISF correspondente, os plugins de Linux não funcionam.
+    - claim: Se o linux.pslist mostra o processo, ele estava rodando quando a imagem terminou.
+      correction: A imagem não é um instante; ela foi lida ao longo de segundos ou minutos. Um processo pode ter saído durante a leitura, e estruturas podem aparecer inconsistentes.
+  resources:
+    start: volatility3-linux-tutorial
+    deeper: [avml, volatility3-symbol-tables, dwarf2json, rfc-3227, sans-posters, cyberdefenders-blue-team-labs]
+    videos: [dfirscience-volatility3-intro, 13cubed-intro-memory-forensics]
+  exercise:
+    id: ex-volatility-linux-lab
+    title: Processos e comandos que só a memória lembra
+    prediction: Você vai digitar comandos num bash com `HISTFILE=/dev/null` (que não grava histórico em disco), deixar rodando um script Python com um socket em escuta e apagar o arquivo do script. Antes de analisar, diga quais desses vestígios aparecem em linux.bash, linux.pslist e nos arquivos em disco.
+    steps:
+      - "Na VM de lab (snapshot antes), abra um bash, rode `export HISTFILE=/dev/null` e digite três comandos marcantes (`echo lab-memoria-1`, por exemplo)."
+      - "Inicie `python3 /tmp/lab-escuta.py &` (um script que abre um socket TCP em 127.0.0.1:9099 e dorme) e apague o arquivo com `rm /tmp/lab-escuta.py`."
+      - "Registre o estado ao vivo: `ps -eo pid,ppid,cmd --forest`, `ss -tlnp` e `ls -l /proc/<pid>/exe`."
+      - "Adquira com o AVML (`sudo ./avml memoria.lime`), calcule `sha256sum` e copie a imagem para fora da VM."
+      - "Rode `vol.py -f memoria.lime banners`, obtenha o ISF do kernel exato e rode linux.pslist, linux.pstree e linux.bash."
+    checks:
+      - Os três comandos marcantes aparecem no linux.bash e não existem em nenhum arquivo de histórico em disco.
+      - O processo Python com o arquivo apagado aparece no pslist e o relatório compara com o ps ao vivo.
+  experiment:
+    title: Sem símbolos, com símbolos e o smear
+    project: host-forensics-lab
+    steps:
+      - Rode um plugin de Linux antes de instalar o ISF e anote a mensagem de erro.
+      - Instale o ISF e rode de novo.
+      - "Durante uma segunda aquisição, rode um laço que cria e encerra processos (`for i in $(seq 500); do sleep 0.01 & done`) e compare o pslist com o esperado."
+      - Rode linux.malfind na imagem e explique cada resultado (em processos normais, JIT e afins podem aparecer).
+    observe:
+      - Por que a versão exata do kernel importa para ler as estruturas.
+      - Se há processos que aparecem pela metade ou listas inconsistentes na imagem tirada com o sistema ocupado.
+  reflectionQuestions:
+    - Que evidência você só teria na memória e que mudaria a conclusão de um incidente?
+    - Por que a análise de memória é mais confiável que perguntar ao sistema comprometido, e qual é o limite disso?
+    - Onde gravar a imagem de memória numa máquina comprometida sem destruir evidência no disco?
+  completionCriteria:
+    - Adquire a memória de uma VM com hash e registro de custódia e a analisa com o ISF correto.
+    - Recupera com linux.bash comandos que não estão em disco e acha um processo com binário apagado.
+    - Explica smear e a necessidade de símbolos com exemplos da própria imagem.
+  evidencePrompts:
+    - Saídas de banners, linux.pslist, linux.pstree e linux.bash, com o estado ao vivo ao lado.
+    - Hash da imagem e o registro de custódia.
+  firstAction: "Rode `uname -r` na VM de lab e anote a versão exata do kernel: é a tabela de símbolos que você vai precisar."
+  kit:
+    - term: "avml memoria.lime"
+      use: "Adquirir a memória de um Linux em espaço de usuário."
+    - term: "vol.py -f memoria.lime banners"
+      use: "Descobrir o kernel exato e, com ele, o ISF necessário."
+    - term: "volatility3/symbols (ISF)"
+      use: "Onde fica a tabela de símbolos que os plugins de Linux exigem."
+    - term: "linux.pslist / linux.pstree / linux.bash"
+      use: "Processos, hierarquia e comandos digitados recuperados da memória."
+    - term: "linux.ip.Addr / linux.malfind"
+      use: "Rede e regiões executáveis suspeitas."
+    - term: "comparar ao vivo x memória"
+      use: "Diferenças são pistas (ou smear); documente as duas hipóteses."
+  deepDive:
+    - title: Gerar tabelas de símbolos
+      why: Quando não houver ISF pronto para o kernel da sua imagem.
+      resource: volatility3-symbol-tables
+    - title: Conversor de símbolos DWARF
+      why: Para entender de onde vem o ISF e gerar o seu a partir do kernel de depuração.
+      resource: dwarf2json
+    - title: Desafios de memória prontos
+      why: Para praticar com imagens de incidentes que você não poderia gerar no lab.
+      resource: cyberdefenders-blue-team-labs
+
+# ============================================================================
+# 6. Malware
+# ============================================================================
+
+- id: malware-triage-yara
+  stage: b-blue-team
+  title: Triagem de malware e regras YARA
+  status: authored
+  objective: Fazer a triagem estática de um arquivo sem executá-lo (tipo, hashes, strings, cabeçalhos), saber quando e como a análise dinâmica exige uma sandbox isolada, escrever regras YARA testadas contra um conjunto limpo para medir falso positivo, e explicar a diferença entre IOC e TTP com o próprio experimento.
+  whyItMatters: Em incidentes aparece um arquivo suspeito, e a pergunta "o que é isso e onde mais está?" precisa de resposta rápida e segura. Uma triagem estática responde muito sem risco; uma regra YARA boa procura o arquivo em todos os hosts. Uma regra ruim ou um arquivo executado fora de sandbox criam um segundo incidente.
+  prerequisites: [host-triage-timeline]
+  related: [memory-forensics, threat-intel-sharing, soc-detection-response-model]
+  explanation: |
+    **Triagem estática** é examinar sem executar:
+    - `file` diz o formato pelo conteúdo (ELF, PE, script), não pela extensão;
+    - `sha256sum` identifica o arquivo exato, útil para buscar e compartilhar, mas frágil: mudar um byte muda o hash inteiro (a base da Pyramid of Pain);
+    - `strings -n 8` mostra texto embutido: URLs, caminhos, mensagens, nomes de funções;
+    - `readelf -h`/`readelf -d` (ou ferramentas de PE no Windows) mostram arquitetura, ponto de entrada e bibliotecas;
+    - alta entropia em trechos grandes sugere compressão ou cifra (empacotamento).
+
+    **Análise dinâmica** é executar e observar (processos, arquivos, rede, com strace, auditd, Sysmon). Só numa **VM isolada**: sem rede ou com rede simulada, sem pastas compartilhadas, com snapshot para restaurar, nunca no host nem em container. No ramo, o "malware" é seguro: o **arquivo de teste EICAR** (68 caracteres ASCII que antivírus tratam como vírus sem ser um) e binários que você mesmo compila. Amostras reais ficam para depois, com uma distribuição como o REMnux e o isolamento revisado.
+
+    **YARA** descreve famílias de arquivo por conteúdo. Uma regra tem `meta` (opcional), `strings` e uma `condition` obrigatória:
+    - strings de texto (`"lab-marcador"`), com modificadores `nocase`, `wide` (dois bytes por caractere, comum em binários Windows), `ascii`, `fullword`;
+    - strings hexadecimais com curingas e saltos (`{ 7F 45 4C 46 ?? ?? [2-4] 00 }`);
+    - expressões regulares (`/lab-[0-9]{3}/`);
+    - condições como `any of them`, `2 of ($a*)`, `filesize < 1MB`, `uint32(0) == 0x464C457F` (cabeçalho ELF).
+    `yara -s regra.yar alvo` mostra as strings que casaram; `-r` varre diretórios.
+
+    O risco de uma regra YARA é ser genérica demais. Antes de usá-la, rode contra um **conjunto limpo** (por exemplo, `/usr/bin` da sua VM) e conte os falsos positivos. E compare com o hash: uma regra baseada em strings que o autor do malware precisa manter (uma configuração, um protocolo) sobrevive a recompilações; o hash não sobrevive a um byte.
+
+    **IOC x TTP**: hash, IP, domínio e string são indicadores de comprometimento (IOCs), úteis e efêmeros; o comportamento (criar uma conta privilegiada, fazer beacon a cada 30 s) é TTP e dura mais. Uma boa triagem de arquivo termina com os dois.
+  misconceptions:
+    - claim: O hash é a melhor forma de detectar um malware conhecido.
+      correction: "É a mais precisa e a mais frágil: recompilar ou mudar um byte gera outro hash. Regras de conteúdo (YARA) e de comportamento duram mais."
+    - claim: Dá para analisar um executável suspeito rodando-o num container.
+      correction: O container compartilha o kernel do host e costuma ter rede. Execução de código não confiável é em VM isolada, sem rede ou com rede simulada, com snapshot.
+    - claim: Uma regra YARA que casou com a amostra está pronta.
+      correction: Falta medir os falsos positivos contra arquivos limpos e testar variações da amostra. Uma regra que casa com /usr/bin inteiro não serve para caçar.
+  resources:
+    start: yara-writing-rules
+    deeper: [yara-commandline, eicar-test-file, remnux-docs, yara-x, bianco-pyramid-of-pain, sans-posters]
+    videos: [bsideskc-yara-rule-writing-101, john-hammond-classify-malware-yara]
+  exercise:
+    id: ex-yara-own-sample
+    title: Regra YARA para uma amostra que você mesmo fez
+    prediction: Você vai compilar um programa C com uma string marcante e depois recompilá-lo mudando um único caractere de outra string. Antes de rodar, diga o que acontece com o sha256 e com uma regra YARA baseada na string marcante, e quantos arquivos de /usr/bin você espera que a regra case.
+    steps:
+      - "Escreva `amostra.c` com uma string marcante (`\"lab-c2-config:v1\"`) e outra comum (`\"usage: %s\\n\"`), compile (`cc -O0 -o amostra amostra.c`) e faça a triagem estática: `file`, `sha256sum`, `strings -n 8`, `readelf -h`."
+      - "Escreva `amostra.yar` com a string marcante, uma condição que exige cabeçalho ELF (`uint32(0) == 0x464C457F`) e `filesize < 1MB`; rode `yara -s amostra.yar amostra`."
+      - "Recompile mudando só a string comum, compare os hashes e rode a regra de novo."
+      - "Meça falso positivo: `yara -r amostra.yar /usr/bin /usr/lib 2>/dev/null | wc -l`; depois escreva uma versão ruim, só com a string comum, e meça de novo."
+      - "Salve o arquivo de teste EICAR (os 68 caracteres da página oficial) numa pasta do lab, escreva uma regra para ele e confirme a detecção."
+    checks:
+      - A regra boa casa as duas versões da amostra e nenhum arquivo do conjunto limpo; a ruim casa vários.
+      - O relatório classifica cada indicador encontrado (hash, string, comportamento) como IOC ou TTP.
+  experiment:
+    title: Observar a execução em isolamento
+    project: host-forensics-lab
+    steps:
+      - "Numa VM de lab com a rede desligada e snapshot, rode a amostra sob `strace -f -o trace.txt ./amostra` e com a regra de execve do auditd ativa."
+      - "Faça a amostra criar um arquivo em /tmp e tentar uma conexão a 192.0.2.10:443 (que vai falhar sem rede); ache as duas ações no strace e no auditd."
+      - Restaure o snapshot e confira que o arquivo criado sumiu.
+    observe:
+      - Que comportamento só apareceu na execução e não estava visível nas strings.
+      - Como a falta de rede muda o que a amostra mostra (e por que sandboxes simulam serviços).
+  reflectionQuestions:
+    - Que string de um malware real seria boa para uma regra YARA, e qual seria péssima?
+    - Por que uma regra com `wide` importa para binários Windows e é inútil para a sua amostra de Linux?
+    - Que parte da triagem de um arquivo vira IOC para compartilhar e que parte vira hipótese de caçada?
+  completionCriteria:
+    - Faz a triagem estática de um binário próprio e explica cada informação obtida.
+    - Escreve uma regra YARA que sobrevive à recompilação e mede seus falsos positivos num conjunto limpo.
+    - Observa a execução em VM isolada e separa IOCs de TTPs no relatório.
+  evidencePrompts:
+    - Saídas da triagem estática, as regras YARA e as contagens de falso positivo.
+    - Trecho do strace e do auditd com as ações da amostra.
+  firstAction: "Rode `file /usr/bin/ls`, `sha256sum /usr/bin/ls` e `strings -n 8 /usr/bin/ls | head -20` e anote o que cada comando revela sem executar o programa."
+  kit:
+    - term: "file, sha256sum, strings -n 8, readelf -h"
+      use: "Triagem estática sem executar nada."
+    - term: "rule x { strings: $a = \"...\" condition: $a and filesize < 1MB }"
+      use: "A forma mínima de uma regra YARA."
+    - term: "nocase, wide, ascii, fullword; { hex ?? [2-4] }"
+      use: "Modificadores e strings hexadecimais com curingas e saltos."
+    - term: "yara -s -r regra.yar alvo"
+      use: "Varrer recursivamente e ver as strings que casaram."
+    - term: "conjunto limpo (/usr/bin) para medir falso positivo"
+      use: "Provar que a regra não é genérica demais."
+    - term: "VM isolada + snapshot + EICAR"
+      use: "Executar e testar sem risco."
+  deepDive:
+    - title: Toolkit para amostras reais
+      why: Quando for além de amostras próprias, com isolamento revisado.
+      resource: remnux-docs
+    - title: YARA-X
+      why: Ao escolher o motor de regras para um pipeline novo.
+      resource: yara-x
+    - title: Classificação com YARA na prática
+      why: Para ver uma regra sendo construída e refinada sobre amostras.
+      resource: john-hammond-classify-malware-yara
+
+# ============================================================================
+# 7. Hardening e gestão
+# ============================================================================
+
+- id: hardening-least-privilege
+  stage: b-blue-team
+  title: Hardening, menor privilégio e linha de base
+  status: authored
+  objective: Reduzir a superfície de ataque de um servidor Linux do lab (serviços, SSH, sudo, SUID, isolamento de unidades do systemd), medir antes e depois com Lynis e systemd-analyze, usar um CIS Benchmark como referência e transformar a configuração endurecida numa linha de base monitorada.
+  whyItMatters: Detecção sem prevenção vira enxugar gelo. Cada serviço desnecessário, permissão de sudo larga ou binário SUID é um caminho a mais para o atacante, e cada um deles gera alertas que o SOC precisa triar. Hardening medido e com linha de base diminui o que pode dar errado e torna a mudança inesperada detectável.
+  prerequisites: [authorization, linux-audit-telemetry]
+  related: [filesystem-permissions, containers-deployment, vulnerability-management]
+  explanation: |
+    Hardening tem duas metas: **reduzir a superfície** (menos coisa exposta) e **reduzir o raio de dano** (o que cada coisa comprometida consegue fazer). O **menor privilégio** é a segunda meta aplicada a contas, processos e serviços.
+
+    No Linux do lab, os pontos de maior retorno:
+    - **serviços**: `ss -tlnp` lista o que escuta; o que não é usado é desligado (`systemctl disable --now`);
+    - **SSH**: `PasswordAuthentication no` e `PermitRootLogin no` em `sshd_config`, valide com `sshd -t` antes de recarregar;
+    - **sudo**: regras mínimas por comando, sem `NOPASSWD: ALL`; `sudo -l -U usuario` mostra o que cada um pode;
+    - **SUID/SGID**: `find / -xdev -perm -4000 -type f` lista binários que rodam com o dono; cada um precisa de motivo;
+    - **isolamento de serviços**: o systemd oferece diretivas como `NoNewPrivileges=`, `ProtectSystem=`, `ProtectHome=`, `PrivateTmp=`; `systemd-analyze security <unidade>` dá uma nota de exposição que você pode baixar.
+
+    Referências prescritivas evitam reinventar: os **CIS Benchmarks** são guias de configuração por produto (Ubuntu, Windows, Docker, Kubernetes, AWS...), distribuídos em PDF gratuitamente para uso não comercial depois de um cadastro; os **CIS Controls** dão a ordem de prioridade num programa de defesa. Auditores automáticos como o **Lynis** e o **OpenSCAP** checam muitos itens e dão uma lista para agir; cada item que você decidir não aplicar vira uma **exceção documentada**.
+
+    O fim do hardening é uma **linha de base**: a configuração aprovada, versionada, e um monitor de desvio. Com o auditd, uma watch em `/etc/ssh/sshd_config` e `/etc/sudoers.d/` transforma "alguém afrouxou o SSH" num evento. No D3FEND, isso é a tática Harden; no ATT&CK, aparece como Mitigations das técnicas.
+  misconceptions:
+    - claim: Hardening é aplicar o benchmark inteiro.
+      correction: Alguns itens quebram o uso real do sistema. O processo é aplicar, testar o serviço e documentar cada exceção com motivo e dono.
+    - claim: Usuários de serviço com sudo amplo são práticos e inofensivos.
+      correction: São o caminho mais curto de uma aplicação comprometida até root. Dê só os comandos necessários e prefira capacidades e isolamento do systemd.
+    - claim: Depois de endurecido, o servidor fica seguro.
+      correction: Configuração deriva com o tempo. Sem linha de base versionada e monitoramento de mudança, o hardening se desfaz em silêncio.
+  resources:
+    start: cis-benchmarks
+    deeper: [cis-controls-v8, lynis, open-scap, neo23x0-auditd-config, mitre-d3fend]
+    videos: [messer-701-hardening-targets]
+  exercise:
+    id: ex-hardening-before-after
+    title: Endurecer e medir antes e depois
+    prediction: Antes de rodar qualquer auditoria na VM de lab, estime quantos serviços escutam em rede, quantos binários SUID existem e que nota de exposição o `systemd-analyze security` dará ao nginx (ou ao sshd).
+    steps:
+      - "Tire um snapshot e meça: `ss -tlnp`, `find / -xdev -perm -4000 -type f | wc -l`, `sudo lynis audit system` (anote o hardening index e os avisos) e `systemd-analyze security ssh.service` (ou a unidade do seu serviço)."
+      - Escolha cinco mudanças de alto retorno (desligar um serviço, endurecer o SSH, restringir uma regra de sudo, remover um SUID desnecessário, isolar uma unidade com diretivas do systemd) e aplique uma por vez, testando o serviço após cada uma.
+      - Meça de novo com os mesmos comandos e monte a tabela antes x depois.
+      - Para cada aviso do Lynis que você não corrigiu, escreva a exceção com motivo.
+    checks:
+      - A tabela mostra as mesmas medidas antes e depois de cada mudança e o serviço continua funcionando.
+      - Cada exceção tem motivo e quem a aprovou (você, no lab).
+  experiment:
+    title: Linha de base com alarme de desvio
+    steps:
+      - "Versione a configuração endurecida (sshd_config, arquivos do sudoers.d, overrides do systemd) num repositório Git do lab."
+      - "Adicione watches do auditd em `/etc/ssh/sshd_config` e `/etc/sudoers.d/` com a chave baseline."
+      - "Simule a deriva: reative `PasswordAuthentication yes` e crie uma regra de sudo ampla; ache os dois eventos com `ausearch -k baseline -i` e o diff com `git diff`."
+      - Restaure a linha de base e confirme que os testes do serviço passam.
+    observe:
+      - Quem, quando e com que comando a deriva aconteceu, segundo o auditd.
+      - A diferença entre detectar a mudança (evento) e saber o que mudou (diff da linha de base).
+  reflectionQuestions:
+    - Qual das suas cinco mudanças reduziu mais o raio de dano, e como você mediria isso?
+    - Que item do CIS Benchmark você não aplicaria num servidor de desenvolvimento, e como documentaria?
+    - Por que um alarme de deriva sem linha de base versionada gera triagem difícil?
+  completionCriteria:
+    - Aplica e mede pelo menos cinco mudanças de hardening com o serviço funcionando.
+    - Documenta exceções dos achados não corrigidos.
+    - Mantém uma linha de base versionada com alarme de deriva testado pelo auditd.
+  evidencePrompts:
+    - Tabela antes x depois com Lynis, SUID, serviços e systemd-analyze.
+    - Repositório da linha de base e os eventos de deriva do auditd.
+  firstAction: "Rode `ss -tlnp` na VM de lab e escreva, para cada porta em escuta, que serviço é e se ele precisa mesmo estar exposto."
+  kit:
+    - term: "ss -tlnp; systemctl disable --now <unidade>"
+      use: "Ver o que escuta e desligar o que não é usado."
+    - term: "PasswordAuthentication no; PermitRootLogin no; sshd -t"
+      use: "Endurecer o SSH sem se trancar fora."
+    - term: "find / -xdev -perm -4000 -type f"
+      use: "Listar binários SUID para justificar ou remover."
+    - term: "systemd-analyze security <unidade>"
+      use: "Medir a exposição de um serviço e ver o efeito de NoNewPrivileges, ProtectSystem e afins."
+    - term: "lynis audit system"
+      use: "Auditoria rápida com lista de avisos e sugestões."
+    - term: "linha de base no Git + watch do auditd"
+      use: "Detectar e explicar a deriva da configuração."
+  deepDive:
+    - title: CIS Controls como mapa do programa de defesa
+      why: Para priorizar hardening dentro de um programa maior, ao lado de inventário e gestão de vulnerabilidades.
+      resource: cis-controls-v8
+    - title: Avaliação automatizada com SCAP
+      why: Quando precisar checar muitos servidores contra o mesmo perfil, de forma repetível.
+      resource: open-scap
+    - title: A tática Harden do D3FEND
+      why: Para nomear e justificar contramedidas preventivas ligadas a técnicas do ATT&CK.
+      resource: mitre-d3fend
+
+- id: vulnerability-management
+  stage: b-blue-team
+  title: Gestão de vulnerabilidades e patches (CVSS, EPSS, KEV)
+  status: authored
+  objective: Montar o ciclo de gestão de vulnerabilidades de um projeto próprio (inventário, identificação, priorização, correção e verificação) combinando CVSS (gravidade técnica), EPSS (probabilidade de exploração em 30 dias), o catálogo KEV (exploração confirmada) e o contexto do ativo, e comparar a priorização resultante com a de "ordenar por CVSS".
+  whyItMatters: Qualquer scanner devolve centenas de CVEs, e ninguém corrige tudo de uma vez. Ordenar só pela nota CVSS faz a equipe gastar semanas em falhas que nunca serão exploradas e deixar para depois a que está sendo usada hoje. Priorizar com probabilidade, exploração confirmada e exposição é o que transforma uma lista em plano.
+  prerequisites: [hardening-least-privilege]
+  related: [containers-deployment, threat-intel-sharing, incident-response-basics]
+  mathThreads: [probability]
+  explanation: |
+    Gestão de vulnerabilidades é um ciclo contínuo: **inventário** (o que existe e quais versões, inclusive dependências), **identificação** (scanner, SBOM, avisos), **priorização**, **correção ou mitigação**, **verificação** e **relato**. O NIST SP 800-40r4 trata patches como manutenção preventiva planejada, não como reação a cada CVE.
+
+    Três sinais com naturezas diferentes:
+    - **CVSS v4.0** mede a gravidade técnica, em quatro grupos: **Base** (vetor, complexidade, requisitos, privilégios, interação, impacto), **Threat** (maturidade de exploit), **Environmental** (o seu contexto) e **Supplemental**. A própria nomenclatura avisa o que foi considerado: **CVSS-B** só Base, **CVSS-BT**, **CVSS-BE**, **CVSS-BTE**. A nota que vem nas bases públicas costuma ser CVSS-B: gravidade, não risco para você.
+    - **EPSS**, do FIRST, estima a **probabilidade de a CVE ser explorada nos próximos 30 dias**, publicada todo dia com um percentil, de graça, por API (`https://api.first.org/data/v1/epss?cve=CVE-...`).
+    - **KEV**, da CISA, é o catálogo de vulnerabilidades **exploradas de fato**, com feed JSON e CSV (`cveID`, `dateAdded`, `dueDate`, `knownRansomwareCampaignUse`...). A página recomenda usá-lo como entrada da priorização.
+
+    Uma regra de priorização razoável para começar: primeiro o que está no KEV e exposto; depois EPSS alto em ativos expostos ou críticos; depois o resto por CVSS com o contexto ambiental. O **SSVC** da CISA formaliza essa decisão como uma árvore (exploração, exposição, impacto). Tudo isso precisa de um bom **inventário**: CVE em componente que você não sabe que tem não entra na fila.
+
+    No lab, o **OSV-Scanner** lê os lockfiles de um projeto e lista as vulnerabilidades conhecidas das dependências; é o ponto de partida do exercício. Corrigir nem sempre é atualizar: às vezes a mitigação (desligar a funcionalidade, restringir o acesso) vem antes, e a verificação fecha o ciclo.
+  misconceptions:
+    - claim: CVSS 9,8 significa risco crítico para a minha empresa.
+      correction: CVSS-B mede gravidade técnica sem saber se há exploração nem se o ativo está exposto. Risco exige ameaça (KEV, EPSS) e contexto (ambiental, exposição, criticidade).
+    - claim: EPSS baixo significa que pode ignorar.
+      correction: É uma probabilidade para os próximos 30 dias, recalculada todo dia. Muda com novos exploits, e não substitui o KEV nem o contexto do seu ativo.
+    - claim: Gestão de vulnerabilidades é rodar o scanner.
+      correction: O scanner é a etapa de identificação. Sem inventário, priorização, correção verificada e acompanhamento, a lista só cresce.
+  resources:
+    start: first-epss
+    deeper: [cisa-kev, first-cvss-v4-spec, cisa-ssvc, nist-sp-800-40r4, osv-scanner, cisa-ir-vuln-playbooks, cis-controls-v8]
+    videos: [first-intro-epss, messer-701-analyzing-vulnerabilities]
+  exercise:
+    id: ex-prioritize-cves
+    title: Priorizar as CVEs de um projeto seu
+    prediction: Antes de consultar EPSS e KEV, ordene as CVEs que o scanner encontrar só pela nota CVSS e aposte quantas das cinco primeiras continuarão no topo depois de considerar EPSS e KEV.
+    steps:
+      - "Rode o OSV-Scanner num projeto seu com lockfile (`osv-scanner scan source -r .` ou o comando indicado na documentação da versão instalada) e salve a lista de vulnerabilidades com os aliases CVE."
+      - "Baixe o KEV: `curl -s https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json -o kev.json` e marque as CVEs que aparecem nele (`jq '.vulnerabilities[].cveID' kev.json`)."
+      - "Consulte o EPSS de cada CVE: `curl -s \"https://api.first.org/data/v1/epss?cve=CVE-AAAA-NNNN\" | jq '.data[0]'`."
+      - "Monte duas ordenações: só CVSS e a regra KEV → EPSS com exposição → CVSS; escreva a decisão para as cinco primeiras de cada uma (corrigir, mitigar, aceitar com prazo)."
+    checks:
+      - A tabela tem CVSS, EPSS (com a data), presença no KEV e exposição de cada item.
+      - A diferença entre as duas ordenações está explicada caso a caso.
+  experiment:
+    title: Um caso famoso nos três sinais
+    steps:
+      - "Consulte o EPSS de CVE-2021-44228 (Log4Shell) e procure-a no kev.json com `jq '.vulnerabilities[] | select(.cveID == \"CVE-2021-44228\")' kev.json`."
+      - Calcule a nota CVSS v4.0 de uma CVE do seu projeto na calculadora do FIRST mudando só as métricas ambientais para o seu contexto (por exemplo, sem exposição na rede).
+      - Corrija uma dependência do projeto, rode o scanner de novo e registre a verificação.
+    observe:
+      - Como os três sinais concordam num caso de exploração em massa e discordam numa CVE obscura.
+      - Quanto a nota muda ao considerar o seu ambiente, e se isso mudaria a prioridade.
+  reflectionQuestions:
+    - Por que a nomenclatura CVSS-B, BT, BE e BTE é uma proteção contra mal-entendidos?
+    - Que informação do seu inventário mudaria mais a priorização, e você a tem hoje?
+    - Quando é melhor mitigar e aceitar o risco com prazo do que corrigir já?
+  completionCriteria:
+    - Prioriza as vulnerabilidades de um projeto próprio com CVSS, EPSS, KEV e exposição, e compara com a ordenação só por CVSS.
+    - Usa a API do EPSS e o feed do KEV a partir da linha de comando.
+    - Fecha o ciclo corrigindo uma dependência e verificando com nova varredura.
+  evidencePrompts:
+    - Tabela de priorização com as duas ordenações e as decisões.
+    - Saída da varredura antes e depois da correção.
+  firstAction: "Rode `curl -s \"https://api.first.org/data/v1/epss?cve=CVE-2021-44228\"` e leia os campos epss, percentile e date da resposta."
+  kit:
+    - term: "inventário → identificação → priorização → correção → verificação"
+      use: "O ciclo; pular o inventário cega todo o resto."
+    - term: "CVSS-B / BT / BE / BTE"
+      use: "Saber que grupos de métricas uma nota considerou."
+    - term: "api.first.org/data/v1/epss?cve=..."
+      use: "Probabilidade de exploração em 30 dias, por CVE."
+    - term: "known_exploited_vulnerabilities.json (KEV)"
+      use: "Exploração confirmada: o topo da fila."
+    - term: "osv-scanner"
+      use: "Listar vulnerabilidades conhecidas nas dependências pelos lockfiles."
+    - term: "corrigir, mitigar ou aceitar com prazo"
+      use: "As três decisões possíveis para cada item."
+  deepDive:
+    - title: Decisão estruturada com SSVC
+      why: Quando a equipe precisar de critérios explícitos e auditáveis para priorizar.
+      resource: cisa-ssvc
+    - title: Patches como manutenção preventiva (NIST SP 800-40r4)
+      why: Para planejar janelas, testes e exceções de patch numa organização.
+      resource: nist-sp-800-40r4
+    - title: A especificação do CVSS v4.0
+      why: Para calcular notas ambientais e entender por que duas fontes dão notas diferentes para a mesma CVE.
+      resource: first-cvss-v4-spec
+
+# ============================================================================
+# 8. Threat intelligence
+# ============================================================================
+
+- id: threat-intel-sharing
+  stage: b-blue-team
+  title: Threat intelligence com critério (STIX, TAXII, MISP, TLP)
+  status: authored
+  objective: Representar um indicador com contexto em STIX 2.1 (objeto, padrão, validade, confiança, relação com técnica), marcar o compartilhamento com TLP, organizar eventos num MISP de lab e medir, contra os próprios logs, quanto um feed acerta e quanto gera de ruído.
+  whyItMatters: Feeds de indicadores são baratos de assinar e caros de usar mal. Sem contexto, data de validade e filtros de valores benignos, um feed transforma IPs de CDN e DNS público em alertas e afoga o SOC. Entender o formato e consumir com critério é o que faz a inteligência ajudar a detecção em vez de atrapalhar.
+  prerequisites: [attack-defend-frameworks, network-security-monitoring]
+  related: [malware-triage-yara, vulnerability-management, incident-reporting-playbooks]
+  explanation: |
+    **Dado** não é **inteligência**. Um IP sozinho é dado; inteligência é o IP com **contexto**: de onde veio, com que **confiança**, **desde e até quando** vale, a que campanha ou técnica se liga e o que fazer com ele. Sem validade, IPs reatribuídos a outros clientes continuam gerando alertas por anos.
+
+    O **STIX 2.1** é o formato aberto para isso. Ele tem:
+    - **objetos de domínio (SDOs)**: Indicator, Malware, Attack Pattern, Threat Actor, Campaign, Vulnerability, Course of Action, Report, entre outros;
+    - **objetos de relacionamento (SROs)**: Relationship (um indicador *indicates* um malware) e **Sighting** (alguém viu este indicador, quantas vezes);
+    - **observáveis (SCOs)**: arquivos, endereços, domínios, tráfego de rede;
+    - **STIX Patterning**, a linguagem da propriedade `pattern` do Indicator, como `[domain-name:value = 'lab-beacon.example']`.
+    O **TAXII 2.1** é o protocolo HTTPS para publicar e consumir esses objetos em coleções.
+
+    O **MISP** é a plataforma aberta mais usada para organizar e compartilhar: **eventos** com **atributos** e **objetos**, **taxonomias** e **galaxies** para classificar (inclusive com o ATT&CK), **feeds** e **warninglists**, listas de valores benignos conhecidos (resolvedores DNS públicos, faixas de grandes provedores) que evitam falsos positivos óbvios.
+
+    O **TLP 2.0** do FIRST diz até onde uma informação pode ir: **TLP:RED** (só os destinatários nomeados), **TLP:AMBER+STRICT** (só a organização do destinatário), **TLP:AMBER** (a organização e seus clientes, com necessidade de saber), **TLP:GREEN** (a comunidade, fora de canais públicos) e **TLP:CLEAR** (sem limite).
+
+    Consumir com critério é medir: quantos indicadores do feed apareceram nos seus logs, quantos desses eram benignos, quanto tempo um indicador fica útil. Prefira indicadores altos na Pyramid of Pain (comportamentos, ferramentas) e trate os da base como efêmeros, com expiração.
+  misconceptions:
+    - claim: Quanto mais feeds de IOC, melhor a detecção.
+      correction: Feeds sem contexto e sem expiração multiplicam falsos positivos. Meça o acerto de cada feed contra os seus logs e mantenha só os que pagam a triagem.
+    - claim: Um indicador vale para sempre.
+      correction: IPs e domínios mudam de dono. Todo indicador precisa de validade (valid_from/valid_until no STIX) e revisão.
+    - claim: TLP:GREEN pode ser postado publicamente.
+      correction: GREEN permite compartilhar na comunidade, mas não em canais públicos. Só TLP:CLEAR não tem limite de divulgação.
+  resources:
+    start: oasis-stix-2-1
+    deeper: [oasis-taxii-2-1, stix2-python, misp-documentation, misp-docker, first-tlp, abuse-ch-threatfox, abuse-ch-urlhaus, mitre-attack-enterprise]
+    videos: [circl-misp-training, messer-701-threat-intelligence]
+  exercise:
+    id: ex-stix-bundle-lab
+    title: Um bundle STIX do incidente sintético
+    prediction: Antes de escrever, decida que objetos STIX o beacon do lab precisa (indicador, malware, relação com a técnica) e que TLP você daria a ele se fosse compartilhar com outra equipe da faculdade ou do trabalho.
+    steps:
+      - "Com a biblioteca stix2 (`pip install stix2` num ambiente virtual), crie um Indicator com `pattern` para o domínio `lab-beacon.example` (o TLD .example é reservado para documentação), valid_from e valid_until, confiança e descrição."
+      - "Crie um Malware (nome fictício, is_family false) e um Attack Pattern para T1071 com a referência externa do ATT&CK, e ligue-os com Relationship (indicates e uses)."
+      - "Adicione um Sighting com a contagem de vezes que o beacon apareceu no seu http.log ou dns.log, e marque o bundle com TLP."
+      - "Serialize o bundle em JSON, valide com a própria biblioteca e escreva um script que lê o bundle e procura o padrão do indicador nos logs do Zeek."
+    checks:
+      - O bundle tem Indicator, Malware, Attack Pattern, duas Relationship e um Sighting, com validade e marcação TLP.
+      - O script encontra o indicador nos logs do lab e diz quantas vezes.
+  experiment:
+    title: Medir um feed contra os seus logs
+    steps:
+      - "Suba o MISP do lab (misp-docker), crie um evento com os indicadores do bundle e ative uma warninglist de resolvedores DNS públicos."
+      - "Adicione ao evento, de propósito, o IP de um resolvedor DNS público e veja o aviso da warninglist."
+      - "Baixe um export público de um feed da abuse.ch (sem acessar as URLs listadas) e conte quantos indicadores aparecem nos seus logs do lab."
+    observe:
+      - Como a warninglist evita um falso positivo óbvio antes de ele virar alerta.
+      - A taxa de acerto do feed no seu ambiente (provavelmente zero) e o que isso diz sobre assinar feeds sem contexto.
+  reflectionQuestions:
+    - Que validade você daria a um IP de servidor de comando e controle, e a um padrão de comportamento?
+    - Por que o Sighting é tão valioso para quem produz inteligência?
+    - Que informação do seu incidente você nunca colocaria num evento compartilhado, mesmo com TLP:RED?
+  completionCriteria:
+    - Escreve e valida um bundle STIX 2.1 com indicador, relações, sighting, validade e TLP.
+    - Cruza o indicador com os logs do lab por script.
+    - Usa o MISP (ou explica pela documentação) com warninglist e mede um feed contra os próprios logs.
+  evidencePrompts:
+    - Bundle STIX em JSON e o script de busca com a saída.
+    - Captura do evento no MISP com o aviso da warninglist, ou a contagem do feed contra os logs.
+  firstAction: "Leia a seção 9 (STIX Patterning) do STIX 2.1 só até o primeiro exemplo e escreva o pattern de um indicador para o domínio lab-beacon.example."
+  kit:
+    - term: "Indicator (pattern, valid_from, valid_until, confidence)"
+      use: "Um indicador com contexto e data de validade."
+    - term: "Relationship (indicates, uses) e Sighting"
+      use: "Ligar indicador a malware e técnica, e registrar que foi visto."
+    - term: "[domain-name:value = 'lab-beacon.example']"
+      use: "Um padrão STIX mínimo."
+    - term: "TLP:RED, AMBER+STRICT, AMBER, GREEN, CLEAR"
+      use: "Dizer até onde a informação pode ir."
+    - term: "MISP: evento, atributo, galaxy, warninglist"
+      use: "Organizar, classificar e filtrar benignos antes de alertar."
+    - term: "taxa de acerto do feed nos seus logs"
+      use: "Decidir se um feed paga a triagem que gera."
+  deepDive:
+    - title: O protocolo TAXII 2.1
+      why: Quando for consumir ou publicar inteligência automaticamente entre ferramentas.
+      resource: oasis-taxii-2-1
+    - title: Treinamento do MISP pelo CIRCL
+      why: Para usar o MISP além do básico, com quem mantém a plataforma.
+      resource: circl-misp-training
+    - title: IOCs com contexto num feed comunitário
+      why: Para ver como um feed aberto descreve tipo, família, confiança e data de cada indicador.
+      resource: abuse-ch-threatfox
+
+# ============================================================================
+# 9. Fechamento: resposta, relatório e playbooks
+# ============================================================================
 
 - id: incident-response-basics
   stage: b-blue-team
@@ -292,3 +1984,94 @@
     - title: Um caso de ransomware contado por quem responde
       why: Para ver contenção, recuperação e comunicação aplicadas num incidente de alto impacto.
       resource: nicbr-intrarede-ataque-de-ransomware
+
+- id: incident-reporting-playbooks
+  stage: b-blue-team
+  title: Playbooks, relatório de incidente e post-mortem blameless
+  status: authored
+  objective: Escrever um playbook para um tipo de incidente com pontos de decisão, responsáveis e evidências exigidas, testá-lo num exercício de mesa cronometrado e redigir o relatório pós-incidente no formato blameless, com linha do tempo em UTC, causas contribuintes e ações com dono e prazo que voltam para detecção, hardening e o próprio playbook.
+  whyItMatters: O incidente termina, mas o que se aprende só fica se for escrito e virar mudança. Sem playbook, cada plantão reinventa a resposta sob pressão; sem relatório blameless, as pessoas escondem erros e a mesma falha volta. Esse é o fechamento do ciclo que começou em soc-detection-response-model.
+  prerequisites: [incident-response-basics, detection-engineering-hunting]
+  related: [alert-triage, hardening-least-privilege, threat-intel-sharing]
+  explanation: |
+    Um **playbook** é a resposta decidida com antecedência para um tipo de incidente. Ele não é um tutorial; é uma sequência de passos com:
+    - **gatilho** (que alerta ou relato o inicia e quais critérios o confirmam);
+    - **pontos de decisão** explícitos ("a conta é de serviço? sim → ...; não → ...");
+    - **responsável** por cada passo e quando escalar;
+    - **evidências** que precisam ser coletadas antes de cada ação destrutiva (a ordem de volatilidade da triagem);
+    - **comunicação** (quem avisar, com que TLP) e **critério de encerramento**.
+    Um *runbook* é mais granular (os comandos de um passo). A CISA publica dois playbooks federais, um de resposta a incidente e um de resposta a vulnerabilidade, que servem de modelo de estrutura.
+
+    Playbook não testado é ficção. Um **exercício de mesa** (tabletop) percorre o playbook com um cenário, cronometra cada passo e procura onde ele trava: um acesso que ninguém tem, uma decisão sem dono, uma evidência que seria destruída antes de ser coletada.
+
+    O **relatório pós-incidente** responde, para quem não estava lá: o que aconteceu (resumo e impacto), **quando** (linha do tempo em UTC desde o primeiro evento malicioso, passando pela detecção, até a recuperação: é daí que saem MTTD e MTTR), **por quê** (causa raiz e **causas contribuintes**), o que funcionou e o que não funcionou na detecção e na resposta, e **ações** com dono e prazo.
+
+    O post-mortem é **blameless** no sentido do livro de SRE do Google: foca nas causas contribuintes sem acusar pessoas ou times, assume que todos agiram de boa-fé com a informação que tinham. O motivo é prático: se errar custa a reputação, as pessoas param de contar o que fizeram, e a linha do tempo fica falsa. O mesmo livro lista gatilhos para escrever um post-mortem, como perda de dados, intervenção de plantão, tempo de resolução acima do limite e **falha de monitoramento** (o incidente foi descoberto por alguém, não pelo alerta).
+
+    Cada ação do relatório volta para uma parte do ramo: uma regra Sigma nova ou ajustada (com ADS e teste), uma mudança de hardening com linha de base, uma fonte de telemetria a ligar, uma correção do playbook. O relatório leva marcação TLP antes de circular.
+  misconceptions:
+    - claim: Blameless significa que ninguém é responsável por nada.
+      correction: As ações têm dono e prazo. O que se evita é tratar a pessoa como causa; a pergunta é que condições permitiram o erro e como mudá-las.
+    - claim: Um playbook bom cobre todos os casos possíveis.
+      correction: Cobre os casos comuns e deixa claro o ponto de escalar para julgamento humano. Playbook que tenta prever tudo fica longo demais para ser seguido sob pressão.
+    - claim: O relatório é um documento para a diretoria no fim do processo.
+      correction: É a principal entrada de melhoria do SOC. Se as ações não viram regra, configuração ou playbook novo, o relatório não cumpriu seu papel.
+  resources:
+    start: sre-book-postmortem-culture
+    deeper: [cisa-ir-vuln-playbooks, pagerduty-incident-response-guide, sre-workbook-postmortem-culture, swe-google-ch02-blameless-postmortem, nist-sp-800-61r3, palantir-ads-framework, first-tlp]
+    videos: [container-solutions-postmortem-culture-google, messer-701-incident-response, messer-701-incident-planning, nicbr-gts40-ransomware-deteccao-resposta]
+  exercise:
+    id: ex-playbook-and-postmortem
+    title: Playbook de conta privilegiada e o post-mortem do lab
+    prediction: Antes de escrever, liste os três pontos do playbook "conta local criada com grupo privilegiado" em que você acha que a resposta travaria num exercício de mesa, e por quê.
+    steps:
+      - "Escreva o playbook com gatilho (o alerta da regra Sigma de useradd), critérios de confirmação, pontos de decisão (conta esperada? quem criou pelo auid? houve login com ela?), evidências a coletar antes de remover a conta, contenção, comunicação com TLP e critério de encerramento."
+      - "Faça um exercício de mesa cronometrado com o cenário do host-forensics-lab (ou com uma colega no papel de quem relata), anotando o horário UTC de cada passo e onde travou."
+      - Corrija o playbook com o que travou.
+      - "Escreva o relatório blameless do incidente simulado: resumo, impacto, linha do tempo em UTC, causa raiz e causas contribuintes, o que funcionou, o que não funcionou e pelo menos três ações com dono e prazo, cada uma ligada a uma regra, configuração ou ao playbook."
+    checks:
+      - O playbook tem pontos de decisão explícitos e as evidências vêm antes das ações destrutivas.
+      - O relatório tem MTTD e MTTR calculados pela linha do tempo e nenhuma frase que culpe uma pessoa.
+  experiment:
+    title: Fechar o ciclo e medir de novo
+    project: host-forensics-lab
+    steps:
+      - Implemente uma das ações do relatório (por exemplo, uma regra Sigma nova com ADS e teste, ou uma watch de linha de base).
+      - Repita o cenário do incidente simulado do zero, restaurando o snapshot do lab.
+      - Meça de novo o MTTD e o tempo de cada passo do playbook e compare com a primeira rodada.
+    observe:
+      - Quanto a ação implementada mudou o tempo até detectar e responder.
+      - Que passo do playbook ainda é o gargalo, e se ele é técnico ou de decisão.
+  reflectionQuestions:
+    - Que frase do seu relatório, escrita sem cuidado, faria alguém esconder um erro no próximo incidente?
+    - Qual gatilho de post-mortem do Google você acrescentaria para incidentes de segurança?
+    - Quando um playbook deve parar e entregar a decisão a uma pessoa?
+  completionCriteria:
+    - Entrega um playbook com gatilho, decisões, responsáveis, evidências, comunicação e encerramento, corrigido depois de um exercício de mesa.
+    - Entrega um relatório blameless com linha do tempo em UTC, MTTD, MTTR, causas contribuintes e ações com dono e prazo.
+    - Implementa uma ação do relatório e mostra o efeito numa segunda rodada do cenário.
+  evidencePrompts:
+    - Playbook antes e depois do exercício de mesa, com os tempos de cada passo.
+    - Relatório pós-incidente marcado com TLP e o artefato da ação implementada.
+  firstAction: "Leia a lista de gatilhos de post-mortem no capítulo de SRE do Google e escreva qual deles se aplica ao incidente simulado do seu lab."
+  kit:
+    - term: "gatilho → confirmação → decisões → evidências → contenção → comunicação → encerramento"
+      use: "O esqueleto de um playbook."
+    - term: "exercício de mesa cronometrado"
+      use: "Achar onde o playbook trava antes do incidente real."
+    - term: "linha do tempo em UTC → MTTD e MTTR"
+      use: "Medir a resposta a partir dos fatos, não da memória."
+    - term: "causa raiz + causas contribuintes, sem culpar pessoas"
+      use: "O núcleo do post-mortem blameless."
+    - term: "ação com dono, prazo e destino (regra, configuração, playbook)"
+      use: "Garantir que o aprendizado vira mudança."
+  deepDive:
+    - title: Playbooks federais da CISA
+      why: Para comparar a estrutura do seu playbook com um usado em escala.
+      resource: cisa-ir-vuln-playbooks
+    - title: Post-mortems na prática
+      why: Para ver exemplos completos e o processo de revisão de post-mortems.
+      resource: sre-workbook-postmortem-culture
+    - title: Papéis e comunicação durante o incidente
+      why: Quando a equipe crescer e precisar de papéis definidos (comando, comunicação, registro).
+      resource: pagerduty-incident-response-guide

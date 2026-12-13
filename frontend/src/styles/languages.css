@@ -1,5 +1,5 @@
 /* Linguagens (/linguagens): matriz conceito × linguagem, trilhas e comparação lado a lado.
-   Mesmo "Caderno de estudo": serifa nos títulos, mono só no código, sem cor nova. */
+   Mesma direção "Bancada": --font-display nos títulos, mono só no código, sem cor nova. */
 
 /* Matriz: rola na horizontal no celular em vez de espremer as 6 colunas. */
 .table-scroll { overflow-x: auto; margin: var(--space-3) 0 var(--space-5); }

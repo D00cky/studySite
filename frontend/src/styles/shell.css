@@ -3,7 +3,9 @@
 html { scroll-padding-top: 4.75rem; }
 .site-header {
   position: sticky; top: 0; z-index: 30;
-  background: var(--surface); /* opaco: nada do conteúdo transparece sob o cabeçalho e o pomodoro */
+  /* Quase opaco, com desfoque: o conteúdo que passa por baixo vira só um borrão. */
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
 }
 .header-inner {
@@ -12,21 +14,21 @@ html { scroll-padding-top: 4.75rem; }
 }
 .brand {
   display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text); text-decoration: none;
-  font-family: var(--font-display); font-weight: 700; font-size: var(--text-md); letter-spacing: -0.01em;
+  font-family: var(--font-display); font-weight: 800; font-size: var(--text-md); letter-spacing: -0.02em;
 }
 .brand-mark {
-  display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%;
+  display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 9px;
   background: var(--accent); color: var(--accent-text); font-family: var(--font-display); font-weight: 800; font-size: 1rem;
 }
 
-/* Links do menu: corpo em sans; a página atual ganha fundo e sublinhado na tinta azul. */
+/* Links do menu em 600; a página atual ganha fundo --accent-soft (aria-current="page" carrega a informação). */
 .nav-list { display: flex; flex-wrap: wrap; gap: var(--space-1); list-style: none; margin: 0; padding: 0; }
 .nav-list a {
   display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0 var(--space-3); border-radius: var(--radius-sm);
-  color: var(--muted); text-decoration: none; font-size: var(--text-sm);
+  color: var(--muted); text-decoration: none; font-size: var(--text-sm); font-weight: 600;
 }
 .nav-list a:hover { color: var(--text); background: var(--surface-2); }
-.nav-list a.active { color: var(--text); background: var(--surface-2); box-shadow: inset 0 -2px 0 var(--accent); }
+.nav-list a.active { color: var(--accent); background: var(--accent-soft); }
 /* Contagem de revisões a dar no "Time" (o número em texto vai num span só para leitor de tela). */
 .nav-count {
   display: inline-grid; place-items: center; min-width: 1.35rem; height: 1.35rem; padding: 0 0.3rem; margin-left: var(--space-1);
@@ -35,8 +37,11 @@ html { scroll-padding-top: 4.75rem; }
 }
 .account { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; color: var(--muted); font-size: var(--text-sm); }
 
-/* Busca e menu: alvos de 44px, contornados com --line como os botões discretos. */
+/* Busca e menu: alvos de 44px, contornados com --line como os botões discretos. Busca, idioma
+   e tema ganham fundo --surface-2 (variante discreta do cabeçalho); "Iniciar foco" segue só contornado. */
 .search-trigger, .menu-toggle { min-height: var(--target-min); font-size: var(--text-sm); }
+.search-trigger, .language-trigger, .theme-toggle { background: var(--surface-2); border-color: var(--line); }
+.search-trigger:hover:not(:disabled), .language-trigger:hover:not(:disabled), .theme-toggle:hover:not(:disabled) { background: var(--surface-3); }
 .search-trigger { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: auto; color: var(--text); }
 .search-trigger kbd { display: none; }
 .menu-toggle { color: var(--text); order: 2; }

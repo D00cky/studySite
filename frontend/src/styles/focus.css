@@ -27,7 +27,7 @@ html:has(.focus-dock:not(.idle)) { scroll-padding-top: 9rem; }
 .focus-head { display: flex; align-items: baseline; gap: var(--space-2); }
 .focus-kind { font-size: var(--text-xs); font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; }
 .on-break .focus-kind { color: var(--accent-2); }
-.focus-time { font-family: var(--font-display); font-size: var(--text-lg); font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.focus-time { font-family: var(--font-display); font-size: var(--text-lg); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
 
 /* Barra de progresso do bloco: um <progress> sem a aparência nativa. */
 .focus-bar {

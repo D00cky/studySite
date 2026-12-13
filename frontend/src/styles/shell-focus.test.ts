@@ -76,6 +76,24 @@ describe('shell.css e focus.css na direção B', () => {
     expect(decls(narrow, '.focus-hint').display).toBe('none')
   })
 
+  it('o item ativo do menu tem fundo --accent-soft e texto --accent, sem sublinhado', () => {
+    const d = decls(shell, '.nav-list a.active')
+    expect(d.background).toBe('var(--accent-soft)')
+    expect(d.color).toBe('var(--accent)')
+    expect(d['box-shadow']).toBeUndefined()
+    expect(decls(shell, '.nav-list a')['font-weight']).toBe('600')
+  })
+
+  it('o cabeçalho é translúcido com desfoque e os botões dele ganham fundo --surface-2, mantendo a borda --line', () => {
+    const header = decls(shell, '.site-header')
+    expect(header.background).toBe('color-mix(in srgb, var(--surface) 92%, transparent)')
+    expect(header['backdrop-filter']).toBe('blur(8px)')
+    for (const sel of ['.search-trigger', '.language-trigger', '.theme-toggle']) {
+      expect(decls(shell, sel).background, sel).toBe('var(--surface-2)')
+      expect(decls(shell, sel)['border-color'], sel).toBe('var(--line)')
+    }
+  })
+
   it('"Buscar" no cabeçalho usa --text, como Foco e Menu', () => {
     expect(decls(shell, '.search-trigger').color).toBe('var(--text)')
   })

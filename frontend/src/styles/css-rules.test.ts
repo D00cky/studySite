@@ -176,15 +176,108 @@ describe('regras de CSS', () => {
     }
   })
 
-  it('tags de time não parecem status: cantos pequenos, fundo transparente, só a borda esquerda colorida e texto em --text', () => {
-    for (const [team, color] of [['red', 'var(--danger)'], ['blue', 'var(--accent)']]) {
+  it('tags de time não parecem status: cantos pequenos, fundo transparente, sem borda, texto em --text e ícone na cor do time', () => {
+    for (const team of ['red', 'blue']) {
       const decl = declsOf('components.css', `.tag.team-${team}`)
       expect(decl['border-radius'], team).toBe('var(--radius-sm)')
       expect(decl.background, team).toBe('transparent')
       expect(decl.border, team).toBe('0')
-      expect(decl['border-left'], team).toBe(`3px solid ${color}`)
+      expect(decl['border-left'], `${team}: sem a faixa que parecia um "(" solto`).toBeUndefined()
       expect(decl.color, team).toBe('var(--text)')
+      expect(declsOf('components.css', `.tag.team-${team} .team-icon`).color, team).toBe(`var(--team-${team})`)
     }
+  })
+
+  it('só pesos 400, 500, 600, 700 e 800 (nada de 550/650/750)', () => {
+    const allowed = new Set(['400', '500', '600', '700', '800', 'inherit', 'normal'])
+    const offenders = rules.flatMap((r) =>
+      r.declarations.filter(([p, v]) => p === 'font-weight' && !allowed.has(v)).map(([, v]) => `${where(r)} { font-weight: ${v} }`),
+    )
+    expect(offenders).toEqual([])
+  })
+
+  it('números de destaque são tabulares e em peso 700 (home, progresso, relógio do foco, trilha)', () => {
+    const numbers: Array<[file: string, selector: string]> = [
+      ['home.css', '.big-stat .num'],
+      ['home.css', '.stat strong'],
+      ['home.css', '.count-n'],
+      ['progress.css', '.calendar-summary strong'],
+      ['focus.css', '.focus-time'],
+      ['roadmap.css', '.trail-stage-meta'],
+    ]
+    for (const [file, selector] of numbers) {
+      const decl = declsOf(file, selector)
+      expect(decl['font-variant-numeric'], `${selector} tabular`).toContain('tabular-nums')
+      if (selector !== '.trail-stage-meta') expect(decl['font-weight'], `${selector} peso`).toBe('700')
+    }
+  })
+
+  it('a próxima ação não sobrepõe marca-texto ao code: o destaque vem do tamanho e do peso', () => {
+    const mark = declsOf('home.css', '.next-title mark')
+    expect(mark.background).toBe('none')
+    expect(mark.color).toBe('inherit')
+  })
+
+  describe('Trilha do roadmap', () => {
+    const roadmap = rules.filter((r) => r.file === 'roadmap.css')
+    const inMedia = (r: Rule, media: RegExp) => r.atRules.some((a) => media.test(a))
+    const WIDE = /min-width:\s*56rem/
+
+    it('a <ul> única de tópicos só vira display: contents na tela larga (grid ímpar/par em volta do cartão)', () => {
+      const contents = roadmap.filter((r) => parts(r.selector).includes('.trail-topics') && r.declarations.some(([p, v]) => p === 'display' && v === 'contents'))
+      expect(contents.length).toBeGreaterThan(0)
+      for (const r of contents) expect(inMedia(r, WIDE), where(r)).toBe(true)
+      const odd = roadmap.find((r) => inMedia(r, WIDE) && parts(r.selector).some((sel) => /\.trail-topics > li:nth-child\(odd\)/.test(sel)))
+      const even = roadmap.find((r) => inMedia(r, WIDE) && parts(r.selector).some((sel) => /\.trail-topics > li:nth-child\(even\)/.test(sel)))
+      expect(Object.fromEntries(odd?.declarations ?? [])['grid-column']).toBe('1')
+      expect(Object.fromEntries(even?.declarations ?? [])['grid-column']).toBe('3')
+    })
+
+    it('ramos ficam fora da espinha: nenhuma regra desenha espinha (::before) em ramos', () => {
+      const offenders = roadmap
+        .flatMap((r) => parts(r.selector))
+        .filter((sel) => /\.(trail-branches|branch-grid|branch-card)[^,]*::before/.test(sel) || /\.trail-branches\b/.test(sel))
+      expect(offenders).toEqual([])
+    })
+
+    it('a espinha do tronco é sólida e o círculo do número fica sobre ela (sem a bolinha ::before do cartão)', () => {
+      expect(declsOf('roadmap.css', '.trail::before')['border-left']).toMatch(/^2px solid /)
+      expect(roadmap.some((r) => parts(r.selector).includes('.trail-stage-node::before'))).toBe(false)
+    })
+
+    it('nó de tópico: grid de duas linhas, min-height ≥ 3.5rem e borda esquerda de 3px na cor do status', () => {
+      const topic = declsOf('roadmap.css', '.trail-topic')
+      expect(topic.display).toBe('grid')
+      expect(sizesInRem(topic['min-height'] ?? '0')[0]).toBeGreaterThanOrEqual(3.5)
+      expect(topic['border-left-width']).toBe('3px')
+      for (const s of ['not-started', 'exploring', 'practicing', 'evidence', 'demonstrated']) {
+        expect(declsOf('roadmap.css', `.trail-topic.status-${s}`)['border-left-color'], s).toBe(`var(--status-${s}-border)`)
+      }
+    })
+
+    it('cartão de etapa: faixa esquerda de 4px na cor da área, --shadow-2 e --radius', () => {
+      const node = declsOf('roadmap.css', '.trail-stage-node')
+      expect(node['border-left']).toBe('4px solid var(--stage-area)')
+      expect(node['box-shadow']).toBe('var(--shadow-2)')
+      expect(node['border-radius']).toBe('var(--radius)')
+      for (const area of ['cs', 'se', 'cyber']) {
+        expect(declsOf('roadmap.css', `.area-${area}`)['--stage-area'], area).toBe(`var(--area-${area})`)
+      }
+    })
+
+    it('alvos de toque: toggle de etapa e abas de área com --target-min; abas roláveis numa linha no celular', () => {
+      expect(declsOf('roadmap.css', '.trail-toggle')['min-height']).toBe('var(--target-min)')
+      expect(declsOf('roadmap.css', '.area-tabs button')['min-height']).toBe('var(--target-min)')
+      const tabs = declsOf('roadmap.css', '.area-tabs')
+      expect(tabs['flex-wrap']).toBe('nowrap')
+      expect(tabs['overflow-x']).toBe('auto')
+    })
+
+    it('sem transform no hover do nó de tópico (só sombra)', () => {
+      const hover = roadmap.filter((r) => parts(r.selector).some((sel) => sel.startsWith('.trail-topic:hover')))
+      expect(hover.length).toBeGreaterThan(0)
+      for (const r of hover) expect(r.declarations.map(([p]) => p), where(r)).not.toContain('transform')
+    })
   })
 
   it('o título da toolchain na trilha não fica menor que o corpo', () => {

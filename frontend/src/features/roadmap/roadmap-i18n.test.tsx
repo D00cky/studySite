@@ -1,8 +1,9 @@
 import { screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { emptyWorkspace, roadmap, roadmapMissingEn, topicPage } from '../../test/fixtures'
 import { signedIn } from '../../test/handlers'
+import { screenWidth } from '../../test/media'
 import { renderApp } from '../../test/render'
 import { server } from '../../test/server'
 
@@ -16,7 +17,14 @@ const englishRoadmap = {
   ],
 }
 
+// Estes testes descrevem a tela larga (≥ 56rem), onde a Trilha abre todas as etapas;
+// o recolhimento em tela estreita está em trail-a11y.test.tsx.
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
 function english() {
+  screenWidth(true)
   server.use(...signedIn({ locale: 'en' }))
   server.use(
     http.get('/api/curriculum', () => HttpResponse.json(englishRoadmap)),
@@ -28,43 +36,44 @@ function english() {
 }
 
 describe('roadmap em inglês', () => {
-  it('lista: grupos, "Next", "You are here", contagem e filtros', async () => {
+  it('trilha: regiões "Core trunk"/"Optional branches", "Next", "You are here" e filtros', async () => {
     english()
     const { user } = renderApp('/roadmap')
     expect(await screen.findByRole('heading', { level: 1, name: 'Roadmap' })).toBeInTheDocument()
     expect(screen.getByText('CS, software engineering and security')).toBeInTheDocument()
-    const core = within(await screen.findByRole('region', { name: 'Computer Science' })).getByRole('list', { name: 'Core track' })
-    const link = within(core).getByRole('link', { name: 'Terminal e shell' })
-    expect(await within(link.closest('li')!).findByText('Next')).toBeInTheDocument()
-    expect(within(core).getByText('You are here')).toBeInTheDocument()
-    const branches = within(screen.getByRole('region', { name: 'Software Engineering' })).getByRole('list', {
-      name: 'Optional branches',
-    })
-    const branch = within(branches)
-      .getByRole('heading', { level: 3, name: /fundamentos de frontend/i })
-      .closest('details')!
-    // Dentro de "Optional branches" a tag [Branch] só repetiria o grupo.
-    expect(within(branch.querySelector('summary')!).queryByText('Branch')).not.toBeInTheDocument()
-    expect(within(core).getAllByText(/1\/1 demonstrated/).length).toBeGreaterThan(0)
-    expect(within(core).getByRole('button', { name: 'Details for O pipeline de compilação' })).toBeInTheDocument()
-    expect(
-      within(screen.getByRole('link', { name: 'Processos e syscalls' }).closest('li')!).getByText('Planned lesson'),
-    ).toBeInTheDocument()
+    const core = await screen.findByRole('region', { name: 'Core trunk' })
+    const trail = within(core).getByRole('list', { name: 'Core track trail' })
+    expect(within(trail).getByRole('heading', { level: 3, name: 'Stage 1: Ferramentas e execução' })).toBeInTheDocument()
+    expect(await within(trail).findByRole('button', { name: /Terminal e shell.*Next/ })).toBeInTheDocument()
+    expect(within(trail).getByText('You are here')).toBeInTheDocument()
+    expect(within(trail).getAllByText(/1\/1 demonstrated/).length).toBeGreaterThan(0)
+    expect(within(trail).getByRole('button', { name: /Processos e syscalls.*planned lesson/ })).toBeInTheDocument()
+    expect(within(trail).getByRole('list', { name: 'Topics in C e compilação' })).toBeInTheDocument()
+    expect(within(trail).getByRole('link', { name: 'Optional branch: Fundamentos de frontend' })).toBeInTheDocument()
+
+    const branches = screen.getByRole('region', { name: 'Optional branches' })
+    expect(within(branches).getByText(/Leaves from stage 1:/)).toHaveTextContent('Leaves from stage 1: Ferramentas e execução')
 
     const legend = screen.getByRole('list', { name: 'Legend' })
     expect(within(legend).getByText('Has evidence')).toBeInTheDocument()
+    expect(legend.closest('details')!.querySelector('summary')).toHaveTextContent('How to read the trail')
 
-    await user.type(screen.getByLabelText('Search topics'), 'compilacao')
-    expect(screen.getByRole('status')).toHaveTextContent('1 topic')
-    expect(screen.getByLabelText('Stage')).toBeInTheDocument()
-    expect(screen.getByLabelText('Complete lessons only')).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'View' })).toBeInTheDocument()
+    const search = screen.getByLabelText('Search topics')
+    expect(search).toHaveAttribute('placeholder', 'e.g. pointers')
+    await user.type(search, 'compilacao')
+    expect(screen.getByRole('status')).toHaveTextContent('1 topic found')
+    const view = screen.getByRole('group', { name: 'View' })
+    expect(within(view).getAllByRole('button').map((b) => b.textContent)).toEqual(['Trail', 'Dependencies'])
+    expect(within(screen.getByRole('group', { name: 'Area' })).getByRole('button', { name: 'All' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
   })
 
   it('trilha e painel lateral', async () => {
     english()
     const { user } = renderApp('/roadmap')
-    await user.click(await screen.findByRole('button', { name: 'Trail' }))
+    expect(await screen.findByRole('button', { name: 'Trail' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('list', { name: 'Core track trail' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /O pipeline de compilação.*Demonstrated/ }))
     const panel = await screen.findByRole('dialog', { name: 'O pipeline de compilação' })
@@ -89,20 +98,21 @@ describe('roadmap em inglês', () => {
 })
 
 describe('roadmap em inglês — áreas e times', () => {
-  it('a lista agrupa por área, com Red Team e Blue Team como ramos separados e filtro "Area"', async () => {
+  it('Red Team e Blue Team são cartões separados e o filtro "Area" é um grupo de botões', async () => {
     english()
     const { user } = renderApp('/roadmap')
-    const cyber = await screen.findByRole('region', { name: 'Cybersecurity' })
-    expect(within(cyber).getByText('Authorized attack and defense.')).toBeInTheDocument()
-    const branches = within(cyber).getByRole('list', { name: 'Optional branches' })
+    const branches = within(await screen.findByRole('region', { name: 'Optional branches' })).getByRole('list', {
+      name: 'Optional branches',
+    })
     const red = within(branches).getByText('Red Team').closest('li')!
     const blue = within(branches).getByText('Blue Team').closest('li')!
     expect(red).not.toBe(blue)
     expect(within(red).queryByText('Blue Team')).toBeNull()
 
-    expect(within(screen.getByLabelText('Area')).getByRole('option', { name: 'All areas' })).toBeInTheDocument()
-    await user.selectOptions(screen.getByLabelText('Area'), 'cyber')
-    expect(screen.queryByRole('region', { name: 'Computer Science' })).toBeNull()
+    const area = screen.getByRole('group', { name: 'Area' })
+    await user.click(within(area).getByRole('button', { name: 'Cybersecurity' }))
+    expect(within(area).getByRole('button', { name: 'Cybersecurity' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('heading', { level: 3, name: /Ferramentas e execução/ })).toBeNull()
   })
 })
 
@@ -112,23 +122,19 @@ describe('roadmap em inglês — conteúdo que caiu no pt-BR', () => {
     server.use(http.get('/api/curriculum', () => HttpResponse.json({ ...roadmapMissingEn, areas: englishRoadmap.areas })))
   }
 
-  it('lista: títulos de etapa e de tópico e o objetivo levam lang="pt-BR"', async () => {
-    untranslated()
-    renderApp('/roadmap')
-    const link = await screen.findByRole('link', { name: 'Terminal e shell' })
-    expect(link.closest('[lang]')).toHaveAttribute('lang', 'pt-BR')
-    expect(screen.getByText('Usar o shell.').closest('[lang]')).toHaveAttribute('lang', 'pt-BR')
-    expect(screen.getByText('Terminal e Git.').closest('[lang]')).toHaveAttribute('lang', 'pt-BR')
-    const stage = screen.getByRole('heading', { level: 3, name: /C e compilação/ })
-    expect(within(stage).getByText(/C e compilação/).closest('[lang]')).toHaveAttribute('lang', 'pt-BR')
-  })
-
   it('trilha: título do tópico e da etapa levam lang="pt-BR"', async () => {
     untranslated()
-    const { user } = renderApp('/roadmap')
-    await user.click(await screen.findByRole('button', { name: 'Trail' }))
-    const trail = screen.getByRole('list', { name: 'Core track trail' })
+    renderApp('/roadmap')
+    const trail = await screen.findByRole('list', { name: 'Core track trail' })
     expect(within(trail).getByText('Terminal e shell').closest('[lang]')).toHaveAttribute('lang', 'pt-BR')
-    expect(within(trail).getByText('C e compilação').closest('[lang]')).toHaveAttribute('lang', 'pt-BR')
+    const stage = within(trail).getByRole('heading', { level: 3, name: /C e compilação/ })
+    expect(within(stage).getByText('C e compilação').closest('[lang]')).toHaveAttribute('lang', 'pt-BR')
+  })
+
+  it('trilha: o resumo da etapa leva lang="pt-BR" quando caiu no fallback', async () => {
+    untranslated()
+    renderApp('/roadmap')
+    const trail = await screen.findByRole('list', { name: 'Core track trail' })
+    expect(within(trail).getByText('Terminal e Git.').closest('[lang]')).toHaveAttribute('lang', 'pt-BR')
   })
 })

@@ -1,0 +1,106 @@
+- id: detection-pipeline-lab
+  title: Pipeline de logs com três regras Sigma testadas
+  status: authored
+  cumulative: false
+  topics: [web-app-logs-normalization, linux-audit-telemetry, siem-search-correlation, sigma-detection-rules, detection-engineering-hunting]
+  question: Como levar eventos de fontes diferentes (auth, auditd, nginx) até um formato comum e provar, com dados sintéticos positivos e negativos, que três regras Sigma disparam quando devem e só quando devem?
+  prerequisites: [sigma-detection-rules]
+  minimalVersion: |
+    Um pipeline em Python, só com a biblioteca padrão, que lê três fontes **geradas por você na VM de lab**
+    (o journal exportado com `journalctl -o json`, o audit.log do auditd e o access log em JSON do nginx),
+    normaliza cada evento para JSON Lines com campos comuns no estilo ECS (`@timestamp` em UTC,
+    `event.dataset`, `event.outcome`, `source.ip`, `user.name`, `process.executable`, `message`, além dos
+    campos do auditd que as regras usam, como `type`, `a0` e `a1`) e avalia três regras Sigma: duas
+    redigitadas da SigmaHQ (Password Policy Discovery - Linux e Privileged User Has Been Created) e uma
+    sua. O avaliador implementa o subconjunto de Sigma que as três usam (palavras-chave, campos com valor
+    único ou lista, `1 of selection_*`, `all of selection_*`, `and not`). Cada regra vem com uma pasta de
+    testes com eventos positivos e negativos, e um comando `make test` (ou `python -m unittest`) falha se
+    algum resultado mudar. Nada sai da VM: sem rede, sem logs de terceiros.
+  extensions:
+    - Converter as três regras com o sigma-cli para um backend e comparar a consulta gerada com o que o seu avaliador faz, campo a campo.
+    - Ingerir os mesmos eventos normalizados num Wazuh ou outro SIEM do lab e mostrar as regras disparando lá.
+    - Escrever o ADS (Alerting and Detection Strategy) completo de cada regra, com Blind Spots and Assumptions e Validation.
+    - Suportar modificadores de campo do Sigma (`|contains`, `|startswith`, `|endswith`) com testes.
+    - Rodar os testes num CI (GitHub Actions ou similar) a cada mudança de regra ou de normalizador.
+    - "Correlação: uma quarta regra que só dispara quando uma conta privilegiada é criada e usada para login em até 10 minutos."
+  constraints:
+    - Python 3 com a biblioteca padrão apenas (json, re, datetime, argparse, unittest); PyYAML só se você justificar no README, ou leia as regras de um JSON convertido à mão.
+    - Todo evento de teste é gerado por você na VM de lab ou escrito à mão; IPs de exemplo vêm da RFC 5737 e domínios terminam em .example.
+    - Horários são convertidos para UTC com datetime ciente de fuso na normalização, nunca dentro das regras.
+    - Linha que o normalizador não entende é contada e reportada, nunca derruba o pipeline nem some em silêncio.
+    - As regras da SigmaHQ mantêm o cabeçalho original (title, id, author, references) e a menção à Detection Rule License 1.1.
+    - Cada regra tem pelo menos um teste positivo e um negativo "quase igual".
+  milestones:
+    - id: m0-redigitar
+      title: Redigitar a referência
+      description: "Redigitar à mão (sem colar) as regras `lnx_auditd_password_policy_discovery.yml` e `lnx_privileged_user_creation.yml` do repositório SigmaHQ, incluindo os comentários de exemplo da segunda. Evidência: commits incrementais, um comentário \"o que faz / por quê\" em cada seleção e na condição, e um erro provocado registrado (por exemplo, trocar `1 of selection_*` por `all of selection_*` e mostrar, avaliando à mão contra um evento EXECVE de `chage -l`, que a regra deixa de casar)."
+      minutes: 40
+    - id: m1-gerar-eventos
+      title: Gerar os eventos do lab com gabarito
+      description: "Na VM de lab, com as regras do auditd de execve e de /etc/passwd, gere de propósito: `chage -l` e `passwd -S` do seu usuário, `chage -E` (negativo), `useradd -M -g sudo` e `useradd -M` comum de contas descartáveis (positivo e negativo), cinco falhas de sudo e requisições ao nginx (200, 404). Exporte as três fontes e escreva o gabarito: para cada evento, quais regras devem casar."
+      minutes: 50
+    - id: m2-normalizador
+      title: Normalizador para JSON Lines
+      description: Um leitor por fonte (journal JSON, audit.log agrupado pelo número de série do msg=audit, access log JSON do nginx) que emite um evento normalizado por linha. Testes com unittest cobrindo cada fonte, um registro de auditoria com vários tipos (SYSCALL, EXECVE, PATH), uma linha malformada e um horário em outro fuso.
+      minutes: 75
+    - id: m3-avaliador
+      title: Avaliador do subconjunto de Sigma
+      description: "Ler as regras e avaliar cada evento normalizado: palavras-chave contra `message`, seleções de campo (dicionário = E, lista = OU), `1 of selection_*`, `all of selection_*` e `and not filter`. Saída: um alerta por evento casado com id da regra, nível, tags e o evento. Testes que reproduzem a tabela evento x regra feita à mão no tópico de Sigma."
+      minutes: 75
+    - id: m4-regra-propria
+      title: A terceira regra e os testes de regressão
+      description: "Escrever a regra própria (por exemplo, \"falha de autenticação do sudo\" ou \"leitura de /etc/shadow por processo que não é de sistema\"), com logsource, seleções, condição, falsepositives, level e tag do ATT&CK, e montar a pasta de testes de cada uma das três regras. Mostrar o teste falhando ao introduzir um erro de propósito na regra e passando depois da correção."
+      minutes: 60
+    - id: m5-ruido
+      title: Ruído em dados normais e relatório
+      description: "Rodar o pipeline sobre 24 horas de uso normal da VM sem gerar nada de propósito, contar alertas por regra, ajustar o que for ruído com exclusões justificadas e escrever o README: fontes, campos, regras, testes, alertas por dia e os pontos cegos conhecidos de cada regra."
+      minutes: 50
+  edgeCases:
+    - Um mesmo evento do auditd espalhado em vários registros (SYSCALL, EXECVE, PATH, PROCTITLE) com o mesmo número de série.
+    - Argumentos do EXECVE em hexadecimal quando contêm espaço ou caractere especial.
+    - "A linha do useradd com `from=/dev/pts/0` no fim, presente em versões mais novas do shadow-utils, e sem ele em versões antigas."
+    - Campo ausente no evento referenciado por uma seleção (não pode casar nem lançar exceção).
+    - Horários de fontes em fusos diferentes e eventos fora de ordem.
+    - Duas regras casando o mesmo evento.
+  failureExperiments:
+    - Renomear `a0` para `process.args0` no normalizador e mostrar os testes das regras de auditd falhando, embora as regras não tenham mudado.
+    - Tratar lista como E em vez de OU no avaliador e ver a regra de Password Policy Discovery parar de casar.
+    - Avaliar palavras-chave com distinção de maiúsculas e mostrar o efeito na regra de useradd.
+    - Remover a conversão para UTC e mostrar um evento caindo fora de uma janela de correlação.
+    - Excluir todo evento do usuário root como "ruído" e mostrar o falso negativo que isso cria.
+  tools: [python3, unittest, auditd, ausearch, journalctl, docker, nginx, jq, sigma-cli]
+  acceptanceCriteria:
+    - O normalizador lê as três fontes, emite JSON Lines com horários em UTC e reporta linhas não reconhecidas sem parar.
+    - As três regras casam exatamente os eventos do gabarito do m1, e a suíte de testes falha quando uma regra ou o normalizador é quebrado de propósito.
+    - O relatório de ruído mostra alertas por regra em 24 horas de uso normal e cada exclusão tem justificativa.
+    - As regras redigitadas da SigmaHQ mantêm atribuição e licença.
+  evidence:
+    - Link do repositório com README (fontes, campos, regras, testes, ruído e pontos cegos).
+    - Saída dos testes passando e falhando no erro provocado.
+    - Tabela evento x regra do gabarito e a saída do avaliador sobre os mesmos eventos.
+    - Contagem de alertas em 24 horas antes e depois das exclusões.
+  reviewQuestions:
+    - Onde, no seu pipeline, uma mudança de nome de campo quebraria todas as regras sem nenhum erro aparecer, e que teste pega isso?
+    - Que evento negativo da sua suíte impede que a regra própria fique larga demais?
+    - Por que normalizar o horário na entrada e não dentro de cada regra?
+    - Qual ponto cego da regra de useradd um atacante exploraria primeiro?
+  practice:
+    guidance: >-
+      Antes do marco 1, redigite à mão (sem colar), num diretório novo, as duas regras da SigmaHQ indicadas
+      abaixo, com cabeçalho, seleções, condição e comentários. Anote ao lado de cada seleção o que ela exige
+      e por que a condição usa `1 of` numa e `all of` na outra. Quebre de propósito: troque as condições entre
+      si, transforme uma lista em dicionário, remova o `type` de uma seleção, e avalie à mão o efeito em
+      eventos que você gerou. Modifique a regra de useradd para também casar o grupo wheel da família
+      Red Hat e, dias depois, reescreva de memória a regra de Password Policy Discovery antes de começar o
+      avaliador.
+    references:
+      - title: "Password Policy Discovery - Linux (lnx_auditd_password_policy_discovery.yml)"
+        author: "Ömer Günal, oscd.community, Pawel Mazur (SigmaHQ)"
+        url: https://github.com/SigmaHQ/sigma/blob/master/rules/linux/auditd/lnx_auditd_password_policy_discovery.yml
+        language: Sigma (YAML)
+        license: "Detection Rule License (DRL) 1.1"
+      - title: "Privileged User Has Been Created (lnx_privileged_user_creation.yml)"
+        author: "Pawel Mazur (SigmaHQ)"
+        url: https://github.com/SigmaHQ/sigma/blob/master/rules/linux/builtin/lnx_privileged_user_creation.yml
+        language: Sigma (YAML)
+        license: "Detection Rule License (DRL) 1.1"

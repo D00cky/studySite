@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import type { Area, Stage, TopicProgress, TopicSummary } from '../../api/types'
 import { useT } from '../../i18n'
@@ -56,7 +56,7 @@ const NAV_KEYS = ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'En
  * Grafo de dependências: uma coluna por etapa, arestas do pré-requisito para o tópico.
  * Nós são botões com roving tabindex: uma só parada de Tab, setas movem entre nós
  * (esquerda/direita trocam de etapa, cima/baixo andam na etapa) e Enter/Espaço seleciona.
- * A lista continua sendo a visão principal para leitores de tela e telas pequenas.
+ * A Trilha continua sendo a visão principal para leitores de tela e telas pequenas.
  */
 export function RoadmapGraph({ areas, stages, topics, allTopics, progress, nextTopicId }: Props) {
   const tr = useT()
@@ -64,6 +64,8 @@ export function RoadmapGraph({ areas, stages, topics, allTopics, progress, nextT
   const nodeLabel = useNodeLabel()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
+  // Nó com foco do teclado agora (some no blur); activeId continua sendo a parada de Tab.
+  const [focusedId, setFocusedId] = useState<string | null>(null)
   const nodeRefs = useRef(new Map<string, SVGGElement>())
 
   const layout = useMemo(() => {
@@ -81,16 +83,30 @@ export function RoadmapGraph({ areas, stages, topics, allTopics, progress, nextT
     const stageTeam = new Map(stages.map((s) => [s.id, s.team]))
     return new Map(allTopics.map((t) => [t.id, stageTeam.get(t.stage)]))
   }, [stages, allTopics])
-  const crossesTeams = (a: string, b: string) => {
-    const ta = teamOf.get(a)
-    const tb = teamOf.get(b)
-    return ta !== undefined && tb !== undefined && ta !== tb
-  }
+  const crossesTeams = useCallback(
+    (a: string, b: string) => {
+      const ta = teamOf.get(a)
+      const tb = teamOf.get(b)
+      return ta !== undefined && tb !== undefined && ta !== tb
+    },
+    [teamOf],
+  )
   const areaLabel = (stage: Stage) => {
     const area = areas.find((a) => a.id === stage.area)?.title ?? stage.area
     return stage.team ? tr('roadmap.areaTeam', { area, team: labels.team[stage.team] }) : area
   }
   const selected = selectedId ? byId.get(selectedId) : undefined
+  // Arestas sob demanda: o nó focado (ou, sem foco, o selecionado) destaca as suas arestas
+  // e esmaece os nós sem relação. A informação também está em texto no painel ao lado.
+  const emphasis = focusedId ?? selectedId
+  const related = useMemo(() => {
+    if (!emphasis) return null
+    const own = byId.get(emphasis)
+    const ids = new Set([emphasis])
+    for (const p of own?.prerequisites ?? []) if (!crossesTeams(p, emphasis)) ids.add(p)
+    for (const t of allTopics) if (t.prerequisites.includes(emphasis) && !crossesTeams(emphasis, t.id)) ids.add(t.id)
+    return ids
+  }, [emphasis, byId, allTopics, crossesTeams])
   const unlocks = selected
     ? allTopics.filter((t) => t.prerequisites.includes(selected.id) && !crossesTeams(selected.id, t.id))
     : []
@@ -136,7 +152,8 @@ export function RoadmapGraph({ areas, stages, topics, allTopics, progress, nextT
   }
 
   return (
-    <div className="stack">
+    <div className="graph-layout">
+      <div className="graph-main">
       <p className="muted small">{tr('roadmap.graph.help')}</p>
       <div className="graph-wrap">
         <svg width={layout.width} height={layout.height} role="group" aria-label={tr('roadmap.graph.label')}>
@@ -144,15 +161,19 @@ export function RoadmapGraph({ areas, stages, topics, allTopics, progress, nextT
             <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
               <path d="M0,0 L10,5 L0,10 z" className="graph-arrow" />
             </marker>
+            <marker id="arrow-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" className="graph-arrow-on" />
+            </marker>
           </defs>
           {layout.columns.map((stage, col) => {
             const label = wrap(stage.kind === 'core' ? `${stage.order}. ${stage.title}` : stageTitle(stage), LABEL_CHARS, 2)
             return (
-              <g key={stage.id}>
-                <text x={PAD + col * COL_W} y={16} className="graph-area-label">
+              <g key={stage.id} className={`area-${stage.area}`}>
+                <rect className="graph-col-stripe" x={PAD + col * COL_W} y={2} width={NODE_W} height={3} rx={1.5} />
+                <text x={PAD + col * COL_W} y={20} className="graph-area-label">
                   {areaLabel(stage)}
                 </text>
-                <text x={PAD + col * COL_W} y={34} className="graph-stage-label">
+                <text x={PAD + col * COL_W} y={38} className="graph-stage-label">
                   {label.cut && <title>{stage.title}</title>}
                   {label.lines.map((line, i) => (
                     <tspan key={i} x={PAD + col * COL_W} dy={i === 0 ? 0 : 16}>
@@ -171,7 +192,7 @@ export function RoadmapGraph({ areas, stages, topics, allTopics, progress, nextT
                 const to = layout.pos.get(t.id)!
                 const y1 = from.y + NODE_H / 2
                 const y2 = to.y + NODE_H / 2
-                const highlight = selectedId === t.id || selectedId === p
+                const highlight = emphasis === t.id || emphasis === p
                 // Mesma coluna (ou para trás): arco pelo lado esquerdo, para não cruzar os nós.
                 const d =
                   to.x <= from.x
@@ -183,7 +204,7 @@ export function RoadmapGraph({ areas, stages, topics, allTopics, progress, nextT
                     data-edge={`${p}->${t.id}`}
                     d={d}
                     className={`graph-edge${highlight ? ' highlight' : ''}`}
-                    markerEnd="url(#arrow)"
+                    markerEnd={highlight ? 'url(#arrow-on)' : 'url(#arrow)'}
                     aria-hidden="true"
                   />
                 )
@@ -201,6 +222,7 @@ export function RoadmapGraph({ areas, stages, topics, allTopics, progress, nextT
               t.status === 'planned' ? 'planned' : '',
               isNext ? 'is-next' : '',
               selectedId === t.id ? 'selected' : '',
+              related && !related.has(t.id) ? 'is-dimmed' : '',
             ]
             return (
               <g
@@ -219,12 +241,18 @@ export function RoadmapGraph({ areas, stages, topics, allTopics, progress, nextT
                   setActiveId(t.id)
                   setSelectedId(t.id)
                 }}
-                onFocus={() => setActiveId(t.id)}
+                onFocus={() => {
+                  setActiveId(t.id)
+                  setFocusedId(t.id)
+                }}
+                onBlur={() => setFocusedId((id) => (id === t.id ? null : id))}
                 onKeyDown={(e) => onKey(e, t.id)}
               >
                 {/* Tooltip nativo com o título inteiro quando ele não coube em duas linhas. */}
                 {title.cut && <title>{t.title}</title>}
-                <rect width={NODE_W} height={NODE_H} rx={6} />
+                <rect className="graph-node-box" width={NODE_W} height={NODE_H} rx={8} />
+                {/* Faixa de status de 3px à esquerda, a mesma linguagem do nó da Trilha. */}
+                <rect className="graph-node-stripe" x={0.5} y={6} width={3} height={NODE_H - 12} rx={1.5} />
                 <text x={10} y={18} className="graph-node-title">
                   {title.lines.map((line, i) => (
                     <tspan key={i} x={10} dy={i === 0 ? 0 : 15}>
@@ -245,7 +273,8 @@ export function RoadmapGraph({ areas, stages, topics, allTopics, progress, nextT
           })}
         </svg>
       </div>
-      <section aria-label={tr('roadmap.graph.selected')} className="panel" aria-live="polite">
+      </div>
+      <section aria-label={tr('roadmap.graph.selected')} className="panel graph-aside" aria-live="polite">
         {selected ? (
           <>
             <h2>{selected.title}</h2>

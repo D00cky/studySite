@@ -227,9 +227,9 @@
   area: cyber
   team: blue
   title: "Ramo: Blue Team (detecção e resposta)"
-  summary: Ler logs de autenticação, triar alertas com linha do tempo e contexto, e conduzir uma resposta a incidente básica até a notificação. Conteúdo só defensivo; não depende do ramo Red Team.
+  summary: "Currículo defensivo do iniciante ao intermediário, em nove seções: fundamentos e laboratório próprio (SOC, ATT&CK, D3FEND), logs e telemetria (Linux, Windows/Sysmon, aplicação, nuvem), detecção (SIEM, Sigma, detection engineering), rede (PCAP, Zeek, Suricata, beaconing), endpoint e forense (triagem, timeline, memória), malware (YARA, IOCs vs TTPs), hardening e vulnerabilidades (CIS, CVSS, EPSS, KEV), threat intel (STIX, MISP) e fechamento (resposta, relatório, playbooks). Tudo com telemetria gerada no seu próprio lab; não depende do ramo Red Team."
   status: authored
-  dependsOn: [s14-security, s09-networking, s07-operating-systems]
+  dependsOn: [s14-security, s09-networking, s07-operating-systems, s15-observability-performance]
   mathThreads: [probability]
   crossCutting: [debugging, secure-coding]
 
@@ -239,8 +239,17 @@
   area: cyber
   team: red
   title: "Ramo: Red Team (segurança ofensiva em lab próprio)"
-  summary: Segurança ofensiva para estudo em laboratório próprio, local e autorizado (127.0.0.1 e dados sintéticos), no espírito de HackTheBox, TryHackMe e PortSwigger Academy. Escopo e autorização, IDOR/controle de acesso e ataques a autenticação. Fora do próprio lab exige autorização por escrito; não depende do ramo Blue Team.
+  summary: >-
+    Currículo de segurança ofensiva iniciante -> intermediário para estudo em laboratório próprio,
+    local e autorizado (127.0.0.1, VMs/containers próprios e alvos de plataformas que autorizam: HTB,
+    TryHackMe, PortSwigger Academy, OverTheWire, VulnHub), no espírito de HackTheBox Academy e picoCTF.
+    Seções: Fundamentos e lab (escopo/RoE, montar o lab, metodologia PTES/WSTG/ATT&CK); Recon e
+    enumeração (nmap, serviços, descoberta de conteúdo web); Web (IDOR, autenticação, SQLi, XSS, CSRF,
+    SSRF, path traversal/LFI, injeção de comando, JWT/sessão, API e lógica de negócio); Rede e sistemas
+    (cracking de senha, escalada de privilégio Linux/Windows/AD); Exploração binária introdutória
+    (estouro de buffer); e Fechamento (relatório de pentest). Fora do próprio lab exige autorização por
+    escrito; não depende do ramo Blue Team.
   status: authored
-  dependsOn: [s14-security, s09-networking, s07-operating-systems]
+  dependsOn: [s14-security, s09-networking, s07-operating-systems, s04-memory-runtime, s03-c-compilation]
   mathThreads: [probability]
   crossCutting: [secure-coding, debugging]

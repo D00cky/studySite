@@ -80,6 +80,7 @@ function contrast(a: string, b: string): number {
 }
 
 const STATUSES = ['not-started', 'exploring', 'practicing', 'evidence', 'demonstrated']
+const AREAS = ['cs', 'se', 'cyber']
 
 /** Os mesmos pares do contrast.mjs da direção B: [frente, fundo, mínimo, uso]. */
 function pairs(): Array<[fg: string, bg: string, min: number, use: string]> {
@@ -101,6 +102,15 @@ function pairs(): Array<[fg: string, bg: string, min: number, use: string]> {
     p.push(['--line', b, 3, 'borda de controle'], ['--control-border', b, 3, 'borda de controle'], ['--focus', b, 3, 'anel de foco'])
   }
   p.push(['--bar', '--track', 3, 'barra de progresso'], ['--bar', '--surface', 3, 'barra contra o painel'])
+  // Cores de área: texto do chip sobre o fundo suave e faixa lateral do cartão de etapa (gráfica, ao lado do nome).
+  for (const a of AREAS) {
+    p.push([`--area-${a}`, `--area-${a}-soft`, 4.5, `chip de área ${a}`], [`--area-${a}`, '--surface', 3, `faixa de área ${a}`])
+  }
+  // Times: ícone da TeamTag (o texto da tag é --text).
+  for (const t of ['red', 'blue']) {
+    p.push([`--team-${t}`, '--surface', 3, `ícone do time ${t}`], [`--team-${t}`, '--surface-2', 3, `ícone do time ${t}`])
+  }
+  p.push(['--muted', '--surface-3', 4.5, 'metadado em chip ou code'], ['--focus', '--surface-3', 3, 'anel de foco em chip'])
   for (const s of STATUSES) {
     p.push([`--status-${s}-fg`, `--status-${s}-bg`, 4.5, `status ${s}: texto/ícone`])
     p.push([`--status-${s}-fg`, '--surface', 4.5, `status ${s}: ícone solto`])
@@ -114,11 +124,11 @@ describe('tokens de cor', () => {
     expect(contrast('#000000', '#fff')).toBeCloseTo(21, 5)
   })
 
-  it('o claro é o padrão: :root sem data-theme recebe a paleta de papel', () => {
+  it('o claro é o padrão: :root sem data-theme recebe a paleta "Bancada" (grafite frio)', () => {
     const root = all.find((b) => b.media === null && /(^|,\s*):root(\s*,|$)/.test(b.selector) && b.tokens.some(([n]) => n === '--bg'))
     expect(root?.selector, 'bloco :root com --bg').toContain('[data-theme="light"]')
-    expect(themeTokens('light').get('--bg')).toBe('#f6f3ec')
-    expect(themeTokens('dark').get('--bg')).toBe('#161512')
+    expect(themeTokens('light').get('--bg')).toBe('#f5f6f8')
+    expect(themeTokens('dark').get('--bg')).toBe('#12151b')
   })
 
   it('declara cada token uma única vez por tema', () => {
@@ -169,28 +179,49 @@ describe('tokens de cor', () => {
 
     it('define a escala de espaço, fonte e entrelinha', () => {
       for (let i = 1; i <= 6; i++) expect(tokens.has(`--space-${i}`), `--space-${i}`).toBe(true)
-      for (const step of ['xs', 'sm', 'base', 'md', 'lg', 'xl']) {
+      // Escala ~1.2 sobre 16px (spec 3.3); nada abaixo de 0.8rem.
+      const scale = { xs: '0.8125rem', sm: '0.875rem', base: '1rem', md: '1.125rem', lg: '1.3125rem', xl: '1.625rem' }
+      for (const [step, expected] of Object.entries(scale)) {
         const value = tokens.get(`--text-${step}`)
-        expect(value, `--text-${step}`).toMatch(/^[\d.]+rem$/)
+        expect(value, `--text-${step}`).toBe(expected)
         expect(parseFloat(value!), `--text-${step} >= 0.8rem`).toBeGreaterThanOrEqual(0.8)
       }
-      expect(tokens.get('--text-2xl'), '--text-2xl').toMatch(/clamp\(/)
+      expect(tokens.get('--text-2xl'), '--text-2xl').toBe('clamp(1.75rem, 1.4rem + 1.4vw, 2.25rem)')
       for (const l of ['tight', 'snug', 'body']) expect(tokens.has(`--leading-${l}`), `--leading-${l}`).toBe(true)
       expect(tokens.get('--target-min')).toBe('2.75rem')
     })
   })
 
-  it('a serifa dos títulos é self-hosted: index.css importa o eixo de peso da Source Serif 4', () => {
+  it('a fonte é self-hosted: index.css importa os eixos de peso (normal e itálico) da Plus Jakarta Sans antes dos tokens', () => {
     const index = readFileSync(join(import.meta.dirname, 'index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
     const imports = [...index.matchAll(/@import\s+"([^"]+)"/g)].map(([, path]) => path)
-    expect(imports[0]).toBe('@fontsource-variable/source-serif-4/wght.css')
+    expect(imports.slice(0, 2)).toEqual([
+      '@fontsource-variable/plus-jakarta-sans/wght.css',
+      '@fontsource-variable/plus-jakarta-sans/wght-italic.css',
+    ])
+    expect(imports.indexOf('./tokens.css')).toBeGreaterThan(1)
     expect(index).not.toMatch(/TODO/)
   })
 
-  it('declara as famílias: sans no corpo, serifa nos títulos (com fallback) e mono para código', () => {
+  it('Inter e Source Serif 4 saíram: nem import em main.tsx/index.css nem dependência no package.json', () => {
+    const main = readFileSync(join(import.meta.dirname, '..', 'main.tsx'), 'utf8')
+    const index = readFileSync(join(import.meta.dirname, 'index.css'), 'utf8')
+    const pkg = JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>
+      devDependencies: Record<string, string>
+    }
+    for (const gone of ['@fontsource-variable/inter', '@fontsource-variable/source-serif-4']) {
+      expect(main, gone).not.toContain(gone)
+      expect(index, gone).not.toContain(gone)
+      expect({ ...pkg.dependencies, ...pkg.devDependencies }, gone).not.toHaveProperty([gone])
+    }
+    expect(pkg.dependencies).toHaveProperty(['@fontsource-variable/plus-jakarta-sans'])
+  })
+
+  it('declara as famílias: uma sans para corpo e títulos (--font-display é apelido) e mono para código', () => {
     const tokens = themeTokens('light')
-    expect(tokens.get('--font')).toMatch(/^"Inter Variable"/)
-    expect(tokens.get('--font-display')).toBe('"Source Serif 4 Variable", "Source Serif 4", "IBM Plex Serif", Georgia, serif')
+    expect(tokens.get('--font')).toMatch(/^"Plus Jakarta Sans Variable", system-ui/)
+    expect(tokens.get('--font-display')).toBe('var(--font)')
     expect(tokens.get('--mono')).toMatch(/^"JetBrains Mono Variable"/)
   })
 })

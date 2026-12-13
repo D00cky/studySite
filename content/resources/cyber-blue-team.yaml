@@ -251,3 +251,1639 @@
   access: free
   priority: optional
   verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed; tempo inicial tirado do link em cert.br/palestras." }
+
+# =============================================================================
+# Expansão do ramo (2026-12-13): currículo defensivo do iniciante ao intermediário.
+# Cada URL abaixo foi aberta nesta sessão em 2026-12-13 (HTTP 200 e título conferido;
+# quando o "why" afirma algo específico, o conteúdo da página foi lido). Vídeos: título
+# e canal conferidos pelo oEmbed do YouTube. O único pending é o TryHackMe, que
+# bloqueou o acesso automatizado (HTTP 429) e por isso não tem data.
+# =============================================================================
+
+# --- Fundamentos: SOC, mapas do adversário, plataformas de prática ------------
+
+- id: bianco-pyramid-of-pain
+  title: "The Pyramid of Pain"
+  author: David J. Bianco
+  url: https://detect-respond.blogspot.com/2013/03/the-pyramid-of-pain.html
+  language: en
+  format: article
+  difficulty: intro
+  topics: [soc-detection-response-model, attack-defend-frameworks, malware-triage-yara, threat-intel-sharing]
+  why: "O texto original (2013) que ordena os indicadores pelo custo que impõem ao adversário quando você os detecta: Hash Values, IP Addresses, Domain Names, Network & Host Artifacts, Tools e, no topo, Tactics, Techniques & Procedures."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: lockheed-cyber-kill-chain
+  title: "Cyber Kill Chain®"
+  author: Lockheed Martin
+  url: https://www.lockheedmartin.com/en-us/capabilities/cyber/cyber-kill-chain.html
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [attack-defend-frameworks]
+  why: "Página oficial do modelo de sete etapas de uma intrusão. Use como mapa linear para perguntar em que etapa cada detecção sua interrompe o ataque; os detalhes por técnica ficam no ATT&CK."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "A página confirma as \"seven steps\"; a lista das etapas é renderizada por script e não foi lida no HTML." }
+
+- id: mitre-attack-enterprise
+  title: "MITRE ATT&CK®"
+  author: MITRE
+  url: https://attack.mitre.org/
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [attack-defend-frameworks, detection-engineering-hunting]
+  why: "A matriz Enterprise: táticas (o porquê), técnicas e subtécnicas (o como), com mitigações e estratégias de detecção por técnica. No ramo Blue Team, leia cada técnica a partir de Detection e Mitigations."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: mitre-attack-detection-strategies
+  title: "Detection Strategies | MITRE ATT&CK®"
+  author: MITRE
+  url: https://attack.mitre.org/detectionstrategies/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [detection-engineering-hunting, attack-defend-frameworks]
+  why: "Lista das estratégias de detecção do ATT&CK (\"high-level approaches for detecting specific adversary techniques\"), cada uma agrupando analytics por plataforma. O DET0463, usado em alert-triage, é uma delas."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "O cabeçalho da página mostrava 935 estratégias." }
+
+- id: mitre-attack-t1136-001
+  title: "Create Account: Local Account, Sub-technique T1136.001 - Enterprise | MITRE ATT&CK®"
+  author: MITRE
+  url: https://attack.mitre.org/techniques/T1136/001/
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [attack-defend-frameworks, sigma-detection-rules]
+  why: "A subtécnica que a regra Sigma \"Privileged User Has Been Created\" marca (attack.t1136.001). Use as partes de detecção e mitigação para ligar o evento useradd do seu lab ao mapa."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: mitre-attack-t1071
+  title: "Application Layer Protocol, Technique T1071 - Enterprise | MITRE ATT&CK®"
+  author: MITRE
+  url: https://attack.mitre.org/techniques/T1071/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [network-security-monitoring, attack-defend-frameworks]
+  why: "Técnica de comando e controle por protocolos comuns (HTTP, DNS e outros), o que o beaconing do lab simula. Leia como referência defensiva: Detection e Mitigations."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: mitre-attack-navigator
+  title: "ATT&CK® Navigator"
+  author: MITRE
+  url: https://mitre-attack.github.io/attack-navigator/
+  language: en
+  format: tool
+  difficulty: intro
+  topics: [attack-defend-frameworks, detection-engineering-hunting]
+  why: "Aplicação web para anotar a matriz em camadas (layers) exportáveis em JSON. Use para pintar o que o seu lab tem de log, de regra e de regra testada."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Página da aplicação aberta; o código está em github.com/mitre-attack/attack-navigator." }
+
+- id: mitre-d3fend
+  title: "D3FEND Matrix | MITRE D3FEND™"
+  author: MITRE
+  url: https://d3fend.mitre.org/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [attack-defend-frameworks, hardening-least-privilege, network-security-monitoring]
+  why: "Grafo de conhecimento de contramedidas defensivas, organizado nas táticas Model, Harden, Detect, Isolate, Deceive, Evict e Restore, e ligado às técnicas ofensivas do ATT&CK."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: d3fend-network-traffic-analysis
+  title: "Network Traffic Analysis - Technique D3-NTA | MITRE D3FEND™"
+  author: MITRE
+  url: https://d3fend.mitre.org/technique/d3f:NetworkTrafficAnalysis/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [network-security-monitoring, attack-defend-frameworks]
+  why: "Exemplo de técnica defensiva do D3FEND na tática Detect: o que o Zeek e o Suricata do seu lab fazem, descrito como contramedida e ligado às técnicas ofensivas que ela cobre."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: mitre-car
+  title: "Cyber Analytics Repository"
+  author: MITRE
+  url: https://car.mitre.org/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [detection-engineering-hunting]
+  why: "Repositório de analytics do MITRE ligados ao ATT&CK: bom para comparar como outra equipe descreve hipótese, dados necessários e pseudocódigo de uma detecção."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: sans-posters
+  title: "Cybersecurity Posters and Cheat Sheets"
+  author: SANS Institute
+  url: https://www.sans.org/posters/
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [soc-detection-response-model, host-triage-timeline, memory-forensics, malware-triage-yara]
+  why: "Catálogo de pôsteres e cheat sheets da SANS, entre eles Windows Forensic Analysis e Malware Analysis: Tips & Tricks. São referências de mesa para ter ao lado durante os exercícios."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Os pôsteres ficam em Free Resources; a página sugere uma conta gratuita (\"Join - It's Free\"), mas não diz se ela é obrigatória para baixar." }
+
+- id: sans-hunt-evil-poster
+  title: "Hunt Evil"
+  author: SANS Institute
+  url: https://www.sans.org/posters/hunt-evil/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [detection-engineering-hunting, windows-event-sysmon, host-triage-timeline]
+  why: "Pôster sobre o que é normal num host Windows (\"Knowing what's normal on a Windows host helps cut through the noise\"): a linha de base que a caça a ameaças compara com o que você encontra."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "PDF de 1,83 MB publicado em 10 de junho de 2024, segundo a página; o PDF em si não foi aberto." }
+
+- id: tryhackme-soc-level-1
+  title: "SOC Level 1 (learning path)"
+  author: TryHackMe
+  url: https://tryhackme.com/path/outline/soclevel1
+  language: en
+  format: lab
+  difficulty: intro
+  topics: [soc-detection-response-model, siem-search-correlation, network-security-monitoring]
+  why: "Trilha guiada de analista de SOC nível 1 em laboratórios no navegador. Use como prática paralela ao ramo, não como substituta dos experimentos no seu próprio lab."
+  access: mixed
+  priority: optional
+  verification: { status: pending, note: "A página respondeu HTTP 429 (Vercel Security Checkpoint) ao acesso automatizado nesta sessão; conteúdo, salas e o que é gratuito não foram conferidos." }
+
+- id: letsdefend-platform
+  title: "LetsDefend - Blue Team Training"
+  author: LetsDefend
+  url: https://letsdefend.io/
+  language: en
+  format: lab
+  difficulty: intro
+  topics: [soc-detection-response-model, alert-triage, siem-search-correlation]
+  why: "Plataforma de treino de SOC: investigar ataques dentro de um SOC simulado, com cursos de blue team. O plano Basic é gratuito (\"Always free\") e alguns cursos introdutórios têm a marca Free; o restante é dos planos VIP."
+  access: mixed
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "A página não detalha os limites do plano Basic." }
+
+- id: btlo-platform
+  title: "Blue Team Labs Online - Cyber Range"
+  author: Centri (Security Team Training Ltd)
+  url: https://blueteamlabs.online/
+  language: en
+  format: lab
+  difficulty: intermediate
+  topics: [alert-triage, host-triage-timeline, network-security-monitoring]
+  why: "Desafios e investigações de resposta a incidente, forense, operações de segurança e threat hunting. Segundo a página, \"Free players currently have access to all of our security challenges\"; as Investigations são do plano PRO."
+  access: mixed
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: cyberdefenders-blue-team-labs
+  title: "Blue Team CTF Challenges - CyberDefenders"
+  author: CyberDefenders
+  url: https://cyberdefenders.org/blueteam-ctf-challenges/
+  language: en
+  format: lab
+  difficulty: intermediate
+  topics: [host-triage-timeline, memory-forensics, network-security-monitoring, cloud-audit-logs]
+  why: "Labs de blue team por categoria (Endpoint Forensics, Network Forensics, Malware Analysis, Threat Intel, Threat Hunting, Cloud Forensics, Detection Engineering). A maioria tem a marca PREMIUM; filtre por Content = Community para achar os abertos."
+  access: mixed
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "A página não define o que cada valor do filtro Content (Community, Premium, Trial) libera." }
+
+# --- Laboratório defensivo ------------------------------------------------------
+
+- id: wazuh-quickstart
+  title: "Quickstart · Wazuh documentation"
+  author: Wazuh
+  url: https://documentation.wazuh.com/current/quickstart.html
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [defensive-home-lab, siem-search-correlation]
+  why: "Instala indexer, server e dashboard num único host com o assistente (`wazuh-install.sh -a`). Traz a tabela de hardware: 4 vCPU, 8 GiB de RAM e 50 GB para 1 a 25 agentes, com 90 dias de dados."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: wazuh-docker-deployment
+  title: "Deployment on Docker - Installation alternatives · Wazuh documentation"
+  author: Wazuh
+  url: https://documentation.wazuh.com/current/deployment-options/docker/index.html
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [defensive-home-lab]
+  why: "Alternativa em containers: imagens oficiais wazuh-manager, wazuh-indexer, wazuh-dashboard e wazuh-agent, com páginas de pré-requisitos, troca da senha padrão e desinstalação."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: security-onion-docs
+  title: "Security Onion Documentation (2.4)"
+  author: Security Onion Solutions
+  url: https://docs.securityonion.net/en/2.4/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [defensive-home-lab, network-security-monitoring]
+  why: "Documentação da distribuição que junta monitoramento de rede (Zeek, Suricata), coleta de logs e gestão de casos. É o passo seguinte quando o lab mínimo ficar pequeno; pede bem mais hardware que o Wazuh."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Requisito de hardware não conferido nesta sessão; veja a página Getting Started." }
+
+# --- Telemetria Linux (auditd) ----------------------------------------------------
+
+- id: auditctl-man
+  title: "auditctl(8) - Linux manual page"
+  author: "Projeto Linux Audit (man7.org)"
+  url: https://man7.org/linux/man-pages/man8/auditctl.8.html
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [linux-audit-telemetry]
+  why: "Como carregar regras no subsistema de auditoria do kernel: regras de syscall (`-a always,exit -F arch=b64 -S ... -k chave`), watches de arquivo (`-w` está marcado como lento; a página mostra a forma equivalente com `-F path=` e `-F perm=`), `-l` e `-s`."
+  section: "RULE OPTIONS; PERFORMANCE TIPS; EXAMPLES"
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: ausearch-man
+  title: "ausearch(8) - Linux manual page"
+  author: "Projeto Linux Audit (man7.org)"
+  url: https://man7.org/linux/man-pages/man8/ausearch.8.html
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [linux-audit-telemetry, host-triage-timeline]
+  why: "Busca nos logs do auditd por chave (-k), executável, usuário ou período, e interpreta números em nomes (-i). É o grep certo para audit.log."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: aureport-man
+  title: "aureport(8) - Linux manual page"
+  author: "Projeto Linux Audit (man7.org)"
+  url: https://man7.org/linux/man-pages/man8/aureport.8.html
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [linux-audit-telemetry]
+  why: "Relatórios resumidos dos logs de auditoria (executáveis, logins, chaves): o primeiro olhar de volume antes de escrever regras."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: neo23x0-auditd-config
+  title: "auditd: Best Practice Auditd Configuration"
+  author: Florian Roth (Neo23x0)
+  url: https://github.com/Neo23x0/auditd
+  language: en
+  format: tool
+  difficulty: intermediate
+  topics: [linux-audit-telemetry, hardening-least-privilege]
+  why: "Um audit.rules comentado e mantido pela comunidade. Leia regra por regra depois de escrever as suas, para ver o que cobriu e o que deixou de fora."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+# --- Telemetria Windows (Event Log e Sysmon) --------------------------------------
+
+- id: ms-sysmon
+  title: "Sysmon - Sysinternals"
+  author: "Mark Russinovich e Thomas Garnier (Microsoft)"
+  url: https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [windows-event-sysmon]
+  why: "Referência oficial: instalação (`sysmon -accepteula -i config.xml`), canal Microsoft-Windows-Sysmon/Operational com horários em UTC, todos os Event IDs (1 criação de processo com linha de comando e ProcessGuid, 3 conexão de rede, desligado por padrão, 11 FileCreate, 22 DNS query) e as regras de filtro include/exclude."
+  section: "Usage; Events; Configuration files; Event filtering entries"
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: ms-appendix-l-events-to-monitor
+  title: "Appendix L - Events to Monitor"
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/plan/appendix-l--events-to-monitor
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [windows-event-sysmon, detection-engineering-hunting]
+  why: "Tabela de Event IDs do Windows com criticidade potencial: High significa investigar uma única ocorrência (ex.: 4719, política de auditoria alterada); Medium e Low só quando fogem da linha de base (ex.: 1102 log limpo, 4720 conta criada, 4732 membro adicionado a grupo local)."
+  section: "Event ID table"
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: ms-event-4688
+  title: "4688(S) A new process has been created."
+  author: Microsoft
+  url: https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4688
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [windows-event-sysmon]
+  why: "Referência campo a campo do evento nativo de criação de processo do log Security: o equivalente sem Sysmon, que depende da política de auditoria estar ligada."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Página da seção previous-versions (Windows 10) do Microsoft Learn." }
+
+- id: swiftonsecurity-sysmon-config
+  title: "sysmon-config: Sysmon configuration file template with default high-quality event tracing"
+  author: SwiftOnSecurity
+  url: https://github.com/SwiftOnSecurity/sysmon-config
+  language: en
+  format: tool
+  difficulty: intermediate
+  topics: [windows-event-sysmon]
+  why: "Configuração de Sysmon comentada, usada como ponto de partida em muitos labs. Leia os filtros antes de instalar: cada exclude é um ponto cego escolhido."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: sysmon-modular
+  title: "sysmon-modular: A repository of sysmon configuration modules"
+  author: Olaf Hartong
+  url: https://github.com/olafhartong/sysmon-modular
+  language: en
+  format: tool
+  difficulty: intermediate
+  topics: [windows-event-sysmon]
+  why: "Configuração de Sysmon em módulos por tipo de evento, para montar e versionar a sua própria em vez de adotar um arquivo único."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: sysmon-for-linux
+  title: "Sysmon for Linux"
+  author: Microsoft
+  url: https://github.com/microsoft/SysmonForLinux
+  language: en
+  format: tool
+  difficulty: intermediate
+  topics: [windows-event-sysmon, linux-audit-telemetry]
+  why: "Versão de Sysmon para Linux, linkada pela página oficial do Sysmon. Útil para quem não tem uma VM Windows e quer comparar o modelo de eventos do Sysmon com o do auditd."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "O endereço redireciona para github.com/microsoft/Sysmon-Linux." }
+
+- id: evtx-attack-samples
+  title: "EVTX-ATTACK-SAMPLES: Windows Events Attack Samples"
+  author: Samir Bousseaden
+  url: https://github.com/sbousseaden/EVTX-ATTACK-SAMPLES
+  language: en
+  format: lab
+  difficulty: intermediate
+  topics: [windows-event-sysmon, sigma-detection-rules]
+  why: "Arquivos .evtx de eventos já gravados durante técnicas de ataque: permitem treinar leitura de 4688, Sysmon 1 e afins e testar regras sem executar nada ofensivo."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+# --- Logs de aplicação, normalização e retenção ---------------------------------
+
+- id: nginx-log-module
+  title: "Module ngx_http_log_module"
+  author: nginx
+  url: https://nginx.org/en/docs/http/ngx_http_log_module.html
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [web-app-logs-normalization]
+  why: "Diretivas access_log e log_format: o formato predefinido combined, as variáveis de cada campo e o parâmetro `escape=default|json|none`, que decide como aspas e bytes de controle aparecem no log."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: apache-httpd-logs
+  title: "Log Files - Apache HTTP Server Version 2.4"
+  author: Apache Software Foundation
+  url: https://httpd.apache.org/docs/2.4/logs.html
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [web-app-logs-normalization]
+  why: "Explica o Common Log Format e o Combined Log Format campo a campo: o formato de texto que a maioria dos parsers de access log espera."
+  section: "Common Log Format; Combined Log Format"
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: elastic-ecs
+  title: "Elastic Common Schema (ECS) reference"
+  author: Elastic
+  url: https://www.elastic.co/docs/reference/ecs
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [web-app-logs-normalization, siem-search-correlation]
+  why: "Esquema comum de campos (source.ip, user.name, event.action, event.outcome, @timestamp...) para normalizar fontes diferentes e escrever uma regra só."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "O endereço antigo (elastic.co/guide/en/ecs/current) redireciona para este." }
+
+- id: ocsf-schema
+  title: "Open Cybersecurity Schema Framework"
+  author: OCSF
+  url: https://schema.ocsf.io/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [web-app-logs-normalization]
+  why: "Outro esquema aberto de eventos de segurança, organizado em categorias e classes. Compare com o ECS para ver que normalizar é escolher um contrato de campos."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: nist-sp-800-92
+  title: "NIST SP 800-92: Guide to Computer Security Log Management"
+  author: "Karen Kent, Murugiah Souppaya (NIST)"
+  url: https://csrc.nist.gov/pubs/sp/800/92/final
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [web-app-logs-normalization, soc-detection-response-model]
+  why: "Guia (setembro de 2006, ainda final) de gestão de logs na organização: infraestrutura, processos, armazenamento e retenção. Antigo nas ferramentas, atual nas perguntas sobre quanto guardar e por quanto tempo."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+# --- Logs de auditoria em nuvem -----------------------------------------------------
+
+- id: aws-cloudtrail-user-guide
+  title: "What Is AWS CloudTrail?"
+  author: Amazon Web Services
+  url: https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [cloud-audit-logs]
+  why: "As três formas de registro: Event history (90 dias de management events por região, sem custo, imutável), CloudTrail Lake e trails entregando no S3. Data events e Lake são cobrados; leia antes de ligar qualquer coisa."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: gcp-cloud-audit-logs
+  title: "Cloud Audit Logs overview"
+  author: Google Cloud
+  url: https://cloud.google.com/logging/docs/audit
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [cloud-audit-logs]
+  why: "Os quatro tipos de audit log do Google Cloud: Admin Activity e System Event sempre gravados (não dá para desligar), Data Access desligado por padrão (exceto BigQuery) e Policy Denied gerado por padrão."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "O endereço redireciona para docs.cloud.google.com/logging/docs/audit." }
+
+# --- SIEM ----------------------------------------------------------------------------
+
+- id: splunk-botsv3
+  title: "botsv3: Splunk Boss of the SOC version 3 dataset"
+  author: Splunk
+  url: https://github.com/splunk/botsv3
+  language: en
+  format: lab
+  difficulty: intermediate
+  topics: [siem-search-correlation, alert-triage]
+  why: "Dataset do Boss of the SOC v3 (320,1 MB, pré-indexado, licença CC0-1.0) com perguntas e respostas para baixar. Exige Splunk Enterprise e uma lista de apps e add-ons em versões específicas, que o README avisa ser importante respeitar."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: splunk-botsv1
+  title: "botsv1: Splunk Boss of the SOC version 1 dataset"
+  author: Splunk
+  url: https://github.com/splunk/botsv1
+  language: en
+  format: lab
+  difficulty: intro
+  topics: [siem-search-correlation]
+  why: "A primeira edição do dataset do Boss of the SOC, menor e mais citada em walkthroughs; bom para começar antes do v3."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: splunk-search-reference
+  title: "Welcome to the Search Reference | Splunk Enterprise"
+  author: Splunk
+  url: https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference/10.6/introduction/welcome-to-the-search-reference
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [siem-search-correlation]
+  why: "Referência dos comandos de busca da SPL, para consultar cada comando que aparecer nas perguntas do BOTS."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "O endereço docs.splunk.com/Documentation/Splunk/latest/SearchReference redireciona para esta página." }
+
+# --- Sigma e detection engineering -------------------------------------------------
+
+- id: sigma-rules-docs
+  title: "Rules | Sigma Detection Format"
+  author: SigmaHQ
+  url: https://sigmahq.io/docs/basics/rules.html
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [sigma-detection-rules]
+  why: "Estrutura de uma regra Sigma: logsource (category, product, service), detection com seleções (dicionário = E, lista = OU) e condition, e os metadados (falsepositives não é lido pelos conversores, level, tags do ATT&CK)."
+  section: "Detection; Logsources; Metadata"
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: sigmahq-rules-repo
+  title: "SigmaHQ/sigma: Main Sigma Rule Repository"
+  author: SigmaHQ
+  url: https://github.com/SigmaHQ/sigma
+  language: en
+  format: tool
+  difficulty: intermediate
+  topics: [sigma-detection-rules, detection-engineering-hunting]
+  why: "O repositório principal de regras (pastas rules, rules-threat-hunting, rules-emerging-threats e outras), sob a Detection Rule License (DRL) 1.1. Leia regras reais da sua fonte de log antes de escrever as suas."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: sigma-cli
+  title: "sigma-cli: The Sigma command line interface based on pySigma"
+  author: SigmaHQ
+  url: https://github.com/SigmaHQ/sigma-cli
+  language: en
+  format: tool
+  difficulty: intermediate
+  topics: [sigma-detection-rules]
+  why: "Converte regras para a linguagem de um backend: `pipx install sigma-cli`, `sigma plugin list`, `sigma plugin install <backend>` e `sigma convert -t <backend> -p <pipeline> <arquivo>`. Licença LGPL-2.1."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: sigma-specification
+  title: "sigma-specification: Sigma rule specification"
+  author: SigmaHQ
+  url: https://github.com/SigmaHQ/sigma-specification
+  language: en
+  format: documentation
+  difficulty: advanced
+  topics: [sigma-detection-rules]
+  why: "A especificação formal do formato, para quando a documentação introdutória não responder como um modificador ou uma condição se comporta."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: palantir-ads-framework
+  title: "Alerting and Detection Strategy Framework"
+  author: Palantir
+  url: https://github.com/palantir/alerting-detection-strategy-framework
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [detection-engineering-hunting, incident-reporting-playbooks]
+  why: "Modelo de documento para cada detecção antes de ir para produção, em nove seções: Goal, Categorization, Strategy Abstract, Technical Context, Blind Spots and Assumptions, False Positives, Validation, Priority e Response. Licença MIT."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+# --- Rede: captura, Zeek, Suricata, beaconing ----------------------------------------
+
+- id: wireshark-display-filter-reference
+  title: "Display Filter Reference: Index"
+  author: Wireshark Foundation
+  url: https://www.wireshark.org/docs/dfref/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [packet-capture-analysis, network-security-monitoring]
+  why: "Todos os campos de filtro de exibição, por protocolo (dns, http, tls, tcp...). É onde se descobre o nome exato de um campo antes de filtrar."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: wireshark-sample-captures
+  title: "SampleCaptures - Wireshark Wiki"
+  author: Wireshark Foundation
+  url: https://wiki.wireshark.org/SampleCaptures
+  language: en
+  format: lab
+  difficulty: intro
+  topics: [packet-capture-analysis]
+  why: "Capturas de exemplo por protocolo, para treinar filtros e dissectors com tráfego que você não precisa gerar."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: malware-traffic-analysis-exercises
+  title: "Malware-Traffic-Analysis.net - training exercises"
+  author: Brad Duncan
+  url: https://www.malware-traffic-analysis.net/training-exercises.html
+  language: en
+  format: lab
+  difficulty: intermediate
+  topics: [packet-capture-analysis, network-security-monitoring]
+  why: "Exercícios de análise de tráfego com PCAPs de infecções reais e respostas publicadas (o mais recente na lista era de 2026-11-10). Abra só numa VM isolada e sem extrair arquivos do tráfego."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "A página não traz aviso de manuseio nem informa se os zips têm senha; o cuidado com a VM isolada é recomendação do StudySite." }
+
+- id: zeek-quickstart
+  title: "Quick Start Guide — Book of Zeek"
+  author: The Zeek Project
+  url: https://docs.zeek.org/en/master/quickstart.html
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [network-security-monitoring]
+  why: "Roda o Zeek sobre um PCAP (`zeek -r quickstart.pcap LogAscii::use_json=T`), mostra os logs gerados (conn.log, http.log, weird.log) e o primeiro script com o evento http_request."
+  section: "Running Zeek; Live Traffic; Scripting"
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: zeek-conn-log
+  title: "conn.log — Book of Zeek"
+  author: The Zeek Project
+  url: https://docs.zeek.org/en/master/logs/conn.html
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [network-security-monitoring]
+  why: "Campo a campo do log de conexões: ts, uid (que liga os outros logs), id.orig_h/id.resp_h, duration, orig_bytes, conn_state (SF = abertura e fechamento normais) e history (maiúsculas para o originador, minúsculas para o respondedor)."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "A tabela completa de conn_state fica no tipo Conn::Info da referência de scripts." }
+
+- id: zeek-dns-log
+  title: "dns.log — Book of Zeek"
+  author: The Zeek Project
+  url: https://docs.zeek.org/en/master/logs/dns.html
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [network-security-monitoring]
+  why: "O log de consultas e respostas DNS do Zeek, a fonte para caçar NXDOMAIN em excesso, nomes com cara de túnel e consultas periódicas."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: suricata-rules-format
+  title: "8.1. Rules Format — Suricata User Guide"
+  author: OISF
+  url: https://docs.suricata.io/en/latest/rules/intro.html
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [network-security-monitoring]
+  why: "Anatomia de uma regra: ação (alert, pass, drop, reject...), cabeçalho (protocolo, origem, direção `->` ou `<>`, destino) e opções entre parênteses (msg, flow, content com buffers como http.uri, sid, rev), em que a ordem importa."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: suricata-quickstart
+  title: "2. Quickstart guide — Suricata User Guide"
+  author: OISF
+  url: https://docs.suricata.io/en/latest/quickstart.html
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [network-security-monitoring]
+  why: "Instalação e primeiro uso do Suricata. O guia também tem um capítulo de leitura de arquivos PCAP (20.9. PCAP File Reading) e um de datasets públicos de PCAP (19)."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: rita-github
+  title: "RITA (Real Intelligence Threat Analytics)"
+  author: Active Countermeasures
+  url: https://github.com/activecm/rita
+  language: en
+  format: tool
+  difficulty: intermediate
+  topics: [network-security-monitoring]
+  why: "Ferramenta aberta (GPL-3.0) que lê logs do Zeek em TSV ou JSON e procura beaconing, conexões longas, túnel por DNS e hosts em feeds de threat intel. Compare a sua pontuação de beaconing com a dela."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+# --- Endpoint e forense ---------------------------------------------------------------
+
+- id: rfc-3227
+  title: "RFC 3227: Guidelines for Evidence Collection and Archiving"
+  author: "D. Brezinski, T. Killalea"
+  url: https://www.rfc-editor.org/rfc/rfc3227.html
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [host-triage-timeline, memory-forensics]
+  why: "Ordem de volatilidade (registradores e cache; tabela de rotas, ARP, processos e memória; sistemas de arquivos temporários; disco; logs remotos; topologia; mídia de arquivo), o que evitar ao coletar e a cadeia de custódia."
+  section: "2.1 Order of Volatility; 2.2 Things to avoid"
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: nist-sp-800-86
+  title: "NIST SP 800-86: Guide to Integrating Forensic Techniques into Incident Response"
+  author: NIST
+  url: https://csrc.nist.gov/pubs/sp/800/86/final
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [host-triage-timeline, memory-forensics]
+  why: "Guia do NIST que liga coleta, exame, análise e relatório forense ao processo de resposta a incidente."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: sleuthkit-fls
+  title: "FLS(1) manual page"
+  author: Brian Carrier (The Sleuth Kit)
+  url: https://www.sleuthkit.org/sleuthkit/man/fls.html
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [host-triage-timeline]
+  why: "Lista nomes de arquivo numa imagem de disco, inclusive apagados, e gera o body file (-m) que o mactime transforma em linha do tempo."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: sleuthkit-mactime
+  title: "MACTIME(1) manual page"
+  author: Brian Carrier (The Sleuth Kit)
+  url: https://www.sleuthkit.org/sleuthkit/man/mactime.html
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [host-triage-timeline]
+  why: "Ordena as entradas de um body file por horário de modificação, acesso e mudança de metadados: a linha do tempo do sistema de arquivos."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: plaso-users-guide
+  title: "User’s Guide — Plaso (log2timeline)"
+  author: Projeto Plaso
+  url: https://plaso.readthedocs.io/en/latest/sources/user/Users-Guide.html
+  language: en
+  format: documentation
+  difficulty: advanced
+  topics: [host-triage-timeline]
+  why: "Guia do Plaso, que extrai eventos de muitas fontes (sistema de arquivos, logs, registros) numa super timeline. É o passo seguinte ao fls + mactime."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: digital-corpora
+  title: "Digital Corpora"
+  author: Digital Corpora
+  url: https://digitalcorpora.org/
+  language: en
+  format: lab
+  difficulty: intermediate
+  topics: [host-triage-timeline, memory-forensics]
+  why: "Acervo de imagens de disco e cenários para pesquisa e ensino de forense digital, hospedado com apoio do AWS Open Data Sponsorship Program."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: volatility3-linux-tutorial
+  title: "Linux Tutorial — Volatility 3"
+  author: Volatility Foundation
+  url: https://volatility3.readthedocs.io/en/latest/getting-started-linux-tutorial.html
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [memory-forensics]
+  why: "O Volatility não adquire memória (a página cita o AVML), precisa de uma tabela de símbolos ISF do kernel exato (o plugin banners diz qual) e mostra linux.pslist, linux.pstree, linux.bash, linux.ip.Addr e linux.malfind numa imagem de exemplo."
+  section: "Acquiring memory; Procedure to create symbol tables for Linux; Using plugins; Example"
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: volatility3-symbol-tables
+  title: "Creating New Symbol Tables — Volatility 3"
+  author: Volatility Foundation
+  url: https://volatility3.readthedocs.io/en/latest/symbol-tables.html
+  language: en
+  format: documentation
+  difficulty: advanced
+  topics: [memory-forensics]
+  why: "Como gerar a tabela de símbolos quando não há uma pronta para o seu kernel."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: dwarf2json
+  title: "dwarf2json: convert ELF/DWARF symbol and type information into vol3's intermediate JSON"
+  author: Volatility Foundation
+  url: https://github.com/volatilityfoundation/dwarf2json
+  language: en
+  format: tool
+  difficulty: advanced
+  topics: [memory-forensics]
+  why: "Ferramenta que transforma os símbolos de depuração do kernel (DWARF) no JSON intermediário que o Volatility 3 lê."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: avml
+  title: "AVML - Acquire Volatile Memory for Linux"
+  author: Microsoft
+  url: https://github.com/microsoft/avml
+  language: en
+  format: tool
+  difficulty: intermediate
+  topics: [memory-forensics]
+  why: "Coletor de memória para Linux em espaço de usuário, citado pelo tutorial do Volatility 3. Use na sua VM de lab, gravando a imagem fora do disco analisado quando possível."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+# --- Malware: triagem e YARA -------------------------------------------------------------
+
+- id: yara-writing-rules
+  title: "Writing YARA rules"
+  author: VirusTotal
+  url: https://yara.readthedocs.io/en/stable/writingrules.html
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [malware-triage-yara]
+  why: "Estrutura da regra (meta, strings, condition obrigatória), strings de texto, hexadecimais (com curingas e saltos) e regex, modificadores (nocase, wide, ascii, fullword...) e condições (contagem, offsets, filesize, of them)."
+  section: "Strings; Conditions; More about rules"
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: yara-commandline
+  title: "Running YARA from the command-line"
+  author: VirusTotal
+  url: https://yara.readthedocs.io/en/stable/commandline.html
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [malware-triage-yara]
+  why: "Opções da linha de comando do yara: varrer arquivo, diretório (recursivo) ou processo e imprimir as strings que casaram."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: yara-x
+  title: "YARA-X"
+  author: VirusTotal
+  url: https://virustotal.github.io/yara-x/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [malware-triage-yara]
+  why: "A reimplementação do YARA pela VirusTotal. Vale conhecer quando for escolher o motor para um pipeline novo."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: eicar-test-file
+  title: "Download Anti Malware Testfile"
+  author: EICAR
+  url: https://www.eicar.org/download-anti-malware-testfile/
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [malware-triage-yara]
+  why: "O arquivo de teste EICAR: 68 caracteres ASCII imprimíveis que os antivírus tratam como vírus sem ser um. É o \"malware\" seguro para testar regras YARA e o fluxo de quarentena do lab."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: remnux-docs
+  title: "REMnux: A Linux Toolkit for Malware Analysis"
+  author: REMnux
+  url: https://docs.remnux.org/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [malware-triage-yara]
+  why: "Documentação da distribuição Linux com ferramentas de análise de malware. É o próximo passo quando você for lidar com amostras reais, sempre numa VM isolada."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+# --- Hardening e gestão de vulnerabilidades ------------------------------------------------
+
+- id: cis-benchmarks
+  title: "CIS Benchmarks®"
+  author: Center for Internet Security
+  url: https://www.cisecurity.org/cis-benchmarks
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [hardening-least-privilege]
+  why: "Guias de configuração segura por produto (Ubuntu, Windows, Docker, Kubernetes, AWS e outros). Os PDFs são \"distributed free of charge in PDF format for non-commercial use\" depois de um formulário de cadastro em learn.cisecurity.org/benchmarks."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Página de catálogo e formulário de download conferidos; nenhum PDF foi baixado." }
+
+- id: cis-controls-v8
+  title: "CIS Critical Security Controls Version 8"
+  author: Center for Internet Security
+  url: https://www.cisecurity.org/controls/v8
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [hardening-least-privilege, vulnerability-management]
+  why: "Lista priorizada de controles de segurança (inventário, configuração segura, gestão de vulnerabilidades, logs...), útil para ver onde cada tópico do ramo entra num programa de defesa."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: lynis
+  title: "Lynis - Security auditing tool for Linux, macOS, and UNIX-based systems"
+  author: CISOfy
+  url: https://github.com/CISOfy/lynis
+  language: en
+  format: tool
+  difficulty: intro
+  topics: [hardening-least-privilege]
+  why: "Auditoria de configuração que roda no próprio host e lista avisos e sugestões. Bom para medir antes e depois de um hardening no lab."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: open-scap
+  title: "OpenSCAP portal"
+  author: OpenSCAP
+  url: https://www.open-scap.org/
+  language: en
+  format: tool
+  difficulty: intermediate
+  topics: [hardening-least-privilege]
+  why: "Ferramentas para avaliar um sistema contra perfis de configuração em formato SCAP; a forma automatizada e repetível de checar uma linha de base."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: first-cvss-v4-spec
+  title: "CVSS v4.0 Specification Document"
+  author: FIRST
+  url: https://www.first.org/cvss/v4-0/specification-document
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [vulnerability-management]
+  why: "Os quatro grupos de métricas (Base, Threat, Environmental, Supplemental), a nomenclatura CVSS-B, CVSS-BT, CVSS-BE e CVSS-BTE, o vetor e a escala qualitativa. Mostra por que a nota Base sozinha não é a prioridade da sua organização."
+  section: "Introduction (Nomenclature); Base Metrics; Threat Metrics; Environmental Metrics; Vector String"
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: first-epss
+  title: "Exploit Prediction Scoring System (EPSS)"
+  author: FIRST
+  url: https://www.first.org/epss/
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [vulnerability-management]
+  why: "Estima \"the probability that a published CVE will be exploited in the wild in the next 30 days\", publica todo dia uma probabilidade e um percentil por CVE e oferece os dados de graça em CSV e API (api.first.org)."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "A API https://api.first.org/data/v1/epss?cve=CVE-2021-44228 também foi consultada e respondeu com epss e percentile." }
+
+- id: cisa-kev
+  title: "Known Exploited Vulnerabilities Catalog"
+  author: CISA
+  url: https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [vulnerability-management]
+  why: "Catálogo de vulnerabilidades exploradas de fato, com feeds CSV e JSON (cveID, dateAdded, requiredAction, dueDate, knownRansomwareCampaignUse...). A própria página recomenda usá-lo como entrada da priorização."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "O feed JSON tinha 1.826 entradas nesta data." }
+
+- id: cisa-ssvc
+  title: "Stakeholder-Specific Vulnerability Categorization (SSVC)"
+  author: CISA
+  url: https://www.cisa.gov/stakeholder-specific-vulnerability-categorization-ssvc
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [vulnerability-management]
+  why: "Árvore de decisão da CISA para priorizar vulnerabilidades pelo contexto (exploração, exposição, impacto) em vez de só pela nota."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: nist-sp-800-40r4
+  title: "NIST SP 800-40 Rev. 4: Guide to Enterprise Patch Management Planning: Preventive Maintenance for Technology"
+  author: NIST
+  url: https://csrc.nist.gov/pubs/sp/800/40/r4/final
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [vulnerability-management]
+  why: "Trata a aplicação de patches como manutenção preventiva planejada, não como reação a cada CVE."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: osv-scanner
+  title: "OSV-Scanner"
+  author: Google (projeto OSV)
+  url: https://google.github.io/osv-scanner/
+  language: en
+  format: tool
+  difficulty: intro
+  topics: [vulnerability-management]
+  why: "Encontra vulnerabilidades conhecidas nas dependências de um projeto a partir dos lockfiles, usando a base OSV. Gera a lista de CVEs que o exercício prioriza."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+# --- Threat intelligence ------------------------------------------------------------------------
+
+- id: oasis-stix-2-1
+  title: "STIX Version 2.1"
+  author: OASIS Cyber Threat Intelligence TC
+  url: https://docs.oasis-open.org/cti/stix/v2.1/os/stix-v2.1-os.html
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [threat-intel-sharing]
+  why: "Especificação do formato: objetos de domínio (Indicator, Malware, Attack Pattern, Threat Actor, Vulnerability...), de relacionamento (Relationship e Sighting), observáveis (SCOs) e STIX Patterning, usado na propriedade pattern do Indicator."
+  section: "4. STIX Domain Objects; 5. STIX Relationship Objects; 6. STIX Cyber-observable Objects; 9. STIX Patterning"
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: oasis-taxii-2-1
+  title: "TAXII Version 2.1"
+  author: OASIS Cyber Threat Intelligence TC
+  url: https://docs.oasis-open.org/cti/taxii/v2.1/taxii-v2.1.html
+  language: en
+  format: documentation
+  difficulty: advanced
+  topics: [threat-intel-sharing]
+  why: "O protocolo HTTPS para publicar e consumir objetos STIX em coleções."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: stix2-python
+  title: "STIX 2 Python API Documentation"
+  author: OASIS Open
+  url: https://stix2.readthedocs.io/en/latest/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [threat-intel-sharing]
+  why: "Biblioteca Python oficial do comitê para criar, validar e ler objetos STIX 2; o código está em github.com/oasis-open/cti-python-stix2."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: misp-documentation
+  title: "MISP Documentation and Support"
+  author: MISP Project
+  url: https://www.misp-project.org/documentation/
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [threat-intel-sharing]
+  why: "Ponto de entrada: o MISP book, galaxies, objects, taxonomies, o catálogo de warninglists (listas de valores benignos conhecidos), materiais de treinamento e o formato core do MISP."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: misp-docker
+  title: "misp-docker: A production ready Dockered MISP"
+  author: MISP Project
+  url: https://github.com/MISP/misp-docker
+  language: en
+  format: tool
+  difficulty: intermediate
+  topics: [threat-intel-sharing, defensive-home-lab]
+  why: "Para subir um MISP no lab com Docker e importar os seus próprios eventos sintéticos."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: first-tlp
+  title: "Traffic Light Protocol (TLP)"
+  author: FIRST
+  url: https://www.first.org/tlp/
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [threat-intel-sharing, incident-reporting-playbooks]
+  why: "TLP 2.0 (válido desde agosto de 2022): TLP:RED, TLP:AMBER+STRICT, TLP:AMBER, TLP:GREEN e TLP:CLEAR, o rótulo que diz até onde uma informação pode ser repassada."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: abuse-ch-urlhaus
+  title: "URLhaus | Malware URL exchange"
+  author: abuse.ch
+  url: https://urlhaus.abuse.ch/
+  language: en
+  format: tool
+  difficulty: intro
+  topics: [threat-intel-sharing]
+  why: "Feed comunitário de URLs que distribuem malware. Use para medir quantos acertos um feed dá nos seus logs e quantos são ruído; não acesse as URLs."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: abuse-ch-threatfox
+  title: "ThreatFox | Share Indicators Of Compromise (IOCs)"
+  author: abuse.ch
+  url: https://threatfox.abuse.ch/
+  language: en
+  format: tool
+  difficulty: intro
+  topics: [threat-intel-sharing]
+  why: "Plataforma comunitária de IOCs ligados a famílias de malware: bom exemplo de indicador com contexto (tipo, família, confiança, data)."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+# --- Fechamento: playbooks e post-mortem ------------------------------------------------------
+
+- id: sre-book-postmortem-culture
+  title: "Site Reliability Engineering — Postmortem Culture: Learning from Failure"
+  author: Google
+  url: https://sre.google/sre-book/postmortem-culture/
+  language: en
+  format: book
+  difficulty: intro
+  topics: [incident-reporting-playbooks]
+  why: "Quando escrever um post-mortem (downtime visível, perda de dados, intervenção de plantão, resolução demorada, falha de monitoramento) e o que é ser blameless: focar nas causas contribuintes sem acusar pessoas ou times."
+  section: "Google's Postmortem Philosophy; Collaborate and Share Knowledge; Introducing a Postmortem Culture"
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13" }
+
+- id: sre-workbook-postmortem-culture
+  title: "The Site Reliability Workbook — Postmortem Culture: Learning from Failure"
+  author: Google
+  url: https://sre.google/workbook/postmortem-culture/
+  language: en
+  format: book
+  difficulty: intermediate
+  topics: [incident-reporting-playbooks]
+  why: "Continuação prática do capítulo do livro, com post-mortems de exemplo para comparar com o seu."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título da aba: \"Postmortem Practices for Incident Management\"." }
+
+- id: pagerduty-incident-response-guide
+  title: "Incident Response Guide | PagerDuty Docs"
+  author: PagerDuty
+  url: https://docs.pagerduty.com/ops-guides/incident-response-guide
+  language: en
+  format: documentation
+  difficulty: intro
+  topics: [incident-reporting-playbooks]
+  why: "Guia aberto de resposta a incidente operacional (papéis, comunicação durante o incidente, post-mortem). Útil para emprestar a estrutura de papéis e de comunicação para incidentes de segurança."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "O endereço antigo response.pagerduty.com redireciona para esta página." }
+
+- id: cisa-ir-vuln-playbooks
+  title: "Federal Government Cybersecurity Incident and Vulnerability Response Playbooks"
+  author: CISA
+  url: https://www.cisa.gov/resources-tools/resources/federal-government-cybersecurity-incident-and-vulnerability-response-playbooks
+  language: en
+  format: documentation
+  difficulty: intermediate
+  topics: [incident-reporting-playbooks, vulnerability-management]
+  why: "Dois playbooks públicos, um de resposta a incidente e um de resposta a vulnerabilidade: \"a standard set of procedures to identify, coordinate, remediate, recover, and track successful mitigations\". Modelo para o formato do seu playbook."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Página aberta; o PDF (2,58 MB) não foi lido nesta sessão." }
+
+# --- Vídeos da expansão (título e canal conferidos pelo oEmbed do YouTube em 2026-12-13) ----
+
+- id: bsidesaugusta-bianco-pyramid-of-pain-origins
+  title: "David Bianco - The Secret Origins of the Pyramid of Pain"
+  author: BSidesAugusta
+  url: https://www.youtube.com/watch?v=3Xrl6ICxKxI
+  language: en
+  format: video
+  difficulty: intro
+  topics: [soc-detection-response-model]
+  why: "O autor da Pyramid of Pain conta de onde ela veio. Assista depois de ler o post original e anote um exemplo seu para cada nível."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: messer-701-security-monitoring
+  title: "Security Monitoring - CompTIA Security+ SY0-701 - 4.4"
+  author: Professor Messer
+  url: https://www.youtube.com/watch?v=np2WI_rM-Ok
+  language: en
+  format: video
+  difficulty: intro
+  topics: [soc-detection-response-model]
+  why: "Aula curta (cerca de 10 minutos) do curso gratuito de Security+ sobre monitoramento de segurança: o vocabulário que o ramo assume."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: mitre-attack-framework-video
+  title: "MITRE ATT&CK® Framework"
+  author: "mitrecorp (The MITRE Corporation)"
+  url: https://www.youtube.com/watch?v=Yxv1suJYMI8
+  language: en
+  format: video
+  difficulty: intro
+  topics: [attack-defend-frameworks]
+  why: "Vídeo curto (menos de 4 minutos) do próprio MITRE apresentando o ATT&CK, antes de abrir a matriz."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: christian-lempa-wazuh-homelab
+  title: "Secure your HomeLab for FREE // Wazuh"
+  author: Christian Lempa
+  url: https://www.youtube.com/watch?v=RjvKn0Q3rgg
+  language: en
+  format: video
+  difficulty: intro
+  topics: [defensive-home-lab]
+  why: "Montagem de um Wazuh num homelab, do zero ao dashboard. Siga junto com a documentação oficial, que é a referência quando as versões divergirem."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: redhat-mastering-auditd
+  title: "Mastering AuditD: Efficient Logging and Rule Management"
+  author: Red Hat Enterprise Linux
+  url: https://www.youtube.com/watch?v=wbwqoQIj_bE
+  language: en
+  format: video
+  difficulty: intermediate
+  topics: [linux-audit-telemetry]
+  why: "Vídeo do canal oficial do RHEL sobre regras e gestão de logs do auditd, para ver o fluxo de auditctl, audit.log e ausearch antes do exercício."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: russinovich-defrag-tools-sysmon
+  title: "Defrag Tools - Learn Sysinternals Sysmon with Mark Russinovich"
+  author: Mark Russinovich
+  url: https://www.youtube.com/watch?v=zDPSHJwjGqM
+  language: en
+  format: video
+  difficulty: intro
+  topics: [windows-event-sysmon]
+  why: "O autor do Sysmon explicando a ferramenta em cerca de 17 minutos."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: sans-threat-hunting-via-sysmon
+  title: "Threat Hunting via Sysmon - SANS Blue Team Summit"
+  author: SANS Institute
+  url: https://www.youtube.com/watch?v=7dEfKn70HCI
+  language: en
+  format: video
+  difficulty: intermediate
+  topics: [windows-event-sysmon, detection-engineering-hunting]
+  why: "Palestra do SANS Blue Team Summit sobre caçar com eventos do Sysmon: a ponte entre telemetria e hunting."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: messer-701-log-data
+  title: "Log Data - CompTIA Security+ SY0-701 - 4.9"
+  author: Professor Messer
+  url: https://www.youtube.com/watch?v=EDru1LTYDJw
+  language: en
+  format: video
+  difficulty: intro
+  topics: [web-app-logs-normalization]
+  why: "Aula do curso gratuito de Security+ sobre usar dados de log (firewall, endpoint, sistema operacional e outros) para apoiar uma investigação."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube; tema conferido na página da aula em professormesser.com." }
+
+- id: sans-ir-prep-detection-cloud
+  title: "IR Prep and Detection Engineering When the Cloud is Your Data Center"
+  author: SANS Cyber Defense
+  url: https://www.youtube.com/watch?v=odDpHxnB6Kw
+  language: en
+  format: video
+  difficulty: intermediate
+  topics: [cloud-audit-logs, detection-engineering-hunting]
+  why: "Palestra da SANS sobre preparação para resposta e detecção quando a infraestrutura está na nuvem: o que precisa estar ligado antes do incidente."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: messer-701-security-tools
+  title: "Security Tools - CompTIA Security+ SY0-701 - 4.4"
+  author: Professor Messer
+  url: https://www.youtube.com/watch?v=nNiNTviiacU
+  language: en
+  format: video
+  difficulty: intro
+  topics: [siem-search-correlation]
+  why: "Aula do curso gratuito de Security+ sobre ferramentas de monitoramento, entre elas o SIEM."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: splunk-boss-of-the-soc-stream
+  title: "BOSS of the SOC"
+  author: Splunk
+  url: https://www.youtube.com/watch?v=0x9tfcTFTug
+  language: en
+  format: video
+  difficulty: intermediate
+  topics: [siem-search-correlation]
+  why: "Transmissão longa (quase 5 horas) de uma edição do Boss of the SOC no canal oficial da Splunk. Veja trechos para entender o formato antes de jogar com o dataset."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: john-hammond-sigma-rules
+  title: "Hunting for Hackers with Sigma Rules"
+  author: John Hammond
+  url: https://www.youtube.com/watch?v=WI3C3stHtcI
+  language: en
+  format: video
+  difficulty: intro
+  topics: [sigma-detection-rules]
+  why: "Demonstração prática de regras Sigma aplicadas a logs, para ver o formato em uso antes de escrever as suas."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: bhis-detection-engineering-process
+  title: "The Detection Engineering Process w/ Hayden Covington #livestream"
+  author: Black Hills Information Security
+  url: https://www.youtube.com/watch?v=i2vOukyPp8c
+  language: en
+  format: video
+  difficulty: intermediate
+  topics: [detection-engineering-hunting]
+  why: "Live sobre o processo de detection engineering de ponta a ponta; compare as etapas com as nove seções do ADS da Palantir."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: chris-greer-learn-wireshark
+  title: "Learn Wireshark! Tutorial for BEGINNERS"
+  author: Chris Greer
+  url: https://www.youtube.com/watch?v=OU-A2EmVrKQ
+  language: en
+  format: video
+  difficulty: intro
+  topics: [packet-capture-analysis]
+  why: "Introdução ao Wireshark em cerca de 16 minutos por um analista de pacotes conhecido: captura, colunas, filtros e streams."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: zeek-hunting-threats-fundamentals
+  title: "Hunting Threats with Zeek: Fundamentals (Installation, Logs & Live Capture)"
+  author: Zeek
+  url: https://www.youtube.com/watch?v=bl_VvR5LChE
+  language: en
+  format: video
+  difficulty: intro
+  topics: [network-security-monitoring]
+  why: "Vídeo do canal oficial do Zeek: instalação, logs e captura ao vivo, o mesmo caminho do exercício."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: chris-brenton-beacon-analysis
+  title: "A|C — Beacon Analysis – The Key to Cyber Threat Hunting | Chris Brenton"
+  author: Active Countermeasures
+  url: https://www.youtube.com/watch?v=0b1KPXEVJS0
+  language: en
+  format: video
+  difficulty: intermediate
+  topics: [network-security-monitoring]
+  why: "Palestra da empresa que mantém o RITA sobre análise de beacons como base de threat hunting. Assista antes de escrever o seu próprio pontuador de beaconing."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: univesp-ids-honeypot
+  title: "Segurança da informação - IDS e Honeypot"
+  author: UNIVESP
+  url: https://www.youtube.com/watch?v=U6O5nuWkIkk
+  language: pt-BR
+  format: video
+  difficulty: intro
+  topics: [network-security-monitoring]
+  why: "Aula em português da UNIVESP sobre sistemas de detecção de intrusão e honeypots: o conceito por trás do Suricata do exercício."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: messer-701-digital-forensics
+  title: "Digital Forensics - CompTIA Security+ SY0-701 - 4.8"
+  author: Professor Messer
+  url: https://www.youtube.com/watch?v=UtDWApdO8Zk
+  language: en
+  format: video
+  difficulty: intro
+  topics: [host-triage-timeline]
+  why: "Aula do curso gratuito de Security+ sobre forense digital, para fixar o vocabulário (aquisição, preservação, cadeia de custódia) antes do lab."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: 13cubed-plaso-log2timeline
+  title: "Getting Started with Plaso and Log2Timeline - Forensic Timeline Creation"
+  author: 13Cubed
+  url: https://www.youtube.com/watch?v=sAvyRwOmE10
+  language: en
+  format: video
+  difficulty: intermediate
+  topics: [host-triage-timeline]
+  why: "Como montar uma super timeline com o Plaso, o passo seguinte à linha do tempo de sistema de arquivos com fls e mactime."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: dfirscience-volatility3-intro
+  title: "Introduction to Memory Forensics with Volatility 3"
+  author: DFIRScience
+  url: https://www.youtube.com/watch?v=Uk3DEgY5Ue8
+  language: en
+  format: video
+  difficulty: intro
+  topics: [memory-forensics]
+  why: "Introdução prática ao Volatility 3: instalação, primeira execução e lista de processos a partir da memória."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: 13cubed-intro-memory-forensics
+  title: "Introduction to Memory Forensics"
+  author: 13Cubed
+  url: https://www.youtube.com/watch?v=1PAGcPJFwbE
+  language: en
+  format: video
+  difficulty: intro
+  topics: [memory-forensics]
+  why: "Visão geral de por que e como analisar memória. É de 2017, anterior ao Volatility 3: use pelos conceitos e siga a documentação atual para os comandos."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube; a idade (cerca de 9 anos) vem da busca do YouTube." }
+
+- id: bsideskc-yara-rule-writing-101
+  title: "YARA Rule Writing 101"
+  author: BSidesKC
+  url: https://www.youtube.com/watch?v=hTDOiKXATHw
+  language: en
+  format: video
+  difficulty: intro
+  topics: [malware-triage-yara]
+  why: "Palestra introdutória sobre como escrever regras YARA, para acompanhar a página Writing YARA rules."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: john-hammond-classify-malware-yara
+  title: "Classify Malware with YARA"
+  author: John Hammond
+  url: https://www.youtube.com/watch?v=fu71CljrxsU
+  language: en
+  format: video
+  difficulty: intro
+  topics: [malware-triage-yara]
+  why: "Demonstração de classificação com YARA. Se o vídeo usar amostras reais, assista sem reproduzir: no ramo, o alvo das regras é o EICAR e os seus próprios binários."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: messer-701-hardening-targets
+  title: "Hardening Targets - CompTIA Security+ SY0-701 - 4.1"
+  author: Professor Messer
+  url: https://www.youtube.com/watch?v=YQKbs0ug0XQ
+  language: en
+  format: video
+  difficulty: intro
+  topics: [hardening-least-privilege]
+  why: "Aula do curso gratuito de Security+ sobre o que endurecer em cada tipo de sistema."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: first-intro-epss
+  title: "An Introduction to EPSS, The Exploit Prediction Scoring System"
+  author: FIRST
+  url: https://www.youtube.com/watch?v=vw1RlZCSRcQ
+  language: en
+  format: video
+  difficulty: intro
+  topics: [vulnerability-management]
+  why: "Apresentação do EPSS pelo canal do FIRST, a organização que mantém o modelo."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: messer-701-analyzing-vulnerabilities
+  title: "Analyzing Vulnerabilities - CompTIA Security+ SY0-701 - 4.3"
+  author: Professor Messer
+  url: https://www.youtube.com/watch?v=eyVy1gKCuAU
+  language: en
+  format: video
+  difficulty: intro
+  topics: [vulnerability-management]
+  why: "Aula do curso gratuito de Security+ sobre analisar e classificar vulnerabilidades encontradas."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: circl-misp-training
+  title: "MISP Training (3h): Threat Intelligence Introduction for Analysts and Security Professionals"
+  author: CIRCL Luxembourg
+  url: https://www.youtube.com/watch?v=wNe_wshjQqU
+  language: en
+  format: video
+  difficulty: intermediate
+  topics: [threat-intel-sharing]
+  why: "Treinamento de cerca de 2 horas e 14 minutos do CIRCL; a página de documentação do MISP lista um treinamento com este título. Faça em partes, com o MISP do lab aberto."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: messer-701-threat-intelligence
+  title: "Threat Intelligence - CompTIA Security+ SY0-701 - 4.3"
+  author: Professor Messer
+  url: https://www.youtube.com/watch?v=86fruE9jkKk
+  language: en
+  format: video
+  difficulty: intro
+  topics: [threat-intel-sharing]
+  why: "Aula curta (menos de 5 minutos) sobre fontes de threat intelligence."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: container-solutions-postmortem-culture-google
+  title: "Postmortem Culture at Google: How Do We Learn From Failures and How Can You, Too? Martin Hoefling"
+  author: Container Solutions
+  url: https://www.youtube.com/watch?v=-pXoiqj7kRA
+  language: en
+  format: video
+  difficulty: intro
+  topics: [incident-reporting-playbooks]
+  why: "Palestra sobre a cultura de post-mortem do Google e como adotá-la fora dele."
+  access: free
+  priority: core
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: messer-701-incident-response
+  title: "Incident Response - CompTIA Security+ SY0-701 - 4.8"
+  author: Professor Messer
+  url: https://www.youtube.com/watch?v=X2UiMLxRdhE
+  language: en
+  format: video
+  difficulty: intro
+  topics: [incident-reporting-playbooks]
+  why: "Aula do curso gratuito de Security+ sobre o processo de resposta a incidente."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
+
+- id: messer-701-incident-planning
+  title: "Incident Planning - CompTIA Security+ SY0-701 - 4.8"
+  author: Professor Messer
+  url: https://www.youtube.com/watch?v=CYFe16lCRMk
+  language: en
+  format: video
+  difficulty: intro
+  topics: [incident-reporting-playbooks]
+  why: "Aula curta do curso gratuito de Security+ sobre planejamento de resposta a incidente, a etapa que o playbook materializa."
+  access: free
+  priority: optional
+  verification: { status: verified, checkedOn: "2026-12-13", note: "Título e canal conferidos pelo oEmbed do YouTube." }
