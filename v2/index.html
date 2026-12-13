@@ -3,31 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101315">
-  <title>StudySite · Fundamentos em prática</title>
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.mjs"></script>
+  <meta name="theme-color" content="#101416">
+  <title>Currículo de Ciência da Computação · StudySite</title>
+  <link rel="stylesheet" href="./roadmap.css">
+  <script type="module" src="./roadmap.mjs"></script>
 </head>
 <body>
-  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
-  <div class="shell">
-    <aside class="sidebar" aria-label="Navegação do StudySite">
-      <a class="brand" href="#hoje"><span class="brand-icon" aria-hidden="true">›_</span><span>StudySite<small>Fundamentos em prática</small></span></a>
-      <nav aria-label="Principal">
-        <a href="#hoje" data-nav="hoje"><span aria-hidden="true">◈</span> Hoje</a>
-        <a href="#trilha" data-nav="trilha"><span aria-hidden="true">≡</span> Trilha</a>
-        <a href="#revisoes" data-nav="revisoes"><span aria-hidden="true">⟳</span> Revisões</a>
-        <a href="#registro" data-nav="registro"><span aria-hidden="true">▤</span> Registro</a>
-        <a href="#metodo" data-nav="metodo"><span aria-hidden="true">◎</span> Método</a>
+  <a class="skip" href="#curriculo">Pular para o currículo</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./"><span aria-hidden="true">›_</span> StudySite</a>
+      <nav aria-label="Navegação principal">
+        <a href="#curriculo" aria-current="page">Currículo</a>
+        <a href="./pratica.html">Prática guiada</a>
+        <a href="https://cs.ossu.dev/" target="_blank" rel="noopener">OSSU</a>
       </nav>
-      <div class="sidebar-foot"><span class="local-dot" aria-hidden="true"></span> Estudo individual</div>
-    </aside>
-    <div class="workspace">
-      <header class="topbar"><span>Ciência da Computação</span><span class="top-sep" aria-hidden="true">/</span><strong id="breadcrumb">Hoje</strong><a href="#metodo" class="top-note"><span aria-hidden="true">◷</span> Sessões de 25 min</a></header>
-      <main id="conteudo" tabindex="-1"></main>
-      <p id="notice" class="notice" role="status" hidden></p>
-      <noscript><p class="notice">Ative o JavaScript para usar o StudySite.</p></noscript>
     </div>
-  </div>
+  </header>
+  <main class="wrap" id="curriculo">
+    <header class="intro">
+      <h1>Ciência da Computação<br class="desktop"> e Engenharia de Software</h1>
+      <p>Do primeiro programa aos sistemas em produção. Em cada etapa, encontre a lição de partida, uma referência e um projeto do acervo do StudySite.</p>
+      <p class="access-note">As lições e os projetos abrem na plataforma. Use sua conta do StudySite se for solicitado.</p>
+    </header>
+    <div id="roadmap"></div>
+    <noscript><p>Ative o JavaScript para ver o mapa ou consulte o <a href="https://github.com/D00cky/studySite/tree/master/content">acervo do StudySite</a>.</p></noscript>
+  </main>
+  <footer class="wrap site-footer">
+    <a href="https://cs.ossu.dev/" target="_blank" rel="noopener">Currículo de referência da OSSU</a>
+    <a href="https://github.com/D00cky/studySite/tree/master/content" target="_blank" rel="noopener">Acervo no GitHub</a>
+  </footer>
 </body>
 </html>

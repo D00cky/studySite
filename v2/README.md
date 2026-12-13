@@ -1,6 +1,8 @@
 # StudySite v2
 
-Aplicação individual para estudar fundamentos de computação construindo uma CLI de tarefas em C. O mesmo problema vira um laboratório de testes, rede, interface web, PostgreSQL e Java. A aplicação de estudo roda no navegador. Os experimentos são feitos no seu próprio terminal e em uma base local de laboratório.
+O currículo organiza o acervo do StudySite em sete etapas de Ciência da Computação e Engenharia de Software. Cada etapa aponta para a primeira lição, a sequência sugerida, uma referência e um projeto. As 84 lições ficam distribuídas entre a trilha e as eletivas. Os complementos da [OSSU](https://cs.ossu.dev/) dão acesso a matemática de base, ética, paradigmas e aplicações.
+
+As lições e os projetos abrem na plataforma original. A prática guiada é um percurso opcional de 12 sessões no navegador para construir uma CLI de tarefas em C e evoluí-la até uma API. Os experimentos são feitos no terminal e em uma base local de laboratório.
 
 ## Abrir
 
@@ -12,7 +14,7 @@ python3 -m http.server 8087 --bind 127.0.0.1 --directory v2
 
 Abra [localhost:8087](http://127.0.0.1:8087). O site funciona sem dependências instaladas pelo npm ou conta. Os registros e rascunhos ficam no navegador e na origem em que você abriu o site. O JSON baixado em **Registro** é uma cópia de consulta, sem função de restauração no aplicativo. O progresso da plataforma anterior continua no sistema em que foi registrado.
 
-## Trilha de lançamento
+## Percurso opcional de prática guiada
 
 | Módulo | Entrega do laboratório | Evidência de saída |
 | --- | --- | --- |
@@ -35,7 +37,8 @@ Os módulos orientam a sequência. É possível abrir qualquer sessão para test
 
 ## Código e verificação
 
-- `curriculum.mjs` contém as sessões, fontes, critérios de saída e perguntas de revisão.
+- `roadmap-plan.json` organiza o currículo e aponta para os IDs do acervo. Para atualizar os dados gerados, rode `python3 v2/scripts/update-roadmap.py` com PyYAML instalado. Use `--check` para detectar dados desatualizados.
+- `curriculum.mjs` contém as sessões, fontes, critérios de saída e perguntas de revisão da prática guiada.
 - `study.mjs` contém as regras de progresso, o formato dos registros e o agendamento.
-- `app.mjs`, `index.html` e `style.css` implementam a interface estática.
-- Rode `node --test v2/test/study.test.mjs` na raiz com Node 20 ou superior.
+- `index.html`, `roadmap.mjs` e `roadmap.css` implementam a página inicial do currículo. `pratica.html`, `app.mjs` e `style.css` implementam a prática guiada.
+- Rode `node --test v2/test/*.test.mjs` na raiz com Node 20 ou superior.

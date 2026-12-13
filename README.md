@@ -1,6 +1,6 @@
 # StudySite
 
-A [versão 2](v2/README.md) tem uma nova interface de estudo individual, com 12 sessões práticas, curadoria por exercício e revisões espaçadas. Ela roda de forma independente da plataforma descrita abaixo.
+A [versão 2](v2/README.md) abre o currículo de Ciência da Computação e Engenharia de Software, com links para as lições e os projetos do acervo. As sessões guiadas ficam disponíveis como prática opcional. Ela roda de forma independente da plataforma descrita abaixo.
 
 Plataforma para Gabriel e o time estudarem ciência da computação e engenharia de software juntos:
 roadmap interativo, biblioteca curada, projetos que expõem mecanismos, registros individuais de

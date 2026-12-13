@@ -1,0 +1,95 @@
+{
+  "roadmap": [
+    {
+      "id": "programacao",
+      "title": "Terminal, máquina e C",
+      "summary": "Linux, Git, representação de dados e compilação.",
+      "stages": ["s01-tools", "s02-data-machine", "s03-c-compilation"],
+      "entry": "terminal-shell",
+      "essentials": ["git-fundamentals", "binary-hexadecimal", "integer-representation-overflow", "c-types-functions", "compilation-pipeline"],
+      "reading": "akita-hello-world",
+      "readingLabel": "Akita #93 · Entendendo C",
+      "project": "c-task-cli"
+    },
+    {
+      "id": "memoria",
+      "title": "Memória e sistemas operacionais",
+      "summary": "Ponteiros, stack e heap, processos e arquivos.",
+      "stages": ["s04-memory-runtime", "s07-operating-systems"],
+      "entry": "pointers",
+      "essentials": ["stack-heap-lifetime", "dynamic-allocation-ownership", "processes-syscalls", "virtual-memory"],
+      "reading": "ostep-processes",
+      "readingLabel": "OSTEP · Processes",
+      "project": "mini-shell"
+    },
+    {
+      "id": "algoritmos",
+      "title": "Matemática e algoritmos",
+      "summary": "Matemática discreta, complexidade, estruturas de dados e grafos.",
+      "stages": ["s05-algorithms-basics", "s06-trees-hashing-graphs"],
+      "entry": "complexity-analysis",
+      "essentials": ["searching-sorting", "dynamic-arrays", "hash-tables", "binary-search-trees", "graphs-traversal"],
+      "reading": "mit-6042j-spring-2015",
+      "readingLabel": "MIT · Mathematics for Computer Science",
+      "readingNote": "Estude lógica, provas e contagem em paralelo; use as seções de grafos e probabilidade conforme os exercícios pedirem.",
+      "project": "dynamic-array-hash-table"
+    },
+    {
+      "id": "redes",
+      "title": "Concorrência e redes",
+      "summary": "Threads, sincronização, DNS, TCP e HTTP.",
+      "stages": ["s08-concurrency", "s09-networking"],
+      "entry": "threads-basics",
+      "essentials": ["race-conditions-synchronization", "deadlocks", "dns-ip", "tcp-udp-sockets", "http-protocol", "timeouts-caching"],
+      "reading": "kurose-ross-cap2-camada-aplicacao",
+      "readingLabel": "Kurose & Ross · Camada de aplicação",
+      "project": "tcp-http-lab"
+    },
+    {
+      "id": "bancos",
+      "title": "Bancos de dados",
+      "summary": "Modelagem, SQL, transações, índices e planos de execução.",
+      "stages": ["s10-data-modeling-sql", "s11-database-internals"],
+      "entry": "relational-modeling-constraints",
+      "essentials": ["joins-aggregation", "transactions-basics", "indexes", "query-plans", "isolation-locks"],
+      "reading": "postgres-tutorial-sql-language",
+      "readingLabel": "PostgreSQL · Tutorial SQL",
+      "project": "postgres-performance-lab"
+    },
+    {
+      "id": "engenharia",
+      "title": "Engenharia de software e segurança",
+      "summary": "Requisitos, testes, refatoração, arquitetura, CI e segurança defensiva.",
+      "stages": ["s12-software-engineering", "s14-security"],
+      "entry": "requirements-modularity",
+      "essentials": ["interfaces-testing", "refactoring", "architecture-ci", "authentication-sessions", "authorization", "secrets-threat-modeling"],
+      "reading": "engsoftmoderna-cap8-testes",
+      "readingLabel": "Engenharia de Software Moderna · Testes",
+      "project": "task-platform"
+    },
+    {
+      "id": "distribuidos",
+      "title": "Sistemas distribuídos e operação",
+      "summary": "Falha parcial, consistência, observabilidade, deploy e rollback.",
+      "stages": ["s13-distributed-systems", "s15-observability-performance", "s16-infra-applied-ai"],
+      "entry": "partial-failure-retries",
+      "essentials": ["idempotency", "queues-delivery-semantics", "consistency-models", "logs-metrics-traces", "containers-deployment", "health-checks-rollback"],
+      "reading": "ddia-2e",
+      "readingLabel": "Designing Data-Intensive Applications",
+      "readingNote": "Para começar, procure a parte sobre falhas em sistemas distribuídos e compare com a lição sobre retries.",
+      "project": "task-platform"
+    }
+  ],
+  "electives": [
+    { "title": "Backend com Java e PostgreSQL", "stages": ["b-backend-java"] },
+    { "title": "Frontend", "stages": ["b-frontend"] },
+    { "title": "Linguagens e interpretadores", "stages": ["b-interpreters"] },
+    { "title": "Programação de sistemas", "stages": ["b-systems"] }
+  ],
+  "supplements": [
+    { "title": "Matemática de base e cálculo", "summary": "Pré-cálculo e a sequência de cálculo do currículo da OSSU.", "url": "https://cs.ossu.dev/#core-math" },
+    { "title": "Ética, privacidade e propriedade intelectual", "summary": "Disciplinas de ética profissional e privacidade para estudar em paralelo.", "url": "https://cs.ossu.dev/#core-ethics" },
+    { "title": "Paradigmas de programação", "summary": "Programação funcional e design orientado a objetos.", "url": "https://cs.ossu.dev/#core-programming" },
+    { "title": "Aplicações e eletivas", "summary": "Computação gráfica, machine learning e outros percursos de especialização.", "url": "https://cs.ossu.dev/#core-applications" }
+  ]
+}
