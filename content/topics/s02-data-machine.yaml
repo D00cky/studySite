@@ -10,11 +10,27 @@
   related: [integer-representation-overflow, text-encoding]
   mathThreads: [combinatorics]
   explanation: |
-    Um computador guarda tudo como bits (0 ou 1). Oito bits formam um **byte**, que pode representar 2⁸ = 256 valores diferentes. Na base 2, cada posição vale o dobro da anterior: `1011₂ = 8 + 0 + 2 + 1 = 11`.
+    Na memória e no disco só existem bytes: 8 bits cada, com 2⁸ = 256 valores possíveis. **Hexadecimal** é a forma compacta de escrevê-los: cada dígito hex (0–9, a–f) corresponde a exatamente 4 bits, então um byte é sempre dois dígitos, como `0x41 = 0100 0001 = 65`. O que esses bytes significam não está neles; depende de quem lê.
 
-    Binário é longo para ler, então usamos **hexadecimal** (base 16, dígitos 0–9 e a–f). Cada dígito hex corresponde a exatamente 4 bits, então um byte é sempre dois dígitos hex: `0xff = 1111 1111 = 255`. Converter entre binário e hex é só agrupar de quatro em quatro.
+    ```shell
+    $ printf 'ABCD' > q.bin
+    $ xxd q.bin             # 4 bytes em hex, com a leitura ASCII ao lado
+    00000000: 4142 4344                                ABCD
+    $ od -An -tu1 q.bin     # os mesmos bytes como 4 inteiros de 8 bits
+      65  66  67  68
+    $ od -An -tu4 q.bin     # como 1 inteiro de 32 bits
+     1145258561
+    $ printf '%x\n' 1145258561
+    44434241
+    $ od -An -tf4 q.bin     # como 1 número de ponto flutuante de 32 bits
+            781.0352
+    ```
 
-    O mesmo padrão de bits não tem significado sozinho: `0x41` pode ser o número 65, a letra "A" em ASCII, parte de um endereço ou parte de um número de ponto flutuante. **Quem dá significado aos bits é a interpretação** — o tipo da variável, o formato do arquivo, o protocolo.
+    As quatro leituras usaram o mesmo arquivo de 4 bytes e mostraram texto, quatro números pequenos, um número grande e um decimal. Nenhuma está errada: a **interpretação** (o tipo da variável, o formato do arquivo, o protocolo) é que diz como agrupar e decodificar os bits. O inteiro de 32 bits saiu com os bytes invertidos (`44434241`) porque o x86-64 guarda primeiro o byte menos significativo (little-endian), assunto do aprofundamento.
+
+    Para converter, pense em posições. Em binário cada posição vale o dobro da anterior: `1011₂ = 8 + 0 + 2 + 1 = 11`. Em hex, cada uma vale 16 vezes a anterior: `0x2a = 2·16 + 10 = 42`. Entre binário e hex não há conta: agrupe os bits de 4 em 4 a partir da direita e troque cada grupo pelo dígito correspondente.
+
+    Com n bits cabem 2ⁿ valores, de 0 a 2ⁿ − 1. Por isso um byte vai até 255 (`0xff`), dois bytes até 65535, e um endereço de 64 bits aparece num depurador com até 16 dígitos hex.
   misconceptions:
     - claim: Hexadecimal é um tipo de dado diferente.
       correction: É só outra forma de escrever o mesmo número. `255`, `0xff` e `0b11111111` são o mesmo valor.
@@ -95,11 +111,35 @@
   related: [floating-point, c-types-functions]
   mathThreads: [combinatorics, logic]
   explanation: |
-    Inteiros no computador têm **largura fixa**: 8, 16, 32 ou 64 bits. Com n bits sem sinal, os valores vão de 0 a 2ⁿ − 1. Somar 1 ao máximo faz o valor voltar a 0, como um odômetro — aritmética módulo 2ⁿ.
+    Inteiros no computador têm **largura fixa**: 8, 16, 32 ou 64 bits. A conta é feita nessa largura e o que passa dela é descartado; com n bits sem sinal, todo resultado é módulo 2ⁿ, como um odômetro que volta a zero.
 
-    Para números com sinal, quase todas as máquinas usam **complemento de dois**: o bit mais alto vale −2ⁿ⁻¹ em vez de +2ⁿ⁻¹. Num byte, `1000 0000` é −128 e `1111 1111` é −1. A vantagem é que a mesma soma de hardware serve para números com e sem sinal.
+    ```c
+    #include <stdio.h>
+    #include <stdint.h>
+    #include <limits.h>
+    int main(void) {
+        uint8_t u = 255;
+        u = u + 1;             /* conta feita em int (256), guardada módulo 2^8 */
+        int8_t s = -1;
+        printf("u=%d  -1 em bits: %02x\n", u, (uint8_t)s);
+        int x = INT_MAX;
+        x = x + 1;             /* signed overflow: undefined behavior */
+        printf("x=%d\n", x);
+    }
+    ```
 
-    Em C, overflow de **unsigned** é definido (dá a volta). Overflow de **signed** é *undefined behavior*: o compilador pode assumir que nunca acontece e otimizar com base nisso, o que pode remover verificações que você escreveu. Por isso é preciso verificar *antes* de calcular.
+    ```shell
+    $ gcc -Wall -Wextra -fsanitize=undefined -o ovf ovf.c && ./ovf
+    u=0  -1 em bits: ff
+    ovf.c:10:7: runtime error: signed integer overflow: 2147483647 + 1 cannot be represented in type 'int'
+    x=-2147483648
+    ```
+
+    Para números com sinal, quase toda máquina usa **complemento de dois**: o bit mais alto vale −2ⁿ⁻¹ em vez de +2ⁿ⁻¹. Num byte, `1000 0000` é −128 e `1111 1111` é −1, exatamente o `ff` impresso. Para negar um número, inverta os bits e some 1. A vantagem é que o mesmo circuito de soma serve para valores com e sem sinal.
+
+    O `u` virou 0 de forma definida: em C, o `uint8_t` é promovido a `int` na conta (256) e a atribuição guarda o valor módulo 256. Já `INT_MAX + 1` é **undefined behavior**. Nesta execução (gcc, x86-64) o valor deu a volta para −2147483648, mas o padrão não promete nada: o compilador pode supor que isso nunca acontece e otimizar com base nisso, inclusive removendo um `if (x + 1 < x)` escrito para detectar o problema. O UBSan existe para mostrar a linha em que aconteceu.
+
+    A regra prática é checar antes de calcular, por exemplo `if (count > SIZE_MAX / size)` antes de multiplicar um tamanho. Em Java o overflow é definido e silencioso; `Math.addExact` lança exceção em vez de dar a volta.
   misconceptions:
     - claim: Se um inteiro estoura, o programa dá erro.
       correction: Normalmente nada avisa. O valor fica errado silenciosamente (ou, em C com sinal, o comportamento é indefinido).
@@ -181,13 +221,24 @@
   prerequisites: [binary-hexadecimal]
   related: [c-strings]
   explanation: |
-    **ASCII** define 128 caracteres em 7 bits: letras sem acento, dígitos, pontuação e controles como `\n` (0x0a). Não tem "ç" nem "ã".
+    Texto em arquivo, rede ou memória é sempre uma sequência de bytes. **Unicode** dá um número, o *code point*, a cada caractere ("ç" é U+00E7, "ã" é U+00E3), e um **encoding** decide quais bytes representam esse número. UTF-8, o encoding dominante, usa 1 byte para os code points até 127, idênticos ao ASCII (128 caracteres sem acento, em 7 bits), e de 2 a 4 bytes para os demais.
 
-    **Unicode** atribui um número — o *code point* — a cada caractere de praticamente todas as escritas: "ã" é U+00E3. Unicode não diz como guardar esse número em bytes; quem faz isso é um **encoding**.
+    ```shell
+    $ printf 'ação' | xxd        # a=61, ç=c3 a7, ã=c3 a3, o=6f
+    00000000: 61c3 a7c3 a36f                           a....o
+    $ printf 'ação' | wc -c      # bytes
+    6
+    $ printf 'ação' | wc -m      # caracteres (num locale UTF-8)
+    4
+    $ printf 'ação' | iconv -f latin1 -t utf-8   # bytes UTF-8 lidos como Latin-1
+    aÃ§Ã£o
+    ```
 
-    **UTF-8** é o encoding dominante: code points até 127 usam 1 byte (idênticos ao ASCII); os demais usam de 2 a 4 bytes. "ã" vira os bytes `c3 a3`. Se um programa lê esses dois bytes achando que cada byte é um caractere Latin-1, mostra "Ã£" — o famoso *mojibake*.
+    O dump mostra 6 bytes: as letras sem acento ocupam um byte cada, e "ç" e "ã" ocupam dois, ambos começando com `c3`. O `xxd` exibe pontos na coluna de texto porque só reconhece ASCII. `wc -c` conta bytes e `wc -m` conta caracteres segundo o locale; em C, `strlen` conta bytes.
 
-    Consequência prática: o "tamanho" de uma string depende do que você conta — bytes, code points ou caracteres percebidos. Em C, `strlen` conta bytes.
+    O último comando fabrica o famoso **mojibake**. Em Latin-1, cada byte é um caractere, então `c3` vira "Ã", `a7` vira "§" e `a3` vira "£". Ao ver "JoÃ£o", o diagnóstico é quase sempre o mesmo: bytes gravados em UTF-8 foram lidos como Latin-1 (ou Windows-1252) em alguma etapa, e cada caractere acentuado virou dois.
+
+    O modelo mental tem três camadas: o que você vê (caractere), o número Unicode (code point) e os bytes gravados (encoding). O "tamanho" de uma string depende da camada contada, e nem caractere visível é sempre um code point: "ã" pode ser U+00E3 ou "a" seguido do til combinante U+0303. Por isso declare o encoding em toda fronteira (HTTP, banco, arquivos) em vez de confiar no padrão de cada ferramenta.
   misconceptions:
     - claim: Unicode e UTF-8 são a mesma coisa.
       correction: Unicode é o catálogo de code points; UTF-8 é uma forma de codificá-los em bytes.
@@ -271,13 +322,22 @@
   related: [cpu-memory-caches]
   mathThreads: [probability]
   explanation: |
-    Ponto flutuante (IEEE 754) guarda um número como **sinal × mantissa × 2^expoente**, com uma quantidade fixa de bits para cada parte. Um `double` tem 64 bits e cerca de 15–17 dígitos decimais de precisão.
+    Ponto flutuante (IEEE 754) guarda um número em notação científica binária: sinal, **mantissa** e expoente, cada parte com uma quantidade fixa de bits. Um `double` tem 64 bits e 53 bits de precisão na mantissa, cerca de 15–17 dígitos decimais. Todo resultado é arredondado para o double representável mais próximo.
 
-    Assim como 1/3 não tem representação finita em decimal, **0.1 não tem representação finita em binário**. O valor guardado é o double mais próximo, e pequenos erros se acumulam: `0.1 + 0.2` dá `0.30000000000000004`.
+    ```python
+    print(0.1 + 0.2)                 # 0.30000000000000004
+    print(0.1 + 0.2 == 0.3)          # False
+    print(f"{0.1:.20f}")             # 0.10000000000000000555
+    print(1e16 + 1 == 1e16)          # True: o +1 se perde no arredondamento
+    nan = float("nan")
+    print(nan == nan, nan != nan)    # False True
+    ```
 
-    A precisão é relativa: entre 1 e 2 há muitos doubles; entre 10¹⁶ e 10¹⁶ + 2 quase nenhum. Somar um número minúsculo a um enorme pode não mudar nada. Há valores especiais: `inf`, `-inf` e `NaN`, que é diferente de tudo, inclusive de si mesmo.
+    Assim como 1/3 não tem representação finita em decimal, 0.1 não tem representação finita em binário. O valor guardado é o double mais próximo, um pouco acima de 0.1, como mostra a terceira linha. Somar dois valores já arredondados e arredondar de novo dá `0.30000000000000004`, que não é o mesmo double que o literal `0.3`. Nada é aleatório: a mesma conta dá sempre o mesmo resultado, e o erro vem de cada arredondamento.
 
-    Regras práticas: compare com tolerância; para dinheiro, use inteiros de centavos ou tipos decimais (como `numeric` no PostgreSQL ou `BigDecimal` em Java).
+    A precisão é **relativa**. Entre 1 e 2 cabem cerca de 4,5 quatrilhões de doubles; perto de 10¹⁶, a distância entre dois doubles vizinhos já é 2, então somar 1 não muda nada. Somar um número minúsculo a um enorme perde o minúsculo, e a ordem das somas pode mudar o resultado.
+
+    Há valores especiais: `inf`, `-inf` e **NaN**, que surge de contas como `0.0/0.0` e é diferente de tudo, inclusive de si mesmo. Regras práticas: compare com tolerância (`abs(a - b) < eps`), escolhendo `eps` pela escala dos valores; para dinheiro, use inteiros de centavos ou tipos decimais (`numeric` no PostgreSQL, `BigDecimal` em Java). Os exemplos estão em Python, cujo `float` é um double; em C e Java o comportamento é o mesmo.
   misconceptions:
     - claim: Ponto flutuante é impreciso e aleatório.
       correction: É determinístico e exato para os valores que consegue representar; o erro vem do arredondamento para o valor representável mais próximo.
@@ -359,11 +419,24 @@
   related: [floating-point, stack-heap-lifetime]
   mathThreads: [probability]
   explanation: |
-    A CPU executa instruções muito mais rápido do que a RAM consegue entregar dados. Para esconder essa diferença, há uma **hierarquia de memória**: registradores, caches L1/L2/L3 (pequenos e rápidos) e a RAM (grande e lenta em comparação). Abaixo disso, SSD e disco são ordens de grandeza mais lentos.
+    Uma CPU executa uma instrução simples em menos de um nanossegundo, mas buscar um dado na RAM leva da ordem de 100 ns. Para esconder essa diferença existe a **hierarquia de memória**: registradores, caches L1, L2 e L3 (pequenos e rápidos) e a RAM. O cache nunca traz um byte isolado; traz a **cache line** inteira, tipicamente 64 bytes vizinhos.
 
-    O cache traz dados em blocos chamados **cache lines** (tipicamente 64 bytes). Por isso o acesso tira proveito de **localidade espacial** (usar dados vizinhos) e **localidade temporal** (reusar dados recentes). Percorrer um array em sequência aproveita cada linha carregada; pular pela memória desperdiça.
+    ```c
+    /* trecho de linhas.c: a tem 16 Mi de int (64 MiB, maior que o L3) */
+    for (int i = 0; i < n; i++)     a[i] *= 3;   /* todos os elementos */
+    for (int i = 0; i < n; i += 16) a[i] *= 3;   /* 1 a cada 16: 1/16 do trabalho */
+    ```
 
-    Uma matriz em C é guardada linha por linha (*row-major*). Percorrer por linhas acessa memória contígua; percorrer por colunas salta `N * sizeof(elemento)` bytes a cada passo. O resultado é o mesmo, o tempo não.
+    ```shell
+    $ gcc -O2 -o linhas linhas.c && ./linhas
+    passo 1: 4.1 ms   passo 16: 3.5 ms
+    ```
+
+    O segundo laço faz um dezesseis avos das multiplicações e levou quase o mesmo tempo (medido num x86-64; os números variam por máquina, a proporção é o que importa). Dezesseis `int` de 4 bytes ocupam exatamente uma cache line, então os dois laços tocam as mesmas linhas e trazem os mesmos 64 MiB da RAM. O custo dominante não é a conta, é o tráfego de memória.
+
+    Daí vêm as duas formas de **localidade**. Espacial: depois de pagar por uma linha, os vizinhos saem quase de graça, então percorrer dados contíguos em ordem é o melhor caso. Temporal: o que foi usado há pouco ainda está no cache, então reusar dados enquanto estão quentes evita voltar à RAM. O hardware ainda tem um *prefetcher* que reconhece acessos sequenciais e busca as próximas linhas antes de você pedir.
+
+    A armadilha é o modelo em que todo acesso custa igual. Uma matriz em C é guardada linha por linha; percorrê-la por colunas salta uma linha inteira da matriz a cada passo e desperdiça quase tudo que cada cache line trouxe. Listas ligadas com nós espalhados pela heap sofrem do mesmo jeito. Dois algoritmos com a mesma complexidade podem ter tempos muito diferentes só pelo padrão de acesso.
   misconceptions:
     - claim: Acessar qualquer posição da RAM leva o mesmo tempo.
       correction: O custo depende de o dado estar ou não no cache; padrões de acesso mudam muito o tempo total.

@@ -12,11 +12,10 @@
 /* Margens zeradas onde o .stack daria espaço demais (antes eram style={{ margin: 0 }}). */
 .topic-page .flush, .resource-details .flush, .resources-page .flush { margin: 0; }
 
-/* Ordem do DOM = ordem no celular: essencial → trabalho → referência.
+/* Ordem do DOM = ordem no celular: lição → trabalho → referência.
    No desktop, o trabalho vira a coluna lateral, ao lado das duas partes. */
 .topic-layout { display: grid; gap: var(--space-5); margin-top: var(--space-4); }
 .topic-essential > * + *, .topic-reference > * + * { margin-top: var(--space-5); }
-.topic-essential > details + details { margin-top: var(--space-2); }
 @media (min-width: 60rem) {
   .topic-layout {
     grid-template-columns: minmax(0, 1fr) 23rem; grid-template-rows: auto 1fr;
@@ -33,6 +32,29 @@
 .topic-work-title { margin: 0; }
 .misconceptions > div + div { margin-top: var(--space-3); }
 .misconceptions dd { margin: var(--space-1) 0 0; }
+
+/* A explicação é a aula: título com o mesmo ritmo das outras seções. */
+.topic-explanation > h2, .topic-practice > h2 { margin-top: 0; }
+/* Prática e verificação: os <details> ficam juntos, sob o título da seção. */
+.topic-practice > details { margin: var(--space-2) 0 0; }
+
+/* "Para ir além": toda a referência numa dobra fechada; o resumo conta o que há dentro.
+   Mesmo desenho das etapas recolhidas de /cursos (course-fold). */
+details.topic-beyond-fold { margin: 0; box-shadow: var(--shadow-1); }
+details.topic-beyond-fold > summary { display: flex; align-items: baseline; gap: var(--space-1); padding: var(--space-3) var(--space-4); }
+.topic-beyond-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); min-width: 0; }
+.topic-beyond-head h2 { margin: 0; font-size: var(--text-md); }
+.topic-beyond-count { color: var(--muted); font-size: var(--text-sm); font-weight: 400; }
+.topic-beyond-body { padding: var(--space-4); }
+.topic-beyond-body > * + * { margin-top: var(--space-5); }
+.topic-beyond-body > details + details { margin-top: var(--space-2); }
+.topic-beyond-body h3 { margin: 0 0 var(--space-1); }
+.deep-dive h3 { color: var(--accent-2); }
+
+/* Navegação no fim, compacta: grupos curtos lado a lado, títulos pequenos. */
+.topic-links { display: grid; gap: var(--space-3) var(--space-5); grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); padding-top: var(--space-4); border-top: 1px solid var(--border); }
+.topic-links h2 { margin: 0 0 var(--space-1); font-family: var(--font); font-size: var(--text-sm); font-weight: 600; color: var(--muted); letter-spacing: 0; }
+.topic-links ul { margin: 0; padding-left: 1.1rem; font-size: var(--text-sm); }
 
 /* Evidências e pedido de revisão */
 .evidence-request { margin-top: var(--space-2); }

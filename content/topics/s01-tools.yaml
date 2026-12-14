@@ -4,16 +4,35 @@
   stage: s01-tools
   title: Terminal e shell
   status: authored
-  objective: Usar o shell para navegar, inspecionar e combinar programas, entendendo que cada comando é um programa que o shell encontra e executa.
+  objective: Prever o que o shell faz com uma linha de comando (expansões, aspas, busca no PATH) e usá-lo para navegar, inspecionar e combinar programas.
   whyItMatters: Servidores, CI, containers e ferramentas de depuração são operados pelo terminal. Quem entende o que o shell faz com uma linha de comando consegue reproduzir problemas, automatizar tarefas e ler scripts de outras pessoas.
   mathThreads: [logic]
   related: [processes-streams-exit-codes, filesystem-permissions]
   explanation: |
-    O terminal é só a janela que mostra texto. O **shell** (bash, zsh, fish) é um programa que lê uma linha, separa as palavras, expande coisas como `*` e `$HOME`, e então procura um executável com o nome do primeiro termo nos diretórios listados em `PATH`. Quando encontra, pede ao sistema operacional para criar um processo que execute aquele arquivo, passando as demais palavras como argumentos.
+    O terminal só desenha texto; quem interpreta a linha é o **shell** (bash, zsh, fish). Antes de executar qualquer coisa, ele parte a linha em palavras, expande globs como `*.md` e variáveis como `$arq`, remove as aspas e só então procura o primeiro termo: entre aliases, funções e builtins, e depois nos diretórios do `PATH`.
 
-    Alguns comandos não são arquivos: `cd`, por exemplo, é um *builtin*, porque mudar o diretório atual precisa acontecer dentro do próprio shell. `type cd` e `type ls` mostram a diferença.
+    ```shell
+    $ ls
+    foto.png  notas.md  rascunho.md
+    $ arq='meu arquivo.txt'
+    $ printf '<%s>\n' *.md $arq       # glob expandido; variável partida em duas
+    <notas.md>
+    <rascunho.md>
+    <meu>
+    <arquivo.txt>
+    $ printf '<%s>\n' '*.md' "$arq"   # aspas: nada expandido, nada partido
+    <*.md>
+    <meu arquivo.txt>
+    $ type cd ls
+    cd is a shell builtin
+    ls is /usr/bin/ls
+    ```
 
-    A ideia central: **a linha que você digita é transformada antes de chegar ao programa**. `echo *.c` não recebe o asterisco; recebe a lista de arquivos já expandida pelo shell. Aspas mudam essa transformação. Entender isso evita boa parte dos "funciona no meu terminal mas não no script".
+    O `printf` nunca viu o asterisco nem a variável: recebeu uma lista de argumentos já pronta e imprimiu cada um entre `< >`. É isso que **expansão** quer dizer: a linha que você digita é transformada antes de chegar ao programa. Aspas simples desligam as expansões; aspas duplas deixam a variável virar o seu valor, mas impedem que ele seja partido nos espaços (*word splitting*). O exemplo rodou no bash; zsh e fish não partem variáveis sem aspas, diferença que aparece quando um script escrito para um shell roda em outro.
+
+    Ao achar um executável no `PATH`, o shell pede ao sistema operacional um processo novo com aquele programa e aqueles argumentos. `cd` não pode funcionar assim: um processo filho mudaria só o próprio diretório e terminaria em seguida. Por isso ele é um **builtin**, executado dentro do próprio shell, como mostra `type`.
+
+    A armadilha principal é rodar um comando destrutivo sem ver o que a expansão vai gerar. `echo rm *.log` mostra a lista antes, e variáveis com caminhos devem ir entre aspas duplas.
   misconceptions:
     - claim: O terminal e o shell são a mesma coisa.
       correction: O terminal (emulador) desenha caracteres; o shell interpreta comandos. Você pode trocar um sem trocar o outro.
@@ -96,13 +115,30 @@
   related: [processes-streams-exit-codes]
   mathThreads: [logic, sets]
   explanation: |
-    Tudo começa em `/`. Caminhos absolutos partem da raiz; caminhos relativos partem do diretório atual (`pwd`). `.` é o diretório atual e `..` o pai.
+    Cada arquivo tem um dono, um grupo e três trios de bits `rwx`: para o dono (u), para o grupo (g) e para os outros (o). A cada acesso, o kernel usa um único trio (o do dono se você é o dono, senão o do grupo se você pertence a ele, senão o dos outros) e confere o bit necessário no arquivo e em cada diretório do caminho.
 
-    Cada arquivo tem um **dono**, um **grupo** e três conjuntos de permissões: para o dono (u), para o grupo (g) e para os outros (o). Cada conjunto tem leitura (r), escrita (w) e execução (x). `ls -l` mostra algo como `-rwxr-x---`.
+    ```shell
+    $ mkdir cofre && echo segredo > cofre/nota.txt && chmod 640 cofre/nota.txt
+    $ stat -c '%A %a %n' cofre cofre/nota.txt
+    drwxr-xr-x 755 cofre
+    -rw-r----- 640 cofre/nota.txt
+    $ chmod 600 cofre          # r sem x: lê os nomes, não atravessa
+    $ ls -l cofre
+    ls: cannot access 'cofre/nota.txt': Permission denied
+    total 0
+    -????????? ? ? ? ?            ? nota.txt
+    $ cat cofre/nota.txt
+    cat: cofre/nota.txt: Permission denied
+    $ chmod 500 cofre          # x sem w: atravessa, mas não apaga
+    $ rm cofre/nota.txt
+    rm: cannot remove 'cofre/nota.txt': Permission denied
+    ```
 
-    Em diretórios, os bits mudam de sentido: `r` permite listar nomes, `w` permite criar e apagar entradas e `x` permite *atravessar* o diretório para chegar ao que está dentro. Por isso dá para ter um arquivo legível dentro de um diretório que você não consegue abrir.
+    A notação octal soma r=4, w=2 e x=1 em cada trio: `640` é `rw-` para o dono, `r--` para o grupo e nada para os outros. O arquivo não mudou em nenhum momento do exemplo; mudaram os bits do **diretório**, que têm outro sentido. Um diretório é uma lista de nomes: `r` permite ler a lista, `w` permite criar, renomear e apagar entradas, e `x` permite **atravessar** o diretório para chegar ao que está dentro. Com `600`, o `ls` ainda leu o nome `nota.txt` mas não conseguiu consultar os dados dele (os `?`), e o `cat` falhou com o arquivo legível.
 
-    Na forma octal, r=4, w=2, x=1: `chmod 640 segredo.txt` significa dono lê e escreve, grupo só lê, outros nada.
+    Daí vêm as duas surpresas mais comuns: um `Permission denied` pode vir de qualquer diretório do caminho, não só do arquivo; e apagar depende de `w` no diretório que contém o arquivo, não do arquivo em si. Antes de partir para `chmod 777`, descubra qual usuário roda o processo e qual bit falta, e dê só esse.
+
+    Para chegar aos arquivos, caminhos absolutos partem da raiz `/` e relativos partem do diretório atual (`pwd`); `.` é o próprio diretório e `..` é o pai. O root passa por cima de quase todas essas checagens, e é por isso que serviços não devem rodar como root.
   misconceptions:
     - claim: Se o arquivo tem permissão de leitura, qualquer pessoa consegue lê-lo.
       correction: Também é preciso permissão de execução (x) em todos os diretórios do caminho.
@@ -187,13 +223,27 @@
   related: [filesystem-permissions, git-fundamentals]
   mathThreads: [logic]
   explanation: |
-    Quando o shell executa um programa, cria um **processo**: um programa em execução, com um identificador (PID), memória própria e uma tabela de arquivos abertos. Por convenção, três entradas dessa tabela já vêm abertas: **0 = stdin**, **1 = stdout** e **2 = stderr**.
+    Quando o shell executa um programa, cria um **processo**: um programa em execução, com PID, memória própria e uma tabela de **descritores de arquivo**. Três entradas já chegam abertas, herdadas do shell: 0 é stdin, 1 é stdout e 2 é stderr. Redirecionar é trocar para onde uma dessas entradas aponta antes de o programa começar.
 
-    `>` redireciona o descritor 1 para um arquivo; `2>` redireciona o 2; `<` faz o 0 ler de um arquivo. Um pipe `a | b` liga o stdout de `a` ao stdin de `b` — os dois rodam **ao mesmo tempo**.
+    ```shell
+    $ echo olá > a.txt
+    $ cat a.txt /nao-existe > out.txt 2> err.txt; echo "exit=$?"
+    exit=1
+    $ cat out.txt                  # fd 1: só os dados
+    olá
+    $ cat err.txt                  # fd 2: só o diagnóstico
+    cat: /nao-existe: No such file or directory
+    $ cat /nao-existe | wc -l; echo "exit=$?"
+    cat: /nao-existe: No such file or directory
+    0
+    exit=0
+    ```
 
-    Ao terminar, o processo devolve um número de 0 a 255, o **exit code**. Zero significa sucesso; qualquer outro valor significa falha, e o significado exato depende do programa. O shell guarda o último em `$?`. `&&` só executa o próximo comando se o anterior saiu com 0; `||` só se falhou.
+    O `cat` não sabe que escreveu em arquivos: ele escreve no fd 1 e no fd 2, e o shell já tinha apontado `>` para `out.txt` e `2>` para `err.txt`. Por isso dados e erros ficaram separados. Um pipe `a | b` liga só o stdout de `a` ao stdin de `b`; a mensagem de erro foi direto para a tela e o `wc` contou 0 linhas. Os dois lados de um pipe rodam ao mesmo tempo, cada um no seu processo.
 
-    Separar stdout (dados) de stderr (diagnóstico) permite que `programa | outro` passe só os dados adiante enquanto as mensagens de erro continuam visíveis.
+    Ao terminar, todo processo devolve um **exit code** de 0 a 255: 0 é sucesso, qualquer outro valor é falha, com significado definido por cada programa. O shell guarda o último em `$?`, e `&&` e `||` decidem com base nele.
+
+    Repare no último `exit=0`: o status de um pipeline é o do último comando, então a falha do `cat` sumiu. Em CI, isso faz uma etapa passar com um erro no meio; `set -o pipefail` muda a regra para que qualquer comando que falhou torne o pipeline uma falha.
   misconceptions:
     - claim: Mensagens de erro saem no mesmo lugar que a saída normal.
       correction: Saem no stderr (descritor 2). `cmd > out.txt` ainda mostra erros na tela.
@@ -280,11 +330,29 @@
   related: [processes-streams-exit-codes]
   mathThreads: [graphs]
   explanation: |
-    Git guarda **snapshots**, não diferenças. Cada commit aponta para uma árvore de arquivos completa e para seu(s) commit(s) pai(s), formando um grafo dirigido acíclico. Um **branch** é só um nome que aponta para um commit; `HEAD` indica onde você está.
+    Git guarda **snapshots**: cada commit aponta para uma árvore completa de arquivos e para o(s) commit(s) pai(s), e é identificado pelo hash do próprio conteúdo. Como mudar qualquer coisa muda o hash, commits nunca são editados; o que se move são os nomes que apontam para eles.
 
-    Há três lugares que importam: o **working tree** (arquivos no disco), a **staging area/index** (o que vai entrar no próximo commit) e o **repositório** (commits já gravados). `git status` mostra a diferença entre os três; `git add` copia do working tree para o index; `git commit` grava o index como um novo snapshot.
+    ```shell
+    $ git log --oneline --decorate
+    7656793 (HEAD -> main) dois
+    4f9aaf7 um
+    $ cat .git/refs/heads/main          # um branch é um arquivo com um hash
+    76567935ce03d940cad061193313f17e9a91ef97
+    $ git reset -q --hard HEAD~1        # move main um commit para trás
+    $ git log --oneline --decorate
+    4f9aaf7 (HEAD -> main) um
+    $ git reflog -3                     # o commit "dois" continua lá
+    4f9aaf7 HEAD@{0}: reset: moving to HEAD~1
+    7656793 HEAD@{1}: commit: dois
+    4f9aaf7 HEAD@{2}: commit (initial): um
+    $ git switch -qc resgate 7656793    # um nome novo para recuperá-lo
+    ```
 
-    Como commits são imutáveis e identificados por hash, "desfazer" quase sempre significa criar um commit novo (`git revert`) ou mover um nome para outro commit (`git reset`, `git switch`). `git reflog` lembra por onde o HEAD passou, o que torna raro perder algo que já foi commitado.
+    Um **branch** é só um nome que guarda um hash (aqui, literalmente um arquivo em `.git/refs`); criar um branch não copia nada, e `HEAD` indica em qual você está. O `reset --hard` não apagou o commit "dois": fez `main` apontar para o pai dele e reescreveu os arquivos do disco. O **reflog** registra cada posição por onde o HEAD passou, e com o hash basta dar um nome novo ao commit. Os seus hashes serão outros, porque autor e data entram no conteúdo.
+
+    Entre o disco e o histórico há uma etapa intermediária. O **working tree** são os arquivos que você edita; o **index** (staging area) é o snapshot sendo montado para o próximo commit. `git add` copia do working tree para o index e `git commit` grava o index como commit. Em `git status --short`, a coluna da esquerda compara o index com o último commit e a da direita compara o working tree com o index.
+
+    A armadilha é que "desfazer" tem dois sentidos. `git revert` cria um commit novo que inverte outro e é seguro num branch compartilhado; `git reset` move o nome e reescreve um histórico que outras pessoas talvez já tenham.
   misconceptions:
     - claim: Um branch é uma cópia dos arquivos.
       correction: É um ponteiro leve para um commit. Criar um branch não copia nada.

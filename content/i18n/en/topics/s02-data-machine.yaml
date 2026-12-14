@@ -8,11 +8,27 @@
   objective: Convert numbers between decimal, binary and hexadecimal, and read bytes in memory and file dumps.
   whyItMatters: Memory addresses, octal permissions, CSS colors, hashes, bit flags and network dumps all use bases other than 10. Without fluency in them, the output of debuggers and tools like `xxd` looks like noise.
   explanation: |
-    A computer stores everything as bits (0 or 1). Eight bits make a **byte**, which can represent 2⁸ = 256 different values. In base 2, each position is worth twice the previous one: `1011₂ = 8 + 0 + 2 + 1 = 11`.
+    In memory and on disk there are only bytes: 8 bits each, with 2⁸ = 256 possible values. **Hexadecimal** is the compact way to write them: each hex digit (0–9, a–f) maps to exactly 4 bits, so a byte is always two digits, as in `0x41 = 0100 0001 = 65`. What those bytes mean is not in them; it depends on who reads them.
 
-    Binary is long to read, so we use **hexadecimal** (base 16, digits 0–9 and a–f). Each hex digit corresponds to exactly 4 bits, so a byte is always two hex digits: `0xff = 1111 1111 = 255`. Converting between binary and hex is just grouping bits four at a time.
+    ```shell
+    $ printf 'ABCD' > q.bin
+    $ xxd q.bin             # 4 bytes in hex, with the ASCII reading alongside
+    00000000: 4142 4344                                ABCD
+    $ od -An -tu1 q.bin     # the same bytes as four 8-bit integers
+      65  66  67  68
+    $ od -An -tu4 q.bin     # as one 32-bit integer
+     1145258561
+    $ printf '%x\n' 1145258561
+    44434241
+    $ od -An -tf4 q.bin     # as one 32-bit floating-point number
+            781.0352
+    ```
 
-    A bit pattern has no meaning on its own: `0x41` can be the number 65, the letter "A" in ASCII, part of an address or part of a floating-point number. **Meaning comes from the interpretation**: the variable's type, the file format, the protocol.
+    The four readings used the same 4-byte file and showed text, four small numbers, one large number and a decimal. None of them is wrong: the **interpretation** (the variable's type, the file format, the protocol) is what says how to group and decode the bits. The 32-bit integer came out with its bytes reversed (`44434241`) because x86-64 stores the least significant byte first (little-endian), a topic for the deep dive.
+
+    To convert, think in positions. In binary each position is worth twice the previous one: `1011₂ = 8 + 0 + 2 + 1 = 11`. In hex, each is worth 16 times the previous one: `0x2a = 2·16 + 10 = 42`. Between binary and hex there is no arithmetic: group the bits in fours from the right and replace each group with its digit.
+
+    n bits hold 2ⁿ values, from 0 to 2ⁿ − 1. That is why a byte goes up to 255 (`0xff`), two bytes up to 65535, and a 64-bit address shows up in a debugger with up to 16 hex digits.
   misconceptions:
     - claim: Hexadecimal is a different data type.
       correction: It is just another way of writing the same number. `255`, `0xff` and `0b11111111` are the same value.
@@ -81,11 +97,35 @@
   objective: Explain how signed and unsigned integers are represented at a fixed width, and predict what happens when a computation exceeds the limit.
   whyItMatters: Overflow has caused failures in rockets, counters and size checks that turned into security vulnerabilities. In C, signed integer overflow is undefined behavior; in Java, the value silently wraps around.
   explanation: |
-    Integers in a computer have a **fixed width**: 8, 16, 32 or 64 bits. With n unsigned bits, values go from 0 to 2ⁿ − 1. Adding 1 to the maximum wraps the value back to 0, like an odometer: arithmetic modulo 2ⁿ.
+    Integers in a computer have a **fixed width**: 8, 16, 32 or 64 bits. Arithmetic happens at that width and whatever goes past it is discarded; with n unsigned bits, every result is modulo 2ⁿ, like an odometer rolling back to zero.
 
-    For signed numbers, almost every machine uses **two's complement**: the highest bit is worth −2ⁿ⁻¹ instead of +2ⁿ⁻¹. In a byte, `1000 0000` is −128 and `1111 1111` is −1. The advantage is that the same hardware adder works for both signed and unsigned numbers.
+    ```c
+    #include <stdio.h>
+    #include <stdint.h>
+    #include <limits.h>
+    int main(void) {
+        uint8_t u = 255;
+        u = u + 1;             /* computed as int (256), stored modulo 2^8 */
+        int8_t s = -1;
+        printf("u=%d  -1 em bits: %02x\n", u, (uint8_t)s);
+        int x = INT_MAX;
+        x = x + 1;             /* signed overflow: undefined behavior */
+        printf("x=%d\n", x);
+    }
+    ```
 
-    In C, **unsigned** overflow is defined (it wraps around). **Signed** overflow is *undefined behavior*: the compiler may assume it never happens and optimize based on that, which can remove checks you wrote. That is why you have to check *before* computing.
+    ```shell
+    $ gcc -Wall -Wextra -fsanitize=undefined -o ovf ovf.c && ./ovf
+    u=0  -1 em bits: ff
+    ovf.c:10:7: runtime error: signed integer overflow: 2147483647 + 1 cannot be represented in type 'int'
+    x=-2147483648
+    ```
+
+    For signed numbers, almost every machine uses **two's complement**: the top bit is worth −2ⁿ⁻¹ instead of +2ⁿ⁻¹. In a byte, `1000 0000` is −128 and `1111 1111` is −1, exactly the `ff` printed above. To negate a number, flip the bits and add 1. The advantage is that the same adder circuit works for signed and unsigned values.
+
+    `u` became 0 in a well-defined way: in C, the `uint8_t` is promoted to `int` for the arithmetic (256) and the assignment keeps the value modulo 256. `INT_MAX + 1`, however, is **undefined behavior**. In this run (gcc, x86-64) the value wrapped to −2147483648, but the standard promises nothing: the compiler may assume it never happens and optimize on that basis, even removing an `if (x + 1 < x)` written to detect the problem. UBSan exists to show the line where it happened.
+
+    The practical rule is to check before computing, for example `if (count > SIZE_MAX / size)` before multiplying a size. In Java, overflow is defined and silent; `Math.addExact` throws instead of wrapping.
   misconceptions:
     - claim: If an integer overflows, the program raises an error.
       correction: Usually nothing warns you. The value is silently wrong (or, for signed types in C, the behavior is undefined).
@@ -156,13 +196,24 @@
   objective: Explain the difference between a character, a code point and a byte, and diagnose text corrupted by the wrong encoding.
   whyItMatters: Broken accented names ("JoÃ£o"), wrong character counts and validation failures come from confusing bytes with characters. In Portuguese, and in any language with accented letters, this shows up all the time.
   explanation: |
-    **ASCII** defines 128 characters in 7 bits: unaccented letters, digits, punctuation and control characters like `\n` (0x0a). It has no "ç" or "ã".
+    Text in a file, on the network or in memory is always a sequence of bytes. **Unicode** gives each character a number, its *code point* ("ç" is U+00E7, "ã" is U+00E3), and an **encoding** decides which bytes represent that number. UTF-8, the dominant encoding, uses 1 byte for code points up to 127, identical to ASCII (128 unaccented characters in 7 bits), and 2 to 4 bytes for the rest.
 
-    **Unicode** assigns a number, the *code point*, to every character of practically every writing system: "ã" is U+00E3. Unicode does not say how to store that number in bytes; that is the job of an **encoding**.
+    ```shell
+    $ printf 'ação' | xxd        # a=61, ç=c3 a7, ã=c3 a3, o=6f
+    00000000: 61c3 a7c3 a36f                           a....o
+    $ printf 'ação' | wc -c      # bytes
+    6
+    $ printf 'ação' | wc -m      # characters (in a UTF-8 locale)
+    4
+    $ printf 'ação' | iconv -f latin1 -t utf-8   # UTF-8 bytes read as Latin-1
+    aÃ§Ã£o
+    ```
 
-    **UTF-8** is the dominant encoding: code points up to 127 take 1 byte (identical to ASCII); the rest take 2 to 4 bytes. "ã" becomes the bytes `c3 a3`. If a program reads those two bytes assuming each byte is one Latin-1 character, it shows "Ã£": the famous *mojibake*.
+    The dump shows 6 bytes: the unaccented letters take one byte each, and "ç" and "ã" take two, both starting with `c3`. `xxd` shows dots in the text column because it only recognizes ASCII. `wc -c` counts bytes and `wc -m` counts characters according to the locale; in C, `strlen` counts bytes.
 
-    The practical consequence: the "length" of a string depends on what you count: bytes, code points or user-perceived characters. In C, `strlen` counts bytes.
+    The last command manufactures the famous **mojibake**. In Latin-1 each byte is one character, so `c3` becomes "Ã", `a7` becomes "§" and `a3` becomes "£". When you see "JoÃ£o", the diagnosis is almost always the same: bytes written as UTF-8 were read as Latin-1 (or Windows-1252) at some step, and each accented character turned into two.
+
+    The mental model has three layers: what you see (character), the Unicode number (code point) and the stored bytes (encoding). The "length" of a string depends on which layer you count, and a visible character is not always one code point: "ã" can be U+00E3 or "a" followed by the combining tilde U+0303. That is why you should declare the encoding at every boundary (HTTP, database, files) instead of trusting each tool's default.
   misconceptions:
     - claim: Unicode and UTF-8 are the same thing.
       correction: Unicode is the catalog of code points; UTF-8 is one way of encoding them as bytes.
@@ -233,13 +284,22 @@
   objective: Explain why numbers like 0.1 are not represented exactly, and choose suitable comparisons and types for each situation.
   whyItMatters: Comparisons with `==` that fail, money sums with leftover cents and flaky tests come from treating floating point as exact real numbers.
   explanation: |
-    Floating point (IEEE 754) stores a number as **sign × mantissa × 2^exponent**, with a fixed number of bits for each part. A `double` has 64 bits and roughly 15–17 decimal digits of precision.
+    Floating point (IEEE 754) stores a number in binary scientific notation: sign, **mantissa** and exponent, each with a fixed number of bits. A `double` has 64 bits and 53 bits of precision in the mantissa, about 15–17 decimal digits. Every result is rounded to the nearest representable double.
 
-    Just as 1/3 has no finite representation in decimal, **0.1 has no finite representation in binary**. The stored value is the nearest double, and small errors accumulate: `0.1 + 0.2` gives `0.30000000000000004`.
+    ```python
+    print(0.1 + 0.2)                 # 0.30000000000000004
+    print(0.1 + 0.2 == 0.3)          # False
+    print(f"{0.1:.20f}")             # 0.10000000000000000555
+    print(1e16 + 1 == 1e16)          # True: the +1 is lost in rounding
+    nan = float("nan")
+    print(nan == nan, nan != nan)    # False True
+    ```
 
-    Precision is relative: there are many doubles between 1 and 2, but almost none between 10¹⁶ and 10¹⁶ + 2. Adding a tiny number to a huge one may change nothing. There are special values: `inf`, `-inf` and `NaN`, which is different from everything, including itself.
+    Just as 1/3 has no finite representation in decimal, 0.1 has no finite representation in binary. The stored value is the nearest double, slightly above 0.1, as the third line shows. Adding two already-rounded values and rounding again gives `0.30000000000000004`, which is not the same double as the literal `0.3`. Nothing is random: the same computation always gives the same result, and the error comes from each rounding step.
 
-    Rules of thumb: compare with a tolerance; for money, use integer cents or decimal types (such as `numeric` in PostgreSQL or `BigDecimal` in Java).
+    Precision is **relative**. Between 1 and 2 there are about 4.5 quadrillion doubles; near 10¹⁶ the gap between two neighboring doubles is already 2, so adding 1 changes nothing. Adding a tiny number to a huge one loses the tiny one, and the order of additions can change the result.
+
+    There are special values: `inf`, `-inf` and **NaN**, which comes from operations like `0.0/0.0` and is different from everything, itself included. Practical rules: compare with a tolerance (`abs(a - b) < eps`), choosing `eps` from the scale of the values; for money, use integer cents or decimal types (`numeric` in PostgreSQL, `BigDecimal` in Java). The examples are in Python, whose `float` is a double; C and Java behave the same way.
   misconceptions:
     - claim: Floating point is imprecise and random.
       correction: It is deterministic and exact for the values it can represent; the error comes from rounding to the nearest representable value.
@@ -308,11 +368,24 @@
   objective: Explain the memory hierarchy and predict how a data access pattern affects performance.
   whyItMatters: Two algorithms with the same complexity can perform very differently because of the cache. This explains why arrays usually beat linked lists and why databases organize data in pages.
   explanation: |
-    The CPU executes instructions much faster than RAM can deliver data. To hide that gap there is a **memory hierarchy**: registers, L1/L2/L3 caches (small and fast) and RAM (large and slow by comparison). Below that, SSDs and disks are orders of magnitude slower.
+    A CPU runs a simple instruction in under a nanosecond, but fetching data from RAM takes on the order of 100 ns. To hide that gap there is a **memory hierarchy**: registers, L1, L2 and L3 caches (small and fast) and RAM. The cache never brings in an isolated byte; it brings the whole **cache line**, typically 64 neighboring bytes.
 
-    The cache brings data in blocks called **cache lines** (typically 64 bytes). That is why access benefits from **spatial locality** (using neighboring data) and **temporal locality** (reusing recent data). Walking an array sequentially makes use of every line loaded; jumping around memory wastes them.
+    ```c
+    /* excerpt from linhas.c: a holds 16 Mi ints (64 MiB, larger than L3) */
+    for (int i = 0; i < n; i++)     a[i] *= 3;   /* every element */
+    for (int i = 0; i < n; i += 16) a[i] *= 3;   /* 1 in 16: 1/16 of the work */
+    ```
 
-    A matrix in C is stored row by row (*row-major*). Traversing by rows touches contiguous memory; traversing by columns jumps `N * sizeof(element)` bytes at each step. The result is the same; the time is not.
+    ```shell
+    $ gcc -O2 -o linhas linhas.c && ./linhas
+    passo 1: 4.1 ms   passo 16: 3.5 ms
+    ```
+
+    The second loop does one sixteenth of the multiplications and took almost the same time (measured on an x86-64 machine; the numbers vary by machine, the ratio is what matters). Sixteen 4-byte `int`s fill exactly one cache line, so both loops touch the same lines and pull the same 64 MiB from RAM. The dominant cost is not the arithmetic, it is memory traffic.
+
+    That gives the two kinds of **locality**. Spatial: once you have paid for a line, its neighbors are almost free, so walking contiguous data in order is the best case. Temporal: what was used recently is still in the cache, so reusing data while it is hot avoids going back to RAM. The hardware also has a *prefetcher* that recognizes sequential access and fetches the next lines before you ask.
+
+    The trap is the model in which every access costs the same. A matrix in C is stored row by row; walking it by columns jumps a whole matrix row at each step and wastes almost everything each cache line brought in. Linked lists with nodes scattered across the heap suffer the same way. Two algorithms with the same complexity can have very different running times purely because of their access pattern.
   misconceptions:
     - claim: Accessing any RAM location takes the same time.
       correction: The cost depends on whether the data is in the cache; access patterns change the total time a lot.

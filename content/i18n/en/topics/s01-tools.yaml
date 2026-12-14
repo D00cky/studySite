@@ -4,14 +4,33 @@
 
 - id: terminal-shell
   title: Terminal and shell
-  objective: Use the shell to navigate, inspect and combine programs, understanding that each command is a program the shell finds and runs.
+  objective: Predict what the shell does with a command line (expansions, quotes, the PATH lookup) and use it to navigate, inspect and combine programs.
   whyItMatters: Servers, CI, containers and debugging tools are operated from the terminal. If you understand what the shell does with a command line, you can reproduce problems, automate tasks and read other people's scripts.
   explanation: |
-    The terminal is just the window that displays text. The **shell** (bash, zsh, fish) is a program that reads a line, splits it into words, expands things like `*` and `$HOME`, and then looks for an executable named after the first word in the directories listed in `PATH`. When it finds one, it asks the operating system to create a process that runs that file, passing the remaining words as arguments.
+    The terminal only draws text; the program that interprets the line is the **shell** (bash, zsh, fish). Before running anything, it splits the line into words, expands globs such as `*.md` and variables such as `$arq`, removes the quotes, and only then looks up the first word: among aliases, functions and builtins, and then in the directories listed in `PATH`.
 
-    Some commands are not files: `cd`, for example, is a *builtin*, because changing the current directory has to happen inside the shell itself. `type cd` and `type ls` show the difference.
+    ```shell
+    $ ls
+    foto.png  notas.md  rascunho.md
+    $ arq='meu arquivo.txt'
+    $ printf '<%s>\n' *.md $arq       # glob expanded; variable split in two
+    <notas.md>
+    <rascunho.md>
+    <meu>
+    <arquivo.txt>
+    $ printf '<%s>\n' '*.md' "$arq"   # quotes: nothing expanded, nothing split
+    <*.md>
+    <meu arquivo.txt>
+    $ type cd ls
+    cd is a shell builtin
+    ls is /usr/bin/ls
+    ```
 
-    The central idea: **the line you type is transformed before it reaches the program**. `echo *.c` does not receive the asterisk; it receives the list of files the shell has already expanded. Quotes change that transformation. Understanding this prevents most "works in my terminal but not in the script" problems.
+    `printf` never saw the asterisk or the variable: it received a ready-made list of arguments and printed each one between `< >`. That is what **expansion** means: the line you type is transformed before it reaches the program. Single quotes turn expansions off; double quotes let the variable become its value but stop that value from being split on spaces (*word splitting*). The example ran in bash; zsh and fish do not split unquoted variables, a difference that shows up when a script written for one shell runs in another.
+
+    When it finds an executable in `PATH`, the shell asks the operating system for a new process running that program with those arguments. `cd` cannot work that way: a child process would change only its own directory and then exit. That is why it is a **builtin**, run inside the shell itself, as `type` shows.
+
+    The main trap is running a destructive command without seeing what the expansion will produce. `echo rm *.log` shows the list first, and variables holding paths belong inside double quotes.
   misconceptions:
     - claim: The terminal and the shell are the same thing.
       correction: The terminal (emulator) draws characters; the shell interprets commands. You can swap one without swapping the other.
@@ -81,13 +100,30 @@
   objective: Navigate the directory tree and read and change permissions, explaining who can read, write or execute each file, and why.
   whyItMatters: '"Permission denied" errors, secrets readable by any user and scripts that will not execute are everyday problems on servers and in CI. Permissions are also the operating system''s first line of defense.'
   explanation: |
-    Everything starts at `/`. Absolute paths start from the root; relative paths start from the current directory (`pwd`). `.` is the current directory and `..` is its parent.
+    Every file has an owner, a group and three `rwx` triplets of bits: for the owner (u), for the group (g) and for others (o). On each access, the kernel uses exactly one triplet (the owner's if you are the owner, otherwise the group's if you belong to it, otherwise others') and checks the required bit on the file and on every directory along the path.
 
-    Every file has an **owner**, a **group** and three sets of permissions: for the owner (u), for the group (g) and for others (o). Each set has read (r), write (w) and execute (x). `ls -l` shows something like `-rwxr-x---`.
+    ```shell
+    $ mkdir cofre && echo segredo > cofre/nota.txt && chmod 640 cofre/nota.txt
+    $ stat -c '%A %a %n' cofre cofre/nota.txt
+    drwxr-xr-x 755 cofre
+    -rw-r----- 640 cofre/nota.txt
+    $ chmod 600 cofre          # r without x: can read names, cannot traverse
+    $ ls -l cofre
+    ls: cannot access 'cofre/nota.txt': Permission denied
+    total 0
+    -????????? ? ? ? ?            ? nota.txt
+    $ cat cofre/nota.txt
+    cat: cofre/nota.txt: Permission denied
+    $ chmod 500 cofre          # x without w: can traverse, cannot delete
+    $ rm cofre/nota.txt
+    rm: cannot remove 'cofre/nota.txt': Permission denied
+    ```
 
-    On directories, the bits change meaning: `r` lets you list names, `w` lets you create and delete entries and `x` lets you *traverse* the directory to reach what is inside. That is why you can have a readable file inside a directory you cannot get into.
+    Octal notation adds r=4, w=2 and x=1 in each triplet: `640` is `rw-` for the owner, `r--` for the group and nothing for others. The file never changed during the example; what changed were the bits of the **directory**, which mean something else. A directory is a list of names: `r` lets you read the list, `w` lets you create, rename and delete entries, and `x` lets you **traverse** the directory to reach what is inside. With `600`, `ls` could still read the name `nota.txt` but could not look up its metadata (the `?` marks), and `cat` failed even though the file was readable.
 
-    In octal form, r=4, w=2, x=1: `chmod 640 secret.txt` means the owner reads and writes, the group only reads, and others get nothing.
+    That explains the two most common surprises: a `Permission denied` can come from any directory on the path, not only from the file; and deleting depends on `w` on the directory that holds the file, not on the file itself. Before reaching for `chmod 777`, find out which user runs the process and which bit is missing, and grant only that.
+
+    To reach files, absolute paths start at the root `/` and relative paths start at the current directory (`pwd`); `.` is the directory itself and `..` is its parent. Root bypasses almost all of these checks, which is why services should not run as root.
   misconceptions:
     - claim: If a file has read permission, anyone can read it.
       correction: You also need execute permission (x) on every directory along the path.
@@ -159,13 +195,27 @@
   objective: Explain that every running program is a process with three standard streams and an exit code, and combine programs with pipes and redirections.
   whyItMatters: CI scripts, healthchecks and data pipelines decide whether something "worked" by its exit code. Lost logs are almost always stderr going somewhere else. This comes back in operating systems, in the mini shell and in containers.
   explanation: |
-    When the shell runs a program, it creates a **process**: a running program with an identifier (PID), its own memory and a table of open files. By convention, three entries in that table are already open: **0 = stdin**, **1 = stdout** and **2 = stderr**.
+    When the shell runs a program, it creates a **process**: a running program with a PID, its own memory and a table of **file descriptors**. Three entries arrive already open, inherited from the shell: 0 is stdin, 1 is stdout and 2 is stderr. Redirecting means changing where one of those entries points before the program starts.
 
-    `>` redirects descriptor 1 to a file; `2>` redirects descriptor 2; `<` makes descriptor 0 read from a file. A pipe `a | b` connects the stdout of `a` to the stdin of `b` — both run **at the same time**.
+    ```shell
+    $ echo olá > a.txt
+    $ cat a.txt /nao-existe > out.txt 2> err.txt; echo "exit=$?"
+    exit=1
+    $ cat out.txt                  # fd 1: only the data
+    olá
+    $ cat err.txt                  # fd 2: only the diagnostics
+    cat: /nao-existe: No such file or directory
+    $ cat /nao-existe | wc -l; echo "exit=$?"
+    cat: /nao-existe: No such file or directory
+    0
+    exit=0
+    ```
 
-    When it finishes, the process returns a number from 0 to 255, the **exit code**. Zero means success; any other value means failure, and its exact meaning depends on the program. The shell stores the last one in `$?`. `&&` runs the next command only if the previous one exited with 0; `||` only if it failed.
+    `cat` does not know it wrote to files: it writes to fd 1 and fd 2, and the shell had already pointed `>` at `out.txt` and `2>` at `err.txt`. That is why data and errors ended up apart. A pipe `a | b` connects only the stdout of `a` to the stdin of `b`; the error message went straight to the screen and `wc` counted 0 lines. Both sides of a pipe run at the same time, each in its own process.
 
-    Keeping stdout (data) separate from stderr (diagnostics) lets `program | other` pass only the data along while error messages stay visible.
+    When it finishes, every process returns an **exit code** from 0 to 255: 0 is success, any other value is failure, with a meaning defined by each program. The shell keeps the last one in `$?`, and `&&` and `||` decide based on it.
+
+    Look at the last `exit=0`: a pipeline's status is that of its last command, so the `cat` failure disappeared. In CI this lets a step pass with an error in the middle; `set -o pipefail` changes the rule so that any failing command makes the pipeline fail.
   misconceptions:
     - claim: Error messages go to the same place as normal output.
       correction: They go to stderr (descriptor 2). `cmd > out.txt` still shows errors on the screen.
@@ -238,11 +288,29 @@
   objective: Use Git to record, inspect and undo changes, explaining the model of commits, branches and the working tree.
   whyItMatters: All of the team's work — including the evidence on this site — goes through repositories. Understanding Git's model prevents lost work, makes reviews easier and lets you investigate when a bug was introduced.
   explanation: |
-    Git stores **snapshots**, not differences. Each commit points to a complete file tree and to its parent commit(s), forming a directed acyclic graph. A **branch** is just a name that points to a commit; `HEAD` indicates where you are.
+    Git stores **snapshots**: each commit points to a complete tree of files and to its parent commit(s), and is identified by the hash of its own content. Since changing anything changes the hash, commits are never edited; what moves are the names that point to them.
 
-    Three places matter: the **working tree** (files on disk), the **staging area/index** (what goes into the next commit) and the **repository** (commits already recorded). `git status` shows the differences between the three; `git add` copies from the working tree to the index; `git commit` records the index as a new snapshot.
+    ```shell
+    $ git log --oneline --decorate
+    7656793 (HEAD -> main) dois
+    4f9aaf7 um
+    $ cat .git/refs/heads/main          # a branch is a file holding a hash
+    76567935ce03d940cad061193313f17e9a91ef97
+    $ git reset -q --hard HEAD~1        # moves main back one commit
+    $ git log --oneline --decorate
+    4f9aaf7 (HEAD -> main) um
+    $ git reflog -3                     # commit "dois" is still there
+    4f9aaf7 HEAD@{0}: reset: moving to HEAD~1
+    7656793 HEAD@{1}: commit: dois
+    4f9aaf7 HEAD@{2}: commit (initial): um
+    $ git switch -qc resgate 7656793    # a new name to recover it
+    ```
 
-    Because commits are immutable and identified by a hash, "undoing" almost always means creating a new commit (`git revert`) or moving a name to another commit (`git reset`, `git switch`). `git reflog` remembers where HEAD has been, which makes it rare to lose anything that has already been committed.
+    A **branch** is just a name that holds a hash (here, literally a file under `.git/refs`); creating a branch copies nothing, and `HEAD` says which one you are on. `reset --hard` did not delete commit "dois": it made `main` point to its parent and rewrote the files on disk. The **reflog** records every position HEAD has been at, and with the hash you only need to give the commit a new name. Your hashes will be different, because author and date are part of the content.
+
+    Between the disk and the history there is an intermediate step. The **working tree** is the files you edit; the **index** (staging area) is the snapshot being assembled for the next commit. `git add` copies from the working tree to the index and `git commit` records the index as a commit. In `git status --short`, the left column compares the index with the last commit and the right column compares the working tree with the index.
+
+    The trap is that "undo" has two meanings. `git revert` creates a new commit that reverses another one and is safe on a shared branch; `git reset` moves the name and rewrites history that other people may already have.
   misconceptions:
     - claim: A branch is a copy of the files.
       correction: It is a lightweight pointer to a commit. Creating a branch copies nothing.

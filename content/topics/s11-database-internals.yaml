@@ -10,16 +10,29 @@
   related: [query-plans, pagination]
   mathThreads: [sets]
   explanation: |
-    No PostgreSQL, uma tabela é um **heap**: as linhas ficam em páginas de 8 kB, sem ordem. Sem índice, achar `WHERE owner_id = 42` exige um **Seq Scan**: ler todas as páginas e testar cada linha. O custo cresce com o tamanho da tabela, não com o tamanho da resposta.
+    No PostgreSQL, uma tabela é um **heap**: linhas em páginas de 8 kB, sem ordem. Sem índice, achar `WHERE owner_id = 42` exige ler todas as páginas e testar cada linha, e o custo cresce com o tamanho da tabela, não com o da resposta. Um índice **B-tree** é uma estrutura separada, ordenada pela chave, que leva direto às linhas certas.
 
-    Um índice **B-tree** é uma estrutura separada, ordenada pela chave, com poucos níveis (uma árvore muito larga: cada página guarda centenas de chaves). As folhas guardam a chave e o endereço físico da linha no heap (`ctid`). Buscar uma chave é descer de 3 a 4 páginas e depois buscar a linha no heap. Como as folhas estão encadeadas em ordem, o mesmo índice serve para intervalos (`created_at > ...`) e para `ORDER BY ... LIMIT` sem ordenar tudo.
+    ```sql
+    -- tasks: 1 milhão de linhas, 1000 por owner_id (max_parallel_workers_per_gather = 0)
+    EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF) SELECT * FROM tasks WHERE owner_id = 42;
+    --  Seq Scan on tasks (actual rows=1000 loops=1)
+    --    Filter: (owner_id = 42)
+    --    Rows Removed by Filter: 999000
+    --  Execution Time: 36.481 ms
+    CREATE INDEX ON tasks (owner_id, status);
+    -- a mesma consulta (trecho do plano):
+    --  Bitmap Heap Scan on tasks (actual rows=1000 loops=1)
+    --    Heap Blocks: exact=1000
+    --    ->  Bitmap Index Scan on tasks_owner_id_status_idx (actual rows=1000 loops=1)
+    --          Index Cond: (owner_id = 42)
+    --  Execution Time: 1.140 ms
+    ```
 
-    Um índice **composto** `(owner_id, status)` é ordenado primeiro por `owner_id` e, dentro dele, por `status` — como uma lista telefônica por sobrenome e nome. Ele ajuda filtros em `owner_id` ou em `owner_id` + `status`, mas pouco ajuda um filtro só em `status`. A ordem das colunas é uma decisão de projeto.
+    Sem índice, o Seq Scan leu um milhão de linhas e descartou 999 mil para devolver mil. Com o índice, o tempo caiu de 36 ms para pouco mais de 1 ms. O B-tree tem poucos níveis porque cada página guarda centenas de chaves, e as folhas guardam a chave e o endereço da linha no heap (`ctid`). Repare em `Heap Blocks: exact=1000`: as mil linhas do dono 42 estavam em mil páginas diferentes, e cada uma custou uma leitura do heap. Como as folhas estão encadeadas em ordem, o mesmo índice também serve intervalos (`created_at > ...`) e `ORDER BY ... LIMIT` sem ordenar tudo.
 
-    Índice não é sempre vitória:
-    - Se o filtro devolve uma fração grande da tabela (baixa **seletividade**), ler o heap em sequência é mais barato que milhares de saltos aleatórios; o planner escolhe Seq Scan.
-    - Funções na coluna (`lower(title) = ...`) impedem o uso de um índice em `title`; seria preciso um índice de expressão.
-    - Cada `INSERT`/`UPDATE` precisa atualizar todos os índices da tabela, e cada índice ocupa disco e cache.
+    O índice é **composto**: ordenado por `owner_id` e, dentro de cada dono, por `status`, como uma lista telefônica por sobrenome e nome. Serve a filtros em `owner_id` ou em `owner_id` + `status`; um filtro só em `status` não consegue descer pela árvore e, no PostgreSQL 17, obriga a varrer o índice inteiro. A ordem das colunas é uma decisão de projeto.
+
+    Índice não é vitória garantida. Quando o filtro devolve uma fração grande da tabela (baixa **seletividade**), seguir o índice seria um salto aleatório por linha, e o planner prefere ler as páginas em ordem física. Uma função na coluna (`lower(title) = ...`) impede o uso de um índice em `title`, que precisaria ser um índice de expressão. E todo `INSERT` e `UPDATE` atualiza os índices da tabela, que também ocupam disco e cache.
   misconceptions:
     - claim: Criar um índice em cada coluna deixa o banco mais rápido.
       correction: Cada índice encarece escritas e ocupa memória. Índices devem nascer de consultas reais medidas, e índices nunca usados devem ser removidos.
@@ -104,17 +117,27 @@
   related: [pagination, joins-aggregation]
   mathThreads: [probability]
   explanation: |
-    SQL diz **o que** você quer, não **como** buscar. O **planner** gera planos alternativos (Seq Scan ou Index Scan? Nested Loop, Hash Join ou Merge Join?) e escolhe o de menor **custo estimado**. O plano é uma árvore: as folhas leem tabelas e índices, os nós internos juntam, filtram, ordenam e agregam; as linhas sobem das folhas para a raiz.
+    SQL diz o que você quer, não como buscar. O **planner** monta planos alternativos (Seq Scan ou Index Scan? Nested Loop, Hash Join ou Merge Join?) e escolhe o de menor **custo estimado**, e toda estimativa parte de quantas linhas ele acha que cada passo vai produzir.
 
-    `EXPLAIN` mostra o plano escolhido e as estimativas: `cost=0.42..8.44` (custo até a primeira linha .. custo total, em unidades arbitrárias) e `rows=12` (linhas estimadas). `EXPLAIN (ANALYZE, BUFFERS)` **executa** a consulta e acrescenta o real: `actual time`, `rows` reais, `loops` (quantas vezes o nó rodou) e `Buffers: shared hit=... read=...` (páginas achadas no cache ou lidas do disco/SO). Cuidado: com `ANALYZE`, um `UPDATE` ou `DELETE` é realmente executado — envolva em `BEGIN; ... ROLLBACK;`.
+    ```sql
+    -- addr: 1 milhão de linhas; city e zone são sempre iguais (colunas correlacionadas)
+    EXPLAIN ANALYZE SELECT * FROM addr WHERE city = 7 AND zone = 7;
+    --  Seq Scan on addr  (cost=0.00..20440.00 rows=88 width=12)
+    --                    (actual time=0.025..51.649 rows=10000 loops=1)
+    --    Filter: ((city = 7) AND (zone = 7))
+    --    Rows Removed by Filter: 990000
+    CREATE STATISTICS addr_city_zone (dependencies) ON city, zone FROM addr;
+    ANALYZE addr;
+    -- a mesma consulta:
+    --  Seq Scan on addr  (cost=0.00..20440.00 rows=9967 width=12)
+    --                    (actual time=0.039..47.970 rows=10000 loops=1)
+    ```
 
-    As estimativas vêm de **estatísticas** coletadas por `ANALYZE` (e pelo autovacuum): número de linhas, valores mais comuns e histogramas por coluna, guardados em `pg_stats`. Para combinar condições, o planner assume por padrão que colunas são independentes e multiplica seletividades. Quando a realidade é diferente — estatísticas velhas, colunas correlacionadas — `rows` estimado e real divergem muito, e é aí que nascem planos ruins (um Nested Loop que roda 100 mil vezes em vez de 10).
+    Cada nó mostra duas contas. `cost=0.00..20440.00` é o custo estimado até a primeira linha e até a última, em unidades arbitrárias, e `rows=88` são as linhas estimadas. A parte `actual` só aparece com `ANALYZE`, que executa a consulta de verdade: tempo, linhas reais e `loops` (quantas vezes o nó rodou). Aqui o planner esperava 88 linhas e vieram 10 000, um erro de mais de 100×.
 
-    Roteiro de leitura:
-    - Comece pelo nó com maior `actual time` exclusivo, não pela raiz.
-    - Compare `rows` estimado com real; diferença de 10× ou mais é suspeita.
-    - Veja `Rows Removed by Filter`: muitas linhas lidas e descartadas sugerem índice faltando.
-    - Para achar **quais** consultas investigar, use `pg_stat_statements`, que agrega tempo total e número de chamadas por consulta normalizada.
+    A causa está nas **estatísticas**, coletadas por `ANALYZE` e pelo autovacuum e guardadas em `pg_stats`: número de linhas, valores mais comuns e histogramas por coluna. Para combinar condições, o planner supõe colunas independentes e multiplica as seletividades: 1/100 × 1/100 × 1 milhão ≈ 100. Mas `city` e `zone` andam juntas, então a seletividade real é 1/100. O `CREATE STATISTICS` registrou essa dependência, e a estimativa foi para 9 967. Aqui o plano não mudou, mas é de erros assim que nascem planos ruins, como um Nested Loop escolhido para 88 linhas que acaba repetindo o lado interno 10 000 vezes.
+
+    Roteiro de leitura: comece pelo nó com maior tempo próprio, não pela raiz; compare linhas estimadas e reais (10× já é suspeito); muitas `Rows Removed by Filter` sugerem índice faltando; `BUFFERS` mostra páginas achadas no cache (`hit`) ou lidas (`read`). Cuidado: com `ANALYZE`, um `UPDATE` ou `DELETE` é executado de fato, então envolva-o em `BEGIN; ... ROLLBACK;`. Para descobrir quais consultas investigar, `pg_stat_statements` agrega tempo e chamadas por consulta normalizada.
   misconceptions:
     - claim: O valor de cost é um tempo em milissegundos.
       correction: É uma unidade arbitrária baseada em parâmetros como seq_page_cost e random_page_cost. Tempo real só aparece com EXPLAIN ANALYZE.
@@ -200,17 +223,26 @@
   related: [query-plans]
   mathThreads: [logic, graphs]
   explanation: |
-    O PostgreSQL usa **MVCC**: um `UPDATE` não sobrescreve a linha, cria uma nova versão. Cada versão tem `xmin` (transação que a criou) e `xmax` (transação que a apagou ou substituiu). Cada consulta enxerga um **snapshot**: só as versões confirmadas antes dele. Por isso leitores não bloqueiam escritores e vice-versa. Versões antigas viram lixo que o `VACUUM` recolhe.
+    O PostgreSQL usa **MVCC**: um `UPDATE` não sobrescreve a linha, cria uma versão nova, marcada com a transação que a criou (`xmin`), e a antiga recebe a que a substituiu (`xmax`). Cada consulta enxerga um **snapshot** (só as versões confirmadas antes dele), e o nível de isolamento decide quando esse snapshot é tirado.
 
-    O nível de isolamento decide **quando o snapshot é tirado**:
-    - **Read Committed** (padrão): cada instrução tira um snapshot novo. Duas leituras na mesma transação podem ver valores diferentes.
-    - **Repeatable Read**: um snapshot para a transação inteira. Se você tentar atualizar uma linha que outra transação alterou e confirmou depois do seu snapshot, recebe `could not serialize access due to concurrent update` (SQLSTATE `40001`) e precisa repetir a transação.
-    - **Serializable**: além do snapshot, detecta padrões de leitura e escrita que não equivalem a nenhuma ordem serial (como **write skew**) e aborta uma das transações com `40001`.
-    - Read Uncommitted existe na sintaxe, mas no PostgreSQL se comporta como Read Committed.
+    ```sql
+    -- shows(id=1, seats=10); cada sessão vende um assento: lê, calcula 10 - 1 e grava
+    /* T1 */ BEGIN ISOLATION LEVEL REPEATABLE READ;
+    /* T1 */ SELECT seats FROM shows WHERE id = 1;       -- 10
+    /* T2 */ BEGIN ISOLATION LEVEL REPEATABLE READ;
+    /* T2 */ SELECT seats FROM shows WHERE id = 1;       -- 10
+    /* T1 */ UPDATE shows SET seats = 9 WHERE id = 1;    -- UPDATE 1
+    /* T1 */ COMMIT;
+    /* T2 */ UPDATE shows SET seats = 9 WHERE id = 1;
+    -- ERROR:  could not serialize access due to concurrent update
+    -- A mesma sequência em READ COMMITTED: o UPDATE de T2 dá UPDATE 1, e seats termina em 9.
+    ```
 
-    Escritas na mesma linha ainda usam **locks de linha**: a segunda transação que tenta atualizar uma linha espera a primeira terminar. O clássico **lost update** acontece quando a aplicação lê um valor, calcula em memória e grava (`SELECT` e depois `UPDATE ... SET x = 5`): em Read Committed a segunda gravação apaga a primeira. Correções: atualização atômica (`SET x = x - 1`), `SELECT ... FOR UPDATE`, ou um nível mais forte com retry.
+    Em Read Committed, o padrão, dois assentos foram vendidos e o banco registrou um: é o **lost update**, e ele passa sem erro, porque cada instrução tira um snapshot novo e o `UPDATE` de T2 simplesmente grava 9 por cima. Em **Repeatable Read**, o snapshot vale para a transação inteira; ao tentar atualizar uma linha que outra transação alterou e confirmou depois desse snapshot, T2 recebe o erro (SQLSTATE `40001`) e precisa repetir a transação do começo, agora lendo 9. Serializable vai além e também aborta padrões de leitura e escrita que não equivalem a nenhuma ordem serial, como o *write skew*. Read Uncommitted é aceito na sintaxe, mas se comporta como Read Committed.
 
-    Se T1 espera um lock de T2 e T2 espera um de T1, há um ciclo no grafo de espera: **deadlock**. O PostgreSQL verifica isso depois de `deadlock_timeout` (1 s por padrão) e aborta uma das transações com `deadlock detected`. Prevenção na aplicação: sempre travar linhas na mesma ordem (por exemplo, por `id`).
+    Sem mudar de nível, o lost update se corrige com atualização atômica (`SET seats = seats - 1`) ou com `SELECT ... FOR UPDATE`, que trava a linha já na leitura. Escritas na mesma linha sempre usam **locks de linha**: a segunda transação espera a primeira terminar. Leituras não bloqueiam escritas nem o contrário, e as versões antigas viram lixo que o `VACUUM` recolhe.
+
+    Se T1 espera um lock de T2 e T2 espera um de T1, há ciclo no grafo de espera: **deadlock**. O PostgreSQL verifica isso depois de `deadlock_timeout` (1 s por padrão) e aborta uma das transações com `deadlock detected`. A prevenção é travar linhas sempre na mesma ordem, por exemplo por `id`.
   misconceptions:
     - claim: Dentro de uma transação, tudo que eu leio fica congelado até o COMMIT.
       correction: Só em Repeatable Read ou Serializable. No padrão Read Committed, cada instrução vê os commits feitos até ela começar.
@@ -299,20 +331,26 @@
   explanation: |
     `ORDER BY created_at DESC LIMIT 20 OFFSET 100000` parece pedir "a página 5001", mas o banco não tem como saltar direto para a linha 100 000: ele **produz e descarta** as 100 000 primeiras linhas e só então devolve 20. O custo cresce linearmente com o número da página, mesmo com índice.
 
-    OFFSET também é instável: se uma tarefa nova é inserida no topo enquanto o usuário navega, tudo desliza uma posição e o último item da página anterior reaparece na próxima. Se uma linha é apagada, um item é pulado.
-
-    **Keyset** (ou *seek method*) troca "pule N linhas" por "continue depois da última que eu vi":
-
+    ```sql
+    -- 1 milhão de tarefas, índice em (created_at, id); a mesma página pelos dois métodos
+    EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING OFF) SELECT id, title, created_at FROM tasks
+    ORDER BY created_at DESC, id DESC LIMIT 20 OFFSET 100000;
+    --  Limit (actual rows=20 loops=1)
+    --    ->  Index Scan Backward using tasks_created_at_id_idx on tasks (actual rows=100020 loops=1)
+    --          Buffers: shared hit=1119 read=386
+    EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING OFF) SELECT id, title, created_at FROM tasks
+    WHERE (created_at, id) < ('2026-01-11 10:00:01+00', 900001)    -- última linha vista
+    ORDER BY created_at DESC, id DESC LIMIT 20;
+    --  Limit (actual rows=20 loops=1)
+    --    ->  Index Scan Backward using tasks_created_at_id_idx on tasks (actual rows=20 loops=1)
+    --          Buffers: shared hit=4
     ```
-    SELECT id, title, created_at FROM tasks
-    WHERE (created_at, id) < ($1, $2)
-    ORDER BY created_at DESC, id DESC
-    LIMIT 20;
-    ```
 
-    Com um índice em `(created_at, id)`, o banco desce a B-tree até a posição `($1, $2)` e lê só 20 entradas das folhas, não importa quão funda seja a página. O `id` desempata linhas com o mesmo `created_at`: a ordem precisa ser **total**, senão linhas empatadas podem ser puladas. A comparação de linhas `(a, b) < (x, y)` é lexicográfica e o PostgreSQL usa o índice composto para ela.
+    As duas consultas devolvem as mesmas 20 linhas. Com OFFSET, o Index Scan produziu 100 020 linhas e tocou 1 505 páginas; com **keyset** (ou *seek method*), produziu 20 e tocou 4. Keyset troca "pule N linhas" por "continue depois da última que eu vi": o banco desce a B-tree até a posição da última linha vista e lê só 20 entradas das folhas, não importa quão funda seja a página.
 
-    O preço: não dá para pular direto para a página 437, e contar o total exato continua caro. Numa API, a última chave vira um **cursor opaco** (por exemplo, base64 de `created_at,id`); o servidor precisa validar esse cursor como qualquer entrada do cliente.
+    OFFSET também é instável: se uma tarefa nova é inserida no topo enquanto o usuário navega, tudo desliza uma posição e o último item da página anterior reaparece na próxima. Se uma linha é apagada, um item é pulado. Com keyset isso não acontece, porque a posição é um valor, não uma contagem.
+
+    O `id` desempata linhas com o mesmo `created_at`: a ordem precisa ser **total**, senão linhas empatadas podem ser puladas. A comparação de linhas `(a, b) < (x, y)` é lexicográfica, e o PostgreSQL usa o índice composto para ela. O preço: não dá para pular direto para a página 437, e contar o total exato continua caro. Numa API, a última chave vira um **cursor opaco** (por exemplo, base64 de `created_at,id`), que o servidor precisa validar como qualquer entrada do cliente.
   misconceptions:
     - claim: Com índice na coluna de ordenação, OFFSET grande é barato.
       correction: O índice evita a ordenação, mas as linhas puladas ainda são lidas e descartadas; o custo cresce com o OFFSET.

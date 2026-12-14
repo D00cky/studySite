@@ -4,11 +4,11 @@
   "tabs": {
     "label": "Nesta lição",
     "objective": "Objetivo",
+    "explanation": "Explicação",
     "kit": "Kit",
     "start": "Comece",
-    "videos": "Vídeos",
     "practice": "Prática",
-    "books": "Livros"
+    "beyond": "Para ir além"
   },
   "objective": {
     "title": "Objetivo",
@@ -46,6 +46,9 @@
     "summary": "Como saber que terminei",
     "evidence": "Evidência para levar à revisão:"
   },
+  "practice": {
+    "title": "Pratique e confira"
+  },
   "work": {
     "title": "Seu trabalho neste tópico"
   },
@@ -55,13 +58,23 @@
     "chapter": "Capítulo: {section}",
     "recommended": "Recomendado"
   },
+  "beyond": {
+    "title": "Para ir além",
+    "deepDive_one": "{count} aprofundamento",
+    "deepDive_other": "{count} aprofundamentos",
+    "books_one": "{count} livro",
+    "books_other": "{count} livros",
+    "videos_one": "{count} vídeo",
+    "videos_other": "{count} vídeos",
+    "readings_one": "{count} leitura",
+    "readings_other": "{count} leituras",
+    "courses_one": "{count} curso",
+    "courses_other": "{count} cursos"
+  },
   "more": {
-    "title": "Mais para aprofundar",
-    "intro": "Outros vídeos e materiais da biblioteca sobre este tópico — de cursos universitários, livros e canais de referência. Use quando o essencial estiver firme.",
     "videos": "Mais vídeos ({count})",
     "resources": "Leituras e materiais ({count})"
   },
-  "deeper": "Mais recursos",
   "links": {
     "prerequisites": "Pré-requisitos",
     "unlocks": "Este tópico libera",

@@ -13,21 +13,32 @@
   section: foundations-lab
   title: Escopo, autorização e regras de engajamento
   status: authored
-  objective: Escrever as Rules of Engagement de um teste no próprio laboratório (alvos, janelas, limites, contato) e publicar um security.txt e um processo de disclosure responsável, sabendo por que, sem autorização por escrito, o mesmo ato é crime (Art. 154-A).
-  whyItMatters: É o que separa um teste de segurança de um crime. A técnica de IDOR ou de força bruta é a mesma dentro e fora do lab; o que muda é a autorização. Sem escopo escrito, um pentest vira invasão de dispositivo informático, e um achado reportado sem canal de disclosure vira risco jurídico para quem reportou.
+  objective: Escrever as Rules of Engagement do próprio laboratório e publicar um security.txt, explicando por que o mesmo teste, sem autorização escrita, é crime (Art. 154-A).
+  whyItMatters: A técnica de um teste de IDOR é a mesma dentro e fora do lab; o que separa pentest de invasão de dispositivo é a autorização escrita e anterior. Sem ela, quem testa assume sozinho o risco penal, mesmo sem causar dano.
   prerequisites: [secrets-threat-modeling, authorization]
   related: [authentication-sessions]
   explanation: |
-    Um teste ofensivo é **autorização transformada em documento**. Antes de tocar em qualquer sistema, o testador e o dono do sistema assinam as **Rules of Engagement (RoE)**: o que entra no escopo (hosts, faixas de IP, aplicações, contas), o que fica **fora** (produção, dados de clientes reais, DoS), a **janela** de tempo, os dados de contato de emergência e o que fazer ao achar dados sensíveis de verdade. O NIST SP 800-115 organiza o teste em planejamento, execução e pós-execução, e traz um modelo de RoE como referência.
+    Um teste ofensivo só é legítimo porque alguém com poder sobre o sistema autorizou, por escrito e antes, exatamente aquilo. A técnica não muda dentro ou fora do escopo; o que muda é esse documento, as **Rules of Engagement (RoE)**: alvos, o que fica de fora, janela de tempo, contato de emergência e o que fazer se aparecer dado real.
 
-    No **seu próprio laboratório** essa autorização é trivial: a máquina é sua, os dados são sintéticos e tudo escuta em `127.0.0.1` ou dentro de um container/VM que você controla. É por isso que todo exercício aqui sobe o alvo localmente — você é, ao mesmo tempo, o dono e o testador, e a RoE é um exercício de escrever o que já tem direito de fazer. **Fora** do seu lab, nada disso vale por padrão: no Brasil, o **Art. 154-A** do Código Penal pune "invadir dispositivo informático de uso alheio [...] sem autorização expressa ou tácita do usuário" com reclusão de 1 a 4 anos e multa. "Estava só testando" não é defesa; a autorização por escrito é.
+    ```yaml
+    # rules-of-engagement.yaml do lab próprio
+    alvos: [127.0.0.1:8000, 127.0.0.1:8001]    # só o que está listado
+    fora_de_escopo: [rede de casa ou do trabalho, hosts públicos, DoS]
+    janela: sábado, 19h às 22h (America/Sao_Paulo)
+    dados: sintéticos (alice, bob); nenhum dado pessoal real
+    se_achar_dado_real: parar, anotar onde, não copiar, avisar o dono
+    contato_emergencia: dono do sistema (no lab, você mesmo)
+    autorizado_por: dono do sistema, por escrito, antes do teste
+    ```
 
-    Do lado de quem **recebe** um relato, o mecanismo é o **disclosure responsável**: um canal publicado para que quem encontrar uma falha possa avisar sem medo e sem expor usuários. O **security.txt** (RFC 9116) é um arquivo em `/.well-known/security.txt` que declara, de forma legível por máquina, o contato (`Contact:`), a política (`Policy:`), a chave e o prazo de expiração (`Expires:`). Ele não autoriza ninguém a atacar; ele diz **para quem** e **como** reportar o que foi achado por outros meios legítimos.
+    No próprio laboratório a autorização é trivial: a máquina é sua, os dados são inventados e tudo escuta em `127.0.0.1`. Escrever a RoE mesmo assim treina o hábito e deixa o limite explícito. Fora do lab, nada vale por padrão: o **Art. 154-A** do Código Penal pune quem invade "dispositivo informático de uso alheio [...] sem autorização expressa ou tácita do usuário", com reclusão de 1 a 4 anos e multa. "Só estava testando" não é autorização.
 
-    O ciclo honesto é: autorização escrita → teste dentro do escopo → achado → relato pelo canal combinado → correção → divulgação coordenada. Pular a primeira seta é o que vira processo.
+    O caminho inverso, de quem encontrou uma falha por meio legítimo até o dono do sistema, é o **disclosure coordenado**. O **security.txt** (RFC 9116), servido em `/.well-known/security.txt`, publica esse canal num formato legível por máquina: `Contact:` e `Expires:` são obrigatórios, e `Policy:` aponta a política de divulgação.
+
+    A armadilha é ler o security.txt como convite. Ele diz a quem reportar, não o que é permitido testar; a permissão vem de um contrato ou de um programa de bug bounty com escopo publicado. O ciclo honesto é autorização, teste dentro do escopo, relato pelo canal, correção e, só então, divulgação.
   misconceptions:
     - claim: Se a falha é real e eu não causei dano, testar um site de terceiros é legal.
-      correction: O Art. 154-A pune o acesso não autorizado em si, independente de dano; sem autorização expressa ou tácita, o teste é crime.
+      correction: O Art. 154-A pune a invasão de dispositivo alheio sem autorização expressa ou tácita e não exige dano; achar uma falha real não equivale a ter autorização.
     - claim: Um security.txt no site me dá permissão para atacá-lo.
       correction: security.txt só publica o canal para reportar o que foi achado; o escopo e a permissão continuam vindo de um programa de bug bounty ou de um contrato por escrito.
     - claim: Rules of Engagement são burocracia; o que importa é a parte técnica.
@@ -69,7 +80,7 @@
   evidencePrompts:
     - A RoE e o security.txt do laboratório, com o comando curl que confirma o arquivo.
     - O parágrafo ligando a requisição local ao texto do Art. 154-A.
-  firstAction: "Rode `curl https://www.rfc-editor.org/rfc/rfc9116.txt | head -40` e anote os três campos que a RFC marca como mais importantes num security.txt."
+  firstAction: Abra a RFC 9116 e anote quais campos do security.txt são obrigatórios e qual é o caminho em que o arquivo deve ser servido.
   kit:
     - term: "Rules of Engagement (escopo, fora-de-escopo, janela, contato)"
       use: "Registrar por escrito o que é autorizado antes de qualquer teste."
@@ -99,21 +110,33 @@
   section: foundations-lab
   title: Montar o lab isolado e seguir uma metodologia
   status: authored
-  objective: Montar um laboratório isolado (VMs/containers em rede host-only, alvos vulneráveis como DVWA/Juice Shop/Metasploitable) e conduzir um teste seguindo uma metodologia (PTES/OWASP WSTG/MITRE ATT&CK como mapa), com anotação disciplinada do começo ao fim.
-  whyItMatters: Sem lab isolado, praticar ofensiva é arriscado e muitas vezes ilegal; sem metodologia, o teste vira cliques aleatórios que não se reproduzem nem viram relatório. O lab host-only garante que nada vaza para fora, e a metodologia transforma "mexer até achar" em etapas repetíveis que você consegue documentar e detectar.
+  objective: Montar um laboratório isolado com alvos vulneráveis locais e conduzir uma fase de teste guiada por metodologia (PTES/WSTG, técnicas nomeadas no ATT&CK), com anotação datada.
+  whyItMatters: Um alvo vulnerável numa rede com saída para a internet pode ser atacado por terceiros, e uma ferramenta mal apontada sai do escopo. Sem fases nem anotação, o teste não se reproduz e não vira relatório.
   prerequisites: [red-team-scope-authorization, terminal-shell, virtual-memory]
   related: [containers-deployment]
   explanation: |
-    Um laboratório ofensivo é uma **rede fechada que você controla por inteiro**. A peça central é a **rede host-only** (ou "internal network" no VirtualBox/libvirt): as VMs falam entre si e com o host, mas **não** alcançam a internet. Assim o seu Kali (atacante) e os alvos vulneráveis — **DVWA**, **OWASP Juice Shop**, **Metasploitable**, uma VM do **VulnHub** — ficam numa bolha. Conferir isso é um experimento: `ip a` mostra a faixa privada, e `ping 8.8.8.8` de dentro de um alvo deve **falhar**. Se alcançar a internet, a rede está errada e você conserta antes de qualquer scan.
+    Um laboratório ofensivo é uma rede fechada: as máquinas se enxergam, mas nenhuma tem rota para fora. Isso importa porque os alvos (DVWA, OWASP Juice Shop, Metasploitable, VMs do VulnHub) são vulneráveis de propósito; numa rede com saída, eles ficam expostos, e qualquer ferramenta mal apontada sai do escopo. No VirtualBox ou no libvirt, essa bolha é a **rede host-only** (ou internal network); com containers, é uma rede marcada como interna.
 
-    Alvos vulneráveis existem em dois sabores que você vai usar o currículo inteiro: **apps web** (DVWA, Juice Shop) para as falhas da Seção C, e **máquinas completas** (Metasploitable, VulnHub) para recon → exploração → escalada → relatório. Todos sobem **localmente**; nenhum exercício aponta para um host que não seja seu ou de uma plataforma que autoriza.
+    ```yaml
+    # compose.yaml do lab: os containers se veem, mas não saem
+    services:
+      atacante:
+        image: kalilinux/kali-rolling
+        command: sleep infinity
+        networks: [lab]
+      alvo:
+        image: bkimminich/juice-shop
+        networks: [lab]
+    networks:
+      lab:
+        internal: true    # sem gateway externo: nada sai para a internet
+    ```
 
-    A **metodologia** é o que dá forma ao teste. Três referências se encaixam:
-    - **PTES** descreve as fases (pré-engajamento/escopo, inteligência, modelagem de ameaça, análise de vulnerabilidade, exploração, pós-exploração, relatório);
-    - **OWASP WSTG** é o checklist por categoria para a parte web (configuração, autenticação, autorização, input);
-    - **MITRE ATT&CK** é o vocabulário das táticas e técnicas (Recon, Execution, Privilege Escalation, Lateral Movement) para **nomear** o que você fez — e, do outro lado, o que fica detectável.
+    O isolamento é uma afirmação testável, não uma suposição: de dentro de uma máquina do lab, um ping para um IP externo tem de falhar, e para o vizinho do lab tem de responder. Se o externo responde, a rede está errada, e nada mais começa até consertar.
 
-    O quarto pilar é **anotação**. Cada comando, cada resposta, cada achado vai para um registro datado (um `README.md`, um diretório por alvo, capturas). Sem isso o achado não se reproduz e o relatório da Seção F não existe. A regra prática: se não está anotado, não aconteceu.
+    A metodologia dá forma ao que acontece dentro da bolha. O **PTES** organiza o teste em fases (pré-engajamento, coleta de informação, modelagem de ameaça, análise de vulnerabilidade, exploração, pós-exploração e relatório). O **OWASP WSTG** é o checklist por categoria para a parte web. O **MITRE ATT&CK** dá nome a cada técnica, o que também diz ao defensor qual rastro procurar.
+
+    O quarto pilar é a anotação: um diretório por alvo, com cada comando, saída e hipótese datados. A armadilha é deixar para anotar depois, porque o que não foi registrado na hora não se reproduz e não entra no relatório.
   misconceptions:
     - claim: Basta usar uma VM; a rede não importa.
       correction: Uma VM em modo NAT/bridge alcança a internet e a sua LAN. Sem rede host-only, um alvo vulnerável exposto pode ser atacado por (ou atacar) outras máquinas; o isolamento é parte da segurança do lab.
@@ -168,7 +191,7 @@
       use: "Nomear cada técnica e enxergar o que fica detectável."
     - term: "Diretório de anotações datado por alvo"
       use: "Registrar comandos, saídas e achados — a base do relatório."
-    - term: "`ip a` + `ping` para checar isolamento"
+    - term: "ip a + ping para checar isolamento"
       use: "Provar que o alvo não tem saída para a internet antes de começar."
   deepDive:
     - title: Snapshots e reset do lab
@@ -186,22 +209,29 @@
   section: recon
   title: Varredura de portas e enumeração de serviços
   status: authored
-  objective: Varrer portas e identificar serviços/versões de um alvo de laboratório com nmap, e enumerar os serviços encontrados (HTTP, SMB, FTP, SSH) o suficiente para escolher o próximo passo, registrando cada comando.
-  whyItMatters: "Recon decide tudo o que vem depois: você só explora o que descobriu. Entender o mecanismo de uma varredura (handshake TCP, resposta ou silêncio de cada porta) e da detecção de versão separa quem lê a saída do nmap de quem só a copia, e é o que torna o recon reproduzível e anotável."
+  objective: Varrer as portas de um alvo de laboratório com nmap, explicar cada estado (open, closed, filtered) pelo pacote de resposta e identificar as versões dos serviços para escolher o próximo passo.
+  whyItMatters: Você só explora o que o recon descobriu. Quem entende por que uma porta aparece como filtered escolhe a próxima sonda; quem só copia a saída do nmap anda em círculos.
   prerequisites: [red-team-lab-methodology, tcp-udp-sockets, dns-ip]
   related: [http-protocol]
   explanation: |
-    Uma **varredura de portas** é um experimento de rede: para cada porta, o scanner manda um pacote e **classifica a porta pela resposta**. No `nmap -sS` (SYN scan), uma porta **aberta** responde `SYN/ACK`, uma **fechada** responde `RST`, e uma **filtrada** (firewall) fica em silêncio. É literalmente o começo do handshake TCP usado como sonda. Entender isso explica por que um scan pode ser lento (esperar timeouts de portas filtradas) e por que `open|filtered` aparece quando não dá para distinguir.
+    Uma varredura de portas classifica cada porta pela resposta ao começo de um handshake TCP. No SYN scan (`nmap -sS`, que precisa de root), o scanner manda um SYN: SYN/ACK significa **open** (algo escuta), RST significa **closed** (o host existe, mas ninguém escuta), e silêncio, ou um ICMP de destino inalcançável, significa **filtered** (um firewall descartou o pacote). Sem privilégio, o nmap usa o connect scan (`-sT`), que pede ao sistema operacional uma conexão completa. O mesmo mecanismo aparece num teste contra a própria máquina:
 
-    Achar a porta aberta é só metade. A **detecção de serviço/versão** (`nmap -sV`) abre a conexão e lê o banner/handshake do serviço para dizer **o que** roda ali (Apache 2.4.x, OpenSSH 8.x, Samba). Os **scripts** (`-sC` ou `--script`) do NSE automatizam checagens comuns. O fluxo típico num alvo de lab: um scan rápido das portas (`-p-` para todas), depois `-sV -sC` nas que abriram.
+    ```python
+    import errno, socket
+    srv = socket.create_server(("127.0.0.1", 8765))   # uma porta aberta do lab
+    for porta in (8765, 8766):                         # em 8766 ninguém escuta
+        with socket.socket() as s:
+            r = s.connect_ex(("127.0.0.1", porta))
+            print(porta, r, errno.errorcode.get(r, "OK (SYN/ACK)"))
+    # 8765 0 OK (SYN/ACK)
+    # 8766 111 ECONNREFUSED       <- o kernel recebeu um RST
+    ```
 
-    Cada serviço tem uma **enumeração** própria, e é aqui que o recon vira profundidade:
-    - **HTTP**: pegar título, tecnologias, headers, `robots.txt` — e seguir para descoberta de conteúdo (próximo tópico);
-    - **SMB**: listar compartilhamentos e sessão nula (`smbclient -L`, `enum4linux`);
-    - **FTP**: testar login anônimo e listar;
-    - **SSH**: versão e métodos de autenticação (não é para forçar bruta aqui, é para mapear).
+    ECONNREFUSED é o RST visto pela API de sockets. Uma porta filtrada não devolve nada, e o cliente espera até o timeout; é por isso que redes com firewall deixam o scan lento, e por isso o nmap às vezes só consegue dizer `open|filtered`. A opção `--reason` mostra qual resposta justificou cada estado.
 
-    O método é **predizer → rodar → observar**: você prevê quais portas um alvo tipo Metasploitable abre, roda o scan, e confronta. A disciplina de **anotar cada comando e saída** num diretório por alvo é o que transforma recon em algo que entra no relatório. Tudo isso contra IPs do seu lab host-only ou `scanme.nmap.org` (alvo que o projeto nmap autoriza).
+    Porta aberta ainda não diz o que roda ali. A **detecção de versão** (`-sV`) conversa com o serviço e compara banner e respostas com um banco de assinaturas; os scripts do NSE (`-sC`) fazem checagens comuns. A sequência típica no lab é descobrir todas as portas (`-p-`) e só então aprofundar nas abertas, enumerando cada serviço com a ferramenta dele (SMB, FTP, HTTP).
+
+    A armadilha é confundir mais barulho com mais informação: timing agressivo em rede instável produz portas perdidas e falsos filtered. Tudo isso só contra IPs do seu lab ou alvos que autorizam varredura.
   misconceptions:
     - claim: Uma porta fechada e uma porta filtrada são a mesma coisa.
       correction: Fechada responde RST (o host existe, nada escuta); filtrada fica em silêncio (um firewall descartou o pacote). A diferença muda a conclusão sobre o alvo.
@@ -246,15 +276,15 @@
     - A enumeração de um serviço e a justificativa do próximo passo escolhido.
   firstAction: "Rode `nmap -sV scanme.nmap.org` (alvo autorizado pelo projeto nmap) e anote o serviço e a versão que o -sV reporta na porta 22."
   kit:
-    - term: "`nmap -p- <alvo>`"
+    - term: "nmap -p- <alvo>"
       use: "Descobrir rápido todas as portas abertas antes de aprofundar."
-    - term: "`nmap -sV -sC -p<portas>`"
+    - term: "nmap -sV -sC -p<portas>"
       use: "Identificar serviço, versão e rodar scripts comuns nas portas abertas."
     - term: "Estados open / closed / filtered"
       use: "Ler a saída do nmap pelo pacote de resposta, não por adivinhação."
-    - term: "`smbclient -L` / `enum4linux` / login FTP anônimo"
+    - term: "smbclient -L / enum4linux / login FTP anônimo"
       use: "Enumerar SMB e FTP depois de achar a porta."
-    - term: "`--reason` e `-Pn`"
+    - term: "--reason e -Pn"
       use: "Ver por que o nmap classificou cada porta e não pular hosts que não respondem a ping."
     - term: "Diretório de anotação por alvo"
       use: "Guardar cada comando e saída para o relatório e a reprodução."
@@ -274,18 +304,28 @@
   section: recon
   title: Descoberta de conteúdo e tecnologias web
   status: authored
-  objective: Enumerar diretórios, arquivos e parâmetros ocultos de um app web de laboratório e identificar suas tecnologias, usando wordlists e ferramentas de fuzzing (ffuf/gobuster), entendendo o que cada código de status revela.
-  whyItMatters: "Boa parte da superfície de ataque web não está linkada na página: endpoints de admin, backups, APIs, arquivos de configuração. A descoberta de conteúdo é o recon da camada web, e ler os códigos de status corretamente é o que separa achar um painel escondido de só gerar ruído."
+  objective: Enumerar caminhos e parâmetros não linkados de um app web de laboratório com ffuf ou gobuster, lendo corretamente cada status e identificando a stack pelos headers.
+  whyItMatters: Painéis de admin, backups e endpoints de API raramente aparecem nos links da página. Ler bem os status é o que separa achar um caminho escondido de gerar uma lista de ruído.
   prerequisites: [recon-port-service-scanning, http-protocol]
   related: [filesystem-permissions]
   explanation: |
-    **Descoberta de conteúdo** é força bruta de caminhos: você tem uma **wordlist** de nomes prováveis (`admin`, `backup`, `config.php`, `.git`) e pede cada um ao servidor, classificando pela **resposta HTTP**. `ffuf -w lista -u http://alvo/FUZZ` troca `FUZZ` por cada palavra. A leitura é o ponto: **200** existe e respondeu, **301/302** redireciona (muitas vezes um diretório que quer a barra no fim), **403** existe mas é proibido (revela que o caminho existe!), **404** não existe. É por isso que um 403 é um achado: o servidor confirmou um recurso que não quer te mostrar.
+    Descoberta de conteúdo é força bruta de caminhos: uma **wordlist** de nomes prováveis (`admin`, `backup.zip`, `.git/`, `api/v1`) é pedida ao servidor, uma palavra por vez, e cada resposta é classificada. O valor está na leitura, porque o servidor responde de forma diferente para o que existe e para o que não existe. Contra um servidor de teste em 127.0.0.1:
 
-    O cuidado de mecanismo é o **falso positivo**: alguns apps respondem 200 para tudo (páginas "soft 404"). A defesa do testador é **calibrar** — filtrar por tamanho/linhas/palavras (`-fs`, `-fw`) ou medir a resposta de um caminho garantidamente inexistente e filtrar tudo igual a ela. Sem calibrar, a lista de "achados" é lixo.
+    ```bash
+    $ for p in "" admin admin/ backup.zip; do
+    >   curl -s -o /dev/null -w '%{http_code} %{size_download}B %{url_effective}\n' "http://127.0.0.1:8765/$p"
+    > done
+    200 14B http://127.0.0.1:8765/
+    301 0B http://127.0.0.1:8765/admin
+    403 9B http://127.0.0.1:8765/admin/
+    404 9B http://127.0.0.1:8765/backup.zip
+    ```
 
-    **Fingerprint de tecnologia** é o outro eixo: headers (`Server`, `X-Powered-By`), cookies (`PHPSESSID`, `JSESSIONID`), caminhos (`/wp-content` = WordPress), e erros revelam a stack. Saber que é PHP/WordPress muda as próximas wordlists e as falhas prováveis.
+    O 301 em `/admin` é o servidor pedindo a barra final, sinal clássico de diretório. O 403 em `/admin/` é o achado: o servidor confirmou que o recurso existe e só não quer mostrá-lo. O 404 diz que não existe. Ferramentas como `ffuf -w lista -u http://127.0.0.1:PORTA/FUZZ` fazem esse laço com milhares de palavras.
 
-    O método é o mesmo: **predizer** quais caminhos um app PHP tipo DVWA provavelmente expõe, **rodar** o fuzzing calibrado, **observar** os status e separar sinal de ruído. Também vale enumerar **parâmetros** ocultos (`ffuf` em `?FUZZ=valor`) — a porta de entrada de muitas falhas da Seção C. Tudo contra o seu app local ou um alvo autorizado da plataforma; fuzzing contra terceiros sem autorização é abuso.
+    A armadilha é o **soft 404**: muitos apps devolvem 200 com uma página genérica para qualquer caminho, e sem calibrar todo palpite vira "achado". O testador pede antes um caminho que certamente não existe, anota tamanho e número de palavras da resposta e filtra tudo igual (`-fs`, `-fw`). Repare que, no exemplo, 403 e 404 têm o mesmo tamanho: só o status os distingue.
+
+    O outro eixo é o **fingerprint** da stack. Headers (`Server`, `X-Powered-By`), nomes de cookie (`PHPSESSID`, `JSESSIONID`) e caminhos (`/wp-content/`) revelam a tecnologia, e a tecnologia escolhe a próxima wordlist. O mesmo laço vale para parâmetros (`?FUZZ=1`), que costumam ser a porta de entrada das falhas da seção web. Fuzzing só contra o seu app ou alvos que autorizam: é tráfego intenso, e contra terceiros é abuso.
   misconceptions:
     - claim: 404 e 403 dizem a mesma coisa (não achei).
       correction: 404 é "não existe"; 403 é "existe mas é proibido" — um achado, porque confirma o recurso. Vale investigar todo 403.
@@ -330,15 +370,15 @@
     - A identificação da tecnologia do alvo com as evidências (headers/cookies).
   firstAction: "Pegue o tamanho (em bytes) da resposta de `http://127.0.0.1:PORTA/caminho-que-nao-existe-xyz` para usar como filtro de falso positivo no fuzzing."
   kit:
-    - term: "`ffuf -w lista -u http://alvo/FUZZ`"
+    - term: "ffuf -w lista -u http://alvo/FUZZ"
       use: "Fazer força bruta de caminhos trocando FUZZ por cada palavra da wordlist."
-    - term: "Filtros `-fs`/`-fw`/`-fc`"
+    - term: "Filtros -fs/-fw/-fc"
       use: "Esconder falsos positivos calibrando por tamanho, palavras ou status."
     - term: "Leitura de status (200/301/403/404)"
       use: "Separar o que existe, o que redireciona e o que é proibido do que não existe."
     - term: "Fingerprint por headers e cookies"
       use: "Identificar a stack (Server, X-Powered-By, PHPSESSID) e ajustar o ataque."
-    - term: "Fuzzing de parâmetros (`?FUZZ=valor`)"
+    - term: "Fuzzing de parâmetros (?FUZZ=valor)"
       use: "Achar parâmetros ocultos que são entrada para outras falhas."
     - term: "Wordlists dirigidas pela tecnologia"
       use: "Usar listas de WordPress/PHP/Java conforme o fingerprint, não uma lista genérica."
@@ -358,21 +398,30 @@
   section: web
   title: Controle de acesso quebrado, IDOR e BOLA
   status: authored
-  objective: Encontrar, explorar e corrigir um Insecure Direct Object Reference num app próprio em 127.0.0.1, provando a correção com um teste de matriz de acesso que distingue 404 de 403.
-  whyItMatters: Controle de acesso quebrado é a classe de falha nº 1 do OWASP. O mecanismo é banal — a aplicação pega um id vindo do cliente e devolve o objeto sem perguntar de quem ele é — e aparece em quase todo CRUD. Entender IDOR pelo lado de quem ataca é o que faz o lado de quem escreve nunca mais esquecer o `AND owner_id = ?`.
+  objective: Encontrar, explorar e corrigir um IDOR num app próprio em 127.0.0.1, provando a correção com uma matriz de acesso em que objeto alheio e objeto inexistente dão o mesmo 404.
+  whyItMatters: Controle de acesso quebrado é a categoria nº 1 do OWASP Top 10 e aparece em quase todo CRUD. Ver a nota de outra pessoa voltar com 200 é o que faz o `AND owner_id = ?` virar reflexo.
   prerequisites: [authorization, red-team-scope-authorization, http-protocol]
   related: [input-validation, joins-aggregation]
   explanation: |
-    **IDOR** (Insecure Direct Object Reference) acontece quando a aplicação usa um valor controlado pelo cliente — tipicamente um id numérico — para buscar um objeto **sem checar se aquele objeto pertence ao usuário autenticado**. `GET /notes/1` autentica você (sabe que você está logado) mas não **autoriza** (não pergunta se a nota 1 é sua). Trocar `1` por `2` devolve a nota de outra pessoa. Em APIs, a mesma falha no nível de objeto chama-se **BOLA** (Broken Object Level Authorization), o item nº 1 do OWASP API Security Top 10.
+    IDOR (**Insecure Direct Object Reference**) acontece quando a aplicação usa um identificador vindo do cliente para buscar um objeto e não pergunta de quem ele é. A rota `GET /notes/1` autentica (sabe que quem pede é o bob), mas não autoriza (não confere se a nota 1 é do bob). Em APIs, a mesma falha se chama **BOLA** e é o item API1:2023 do OWASP API Security Top 10. A correção mora na consulta:
 
-    O procedimento de teste (WSTG-ATHZ-04) é mecânico e cabe num lab com **dois usuários sintéticos**:
-    - **mapeie** toda requisição que carrega um identificador de objeto (`id`, `invoice`, `file`, `user`);
-    - logado como o usuário A, **troque** o identificador pelo de um objeto do usuário B;
-    - **observe** a resposta: se o objeto de B volta, o controle de acesso está quebrado.
+    ```python
+    sessao = "bob"   # usuário autenticado; a nota 1 é da alice
+    db.execute("SELECT body FROM notes WHERE id = ?", (1,)).fetchone()
+    # ('nota da alice',)                   <- vulnerável
+    db.execute("SELECT body FROM notes WHERE id = ? AND owner_id = ?",
+               (1, sessao)).fetchone()
+    # None                                 <- corrigido
+    db.execute("SELECT body FROM notes WHERE id = ? AND owner_id = ?",
+               (9999, sessao)).fetchone()
+    # None                                 <- inexistente: mesma resposta
+    ```
 
-    A correção move a autorização para **dentro da consulta**, onde o dado vive: em vez de `WHERE id = ?`, use `WHERE id = ? AND owner_id = ?` com o id do usuário da sessão. Assim o banco só devolve a linha se ela for daquele dono.
+    Com o dono dentro do `WHERE`, o banco só devolve a linha se ela pertencer à sessão, sem depender de alguém lembrar de um `if` em cada rota.
 
-    Um detalhe de mecanismo importa: a resposta para "nota de outro" deve ser **idêntica** à de "nota que não existe". Se nota alheia desse `403 Forbidden` e nota inexistente desse `404 Not Found`, o `403` **confirmaria a existência** do objeto — um vazamento por diferença de resposta (enumeração). É a mesma razão da regra da própria v1 do StudySite: um não-membro de um grupo recebe **404, não 403**, para a existência do grupo não ser revelada. No lab, isso vira um teste: nota alheia e nota inexistente têm de dar exatamente o mesmo 404.
+    A detecção é mecânica e cabe num lab com dois usuários sintéticos: mapeie toda requisição que carrega um identificador (`id`, `invoice`, `file`), troque-o pelo de um objeto do outro usuário e observe se ele volta. O procedimento está no WSTG (ATHZ-04), e uma **matriz de acesso** (usuário × objeto, com o status esperado em cada célula) vira um teste automatizado.
+
+    A armadilha é a resposta revelar o que a consulta esconde. Se objeto alheio der 403 e objeto inexistente der 404, o 403 confirma que o id existe e permite enumerar. Por isso os dois casos devolvem o mesmo 404, com o mesmo corpo. Trocar ids sequenciais por UUID também não corrige nada: só dificulta adivinhar, e um id vazado em outro lugar continua aceito.
   misconceptions:
     - claim: Se o usuário está logado, a rota /notes/{id} está protegida.
       correction: Login é autenticação; devolver a nota certa exige autorização por objeto. Sem o AND owner_id = ?, qualquer logado lê qualquer nota.
@@ -448,23 +497,31 @@
   section: web
   title: Ataques a autenticação em laboratório
   status: authored
-  objective: Rodar enumeração de usuário, força bruta e credential stuffing contra um app de login próprio em 127.0.0.1 com credenciais sintéticas, e então implementar lockout e rate limit e provar que o ataque passa a falhar.
-  whyItMatters: Senha continua sendo a porta da frente da maioria dos sistemas. Ver uma lista pequena e sintética quebrar um login sem defesa, e depois ver lockout e rate limit fecharem a porta, ensina ao mesmo tempo o ataque (T1110) e a defesa, e por que respostas de erro e tempo precisam ser constantes.
+  objective: Rodar enumeração de usuário e força bruta com credenciais sintéticas contra um login próprio em 127.0.0.1, depois implementar resposta constante, lockout e rate limit e provar que o ataque passa a falhar.
+  whyItMatters: Senha ainda é a porta da frente da maioria dos sistemas. Ver uma lista pequena quebrar um login sem defesa, e depois ver as defesas fecharem a porta, mostra por que mensagem, status e tempo precisam ser iguais em todo erro de login.
   prerequisites: [authentication-sessions, red-team-scope-authorization]
   related: [input-validation, http-protocol]
   explanation: |
-    Autenticação por senha falha por dois caminhos independentes: o atacante **adivinha** a senha, ou o app **vaza** qual palpite chegou perto. Os ataques de adivinhação (MITRE **T1110**) têm variações:
-    - **força bruta / password guessing**: muitas senhas contra **uma** conta;
-    - **password spraying**: uma senha comum contra **muitas** contas (foge do lockout por conta);
-    - **credential stuffing**: pares usuário:senha reaproveitados de outro serviço.
+    Login por senha falha por dois caminhos independentes: o atacante adivinha a senha, ou o próprio app vaza qual palpite chegou perto. O vazamento mais comum é a **enumeração de usuário**: se "usuário não existe" e "senha errada" diferem na mensagem, no status ou no tempo, o atacante descobre primeiro quais contas existem e só gasta palpites nelas. O tempo é o vazamento mais fácil de esquecer, porque o código ingênuo retorna antes de calcular o hash:
 
-    O vazamento que acelera tudo é a **enumeração de usuário**: se "usuário inexistente" e "senha errada" devolvem mensagens, códigos de status ou **tempos de resposta** diferentes, o atacante primeiro descobre quais contas existem e só então gasta palpites nelas. Por isso a defesa começa com **resposta genérica e tempo constante**: a mesma mensagem e o mesmo custo para usuário inexistente e para senha errada (no lab, isso significa calcular um hash mesmo quando o usuário não existe).
+    ```python
+    def login_ingenuo(user, senha):
+        if user not in USERS:
+            return "usuário não existe"            # 0.0 ms: nem calcula o hash
+        salt, h = USERS[user]
+        return "ok" if hmac.compare_digest(kdf(senha, salt), h) else "senha errada"  # 24.9 ms
 
-    Contra a adivinhação, duas defesas com mecanismos distintos:
-    - **lockout por conta**: conta falhas por usuário e bloqueia após N tentativas numa janela. Fecha a força bruta, mas um atacante pode **abusar** disso para trancar contas legítimas (DoS), e o spraying escapa porque dá poucas tentativas por conta;
-    - **rate limit**: limita tentativas por origem/tempo. Fecha a automação rápida, mas o atacante distribui a origem (muitos IPs) para escapar, e contar por IP falha atrás de NAT/proxy.
+    def login_constante(user, senha):
+        salt, h = USERS.get(user, DUMMY)           # calcula o hash mesmo sem usuário
+        ok = hmac.compare_digest(kdf(senha, salt), h) and user in USERS
+        return "ok" if ok else "usuário ou senha inválidos"   # ~25 ms nos dois casos
+    ```
 
-    É por isso que o OWASP recomenda contar falhas **por conta**, não só por IP, usar lockout com janela e duração equilibradas (ou backoff exponencial), permitir recuperação por reset para não virar DoS, e empilhar MFA e checagem de senha vazada. No lab, você monta um app sem nenhuma dessas defesas, roda um script com uma **lista pequena e sintética** (montada à mão, nunca de um vazamento real) e mede quantas senhas ele descobre; depois adiciona lockout e rate limit e mostra o mesmo script falhando com `429`/bloqueio. Tudo contra `127.0.0.1` e contas que você mesmo criou.
+    Os tempos nos comentários foram medidos num script local com scrypt (n=16384): no ingênuo, os 0,0 ms denunciam o usuário inexistente.
+
+    As tentativas em si (técnica **T1110** do MITRE ATT&CK) têm três formas: força bruta (muitas senhas numa conta), password spraying (uma senha comum em muitas contas) e credential stuffing (pares reaproveitados de outro serviço). Cada defesa fecha uma e deixa outra aberta. O **lockout** por conta para a força bruta, mas o spraying passa por baixo, e um atacante pode usá-lo para trancar contas legítimas. O **rate limit** por origem freia a automação rápida, mas o atacante distribui IPs, e usuários atrás do mesmo NAT pagam a conta.
+
+    Por isso a recomendação do OWASP é empilhar: contar falhas por conta, e não só por IP, bloquear com janela e duração equilibradas (ou backoff), oferecer recuperação por reset para o lockout não virar DoS, e somar MFA e checagem de senha vazada. A armadilha é tratar uma defesa isolada como solução.
   misconceptions:
     - claim: "Mensagens de erro distintas ('usuário não existe' vs 'senha errada') são mais amigáveis e inofensivas."
       correction: Elas permitem enumeração de usuário; a resposta e o tempo devem ser iguais para os dois casos.
@@ -540,18 +597,30 @@
   section: web
   title: Injeção de SQL
   status: authored
-  objective: Encontrar e explorar uma injeção de SQL num app próprio em 127.0.0.1 (extrair dados que a tela não deveria mostrar) e então corrigir com prepared statements, provando a correção com um teste.
-  whyItMatters: "SQLi continua entre as falhas mais graves porque mistura dado e código: uma entrada vira parte da consulta. Ver uma aspa simples quebrar a query e depois um prepared statement fechar a classe inteira é a lição que faz você nunca mais concatenar SQL."
+  objective: Explorar uma injeção de SQL num app próprio em 127.0.0.1, extraindo dados que a tela não deveria mostrar, e corrigi-la com consulta parametrizada provada por teste.
+  whyItMatters: Uma entrada que vira parte da consulta pode ler, alterar ou apagar o banco inteiro. Ver uma aspa mudar a query e um placeholder fechar a classe toda é o que acaba com a concatenação de SQL.
   prerequisites: [red-team-lab-methodology, joins-aggregation, input-validation]
   related: [broken-access-control-idor, relational-modeling-constraints]
   explanation: |
-    **Injeção de SQL** acontece quando a aplicação monta a consulta **concatenando** a entrada do usuário no texto SQL. Se o login faz `"SELECT * FROM users WHERE name = '" + nome + "'"`, então um `nome` igual a `' OR '1'='1` transforma a condição em sempre-verdadeira. A causa raiz é **confusão entre dado e código**: para o banco, aquela string virou parte da *sintaxe*, não um valor.
+    Injeção de SQL acontece quando a aplicação monta a consulta concatenando a entrada do usuário no texto SQL. A causa raiz é a **confusão entre dado e código**: o banco recebe uma única string e não tem como saber que um trecho dela era para ser só um valor. Com SQLite em memória e dois usuários sintéticos:
 
-    A **detecção** é um experimento: injetar uma aspa simples (`'`) e observar. Um erro de SQL, um comportamento diferente (login sem senha) ou uma mudança de tempo revelam que a entrada alcança a query. A partir daí há famílias de exploração: **in-band** (ex.: `UNION SELECT` para trazer colunas de outra tabela na própria resposta), **blind booleano** (a página muda conforme a condição é verdadeira ou falsa) e **time-based** (a resposta demora quando a condição é verdadeira, via `SLEEP`). Todas provam a mesma coisa: você controla a consulta.
+    ```python
+    nome = "' OR '1'='1"     # digitado no campo "usuário"
 
-    A **correção** não é escapar aspas (frágil) nem esconder erros — é usar **prepared statements / consultas parametrizadas**: o SQL é enviado com *placeholders* (`WHERE name = ?`) e os valores vão **separados**. O banco compila a estrutura antes de ver o dado, então nenhuma entrada consegue virar sintaxe. É a mesma lição de mecanismo do IDOR (a autorização e a parametrização vivem na consulta), aplicada ao parsing.
+    sql = "SELECT email FROM users WHERE name = '" + nome + "'"
+    # SELECT email FROM users WHERE name = '' OR '1'='1'
+    db.execute(sql).fetchall()
+    # [('alice@example.com',), ('bob@example.com',)]   <- vulnerável: todos os e-mails
 
-    No lab você sobe um app com uma query concatenada **de propósito**, extrai dados com `' OR '1'='1` e com um `UNION SELECT`, e então troca por `?`/parâmetros e vê a injeção virar um login que simplesmente falha. Um teste automatizado trava a correção. Só contra o seu app local ou labs autorizados (PortSwigger, DVWA).
+    db.execute("SELECT email FROM users WHERE name = ?", (nome,)).fetchall()
+    # []                                               <- corrigido: ninguém tem esse nome
+    ```
+
+    A aspa da entrada fechou a string do programador, e o resto virou uma condição sempre verdadeira. Na versão corrigida, a **consulta parametrizada** (prepared statement) envia a estrutura com o placeholder `?` e o valor por um canal separado; o banco analisa o SQL antes de ver o dado, então nenhuma entrada vira sintaxe.
+
+    Detectar é um experimento: mandar uma aspa simples e observar erro de SQL, mudança de comportamento ou de tempo. Daí saem as famílias de exploração: in-band (o dado extra vem na própria resposta, por exemplo com `UNION SELECT`), blind booleana (a página muda conforme a condição) e time-based (a resposta atrasa quando a condição é verdadeira). Todas provam a mesma coisa: a entrada controla a consulta.
+
+    A armadilha é corrigir o sintoma. Escapar aspas na mão erra casos (campos numéricos, codificações) e esconder mensagens de erro só troca in-band por blind. ORM não é imunidade: SQL cru, `LIKE` montado na mão e `ORDER BY` com nome de coluna vindo do cliente continuam concatenando. Placeholders não servem para identificadores; ali a defesa é uma allowlist de colunas. E um usuário de banco com privilégio mínimo limita o estrago se algo escapar.
   misconceptions:
     - claim: Escapar aspas na entrada resolve a SQL injection.
       correction: Escape manual erra casos (codificações, campos numéricos, comentários) e some com um refactor. A parametrização separa dado de código estruturalmente.
@@ -597,13 +666,13 @@
     - O diff da correção para prepared statements e a saída do teste antes/depois.
   firstAction: "No app do sqli-lab, mande `'` (uma aspa simples) no campo de login e veja se aparece um erro de SQL ou mudança de comportamento."
   kit:
-    - term: "Prepared statement / consulta parametrizada (`WHERE x = ?`)"
+    - term: "Prepared statement / consulta parametrizada (WHERE x = ?)"
       use: "Separar dado de código: o banco compila a estrutura antes de ver o valor."
-    - term: "Payload de teste `'` e `' OR '1'='1`"
+    - term: "Payload de teste ' e ' OR '1'='1"
       use: "Detectar rápido se a entrada alcança a consulta e muda a lógica."
-    - term: "`UNION SELECT`"
+    - term: "UNION SELECT"
       use: "Trazer colunas de outras tabelas na própria resposta (SQLi in-band)."
-    - term: "Blind booleano e time-based (`SLEEP`)"
+    - term: "Blind booleano e time-based (SLEEP)"
       use: "Provar a injeção quando não há mensagem de erro nem dado refletido."
     - term: "Teste automatizado da correção"
       use: "Travar que a entrada maliciosa deixa de funcionar após o patch."
@@ -625,21 +694,33 @@
   section: web
   title: Cross-Site Scripting (XSS)
   status: authored
-  objective: Reproduzir XSS refletido, armazenado e DOM num app próprio em 127.0.0.1, demonstrar o impacto (roubo de sessão em dado sintético) e corrigir com escape por contexto + CSP.
-  whyItMatters: XSS executa código do atacante no navegador da vítima, com a sessão dela. É a falha web mais difundida, e entender os três tipos e os contextos de saída é o que faz a defesa (escape certo por lugar) deixar de ser achismo.
+  objective: Reproduzir XSS refletido, armazenado e DOM num app próprio em 127.0.0.1, demonstrar o impacto com uma sessão de teste e corrigir com escape por contexto e CSP.
+  whyItMatters: XSS roda código do atacante no navegador da vítima, com a origem e a sessão dela. Sem entender contexto de saída, a defesa vira uma blocklist de `<script>`, que cai no primeiro vetor alternativo.
   prerequisites: [red-team-lab-methodology, http-protocol, input-validation]
   related: [csrf, javascript-browser]
   explanation: |
-    **XSS** é injeção do lado do cliente: uma entrada do atacante é devolvida numa página **sem o escape adequado** e o navegador a interpreta como **HTML/JavaScript**. O mecanismo é o mesmo da SQLi (dado vira código), só que o interpretador agora é o navegador da vítima, e o código roda **com a origem e a sessão dela**.
+    XSS é injeção do lado do cliente: um dado do atacante volta numa página sem o escape adequado e o navegador o interpreta como HTML ou JavaScript. O mecanismo é o da SQLi, só que o interpretador agora é o navegador, e o código roda com a origem e a sessão de quem abriu a página. Um termo de busca inofensivo mostra a diferença, e o segundo par mostra por que o escape depende do **contexto de saída**:
 
-    Há três tipos pelo **caminho** do payload:
-    - **Refletido**: o payload vai num parâmetro da requisição e volta na resposta imediata (ex.: uma busca que ecoa o termo). Requer entregar o link à vítima.
-    - **Armazenado**: o payload é **salvo** (comentário, perfil) e executa para todo mundo que abre a página. O mais perigoso.
-    - **DOM-based**: o payload nunca passa pelo servidor; um JavaScript do próprio app pega algo da URL (`location.hash`) e o joga no DOM com `innerHTML`. A falha está no cliente.
+    ```python
+    from html import escape
+    termo = "<b>oi</b>"
+    print(f"<p>Resultados para {termo}</p>")
+    # <p>Resultados para <b>oi</b></p>                <- vira HTML
+    print(f"<p>Resultados para {escape(termo)}</p>")
+    # <p>Resultados para &lt;b&gt;oi&lt;/b&gt;</p>    <- vira texto
 
-    O que muda a defesa é o **contexto de saída**: o mesmo dado precisa de escape diferente dentro de HTML, de um atributo, de uma URL ou de um bloco `<script>`. Escapar para HTML mas injetar num atributo `onmouseover` não protege. Por isso a regra é **escape por contexto** (as libs de template fazem isso) e, como segunda camada, uma **Content-Security-Policy** que proíbe script inline e de origens não autorizadas, mais `HttpOnly` nos cookies para o JS não ler a sessão.
+    attr = '" data-injetado="1'
+    print(f'<input value="{escape(attr, quote=False)}">')
+    # <input value="" data-injetado="1">              <- escape sem aspas: atributo novo
+    print(f'<input value="{escape(attr)}">')
+    # <input value="&quot; data-injetado=&quot;1">
+    ```
 
-    No lab você sobe um app com uma busca que reflete sem escape e um campo que armazena sem escape, prova o impacto fazendo um payload sintético ler `document.cookie` (de uma sessão de teste sua), e depois aplica escape por contexto + CSP e vê o mesmo payload virar texto inerte. Só no seu app ou em labs autorizados (PortSwigger, DVWA, Juice Shop).
+    Dentro de um atributo, a aspa é o caractere que importa: um escape pensado só para `<` e `>` deixa o dado fechar o atributo e criar outro, inclusive um handler de evento. URL e bloco `<script>` têm regras próprias. Por isso a defesa principal é escape na saída, por contexto, de preferência automático (templates com auto-escape), e não filtro na entrada.
+
+    Os três tipos diferem pelo caminho do payload. No **refletido**, ele vai num parâmetro e volta na resposta imediata. No **armazenado**, fica salvo (comentário, perfil) e executa para todo mundo que abrir a página. No **DOM-based**, nem passa pelo servidor: um script do próprio app lê algo como `location.hash` e o grava no DOM com `innerHTML`, então a correção é no JavaScript do cliente.
+
+    A segunda camada é a **Content-Security-Policy**, que proíbe script inline e origens não autorizadas, mais `HttpOnly` no cookie de sessão. A armadilha: `HttpOnly` impede o script de ler o cookie, mas não de agir como a vítima com requisições autenticadas. Ele reduz o impacto; quem fecha a falha é o escape.
   misconceptions:
     - claim: Validar a entrada (bloquear `<script>`) resolve o XSS.
       correction: Há dezenas de vetores (atributos, eventos, svg, javascript:) além de `<script>`. A defesa é escape na SAÍDA por contexto, não blocklist na entrada.
@@ -692,7 +773,7 @@
       use: "Impedir o JS de ler a sessão e reduzir o impacto de um XSS."
     - term: "Os três tipos (refletido, armazenado, DOM)"
       use: "Classificar o payload pelo caminho e saber onde está a correção."
-    - term: "`<img src=x onerror=...>` e afins"
+    - term: "<img src=x onerror=...> e afins"
       use: "Lembrar que o vetor vai muito além de `<script>` — por isso blocklist falha."
     - term: "Framework de template com auto-escape"
       use: "Escapar por contexto por padrão, em vez de lembrar em cada ponto."
@@ -712,23 +793,33 @@
   section: web
   title: Cross-Site Request Forgery (CSRF)
   status: authored
-  objective: Reproduzir um CSRF contra um app próprio em 127.0.0.1 (forçar uma ação de mudança de estado usando a sessão da vítima) e corrigir com token anti-CSRF e cookies SameSite, provando que o ataque passa a falhar.
-  whyItMatters: "CSRF abusa de uma suposição ingênua: \"se veio com o cookie certo, foi o usuário que quis\". Entender que o navegador anexa o cookie em qualquer requisição à origem — inclusive uma disparada por outro site — é o que explica por que a defesa precisa de um segredo que o atacante não tem."
+  objective: Reproduzir um CSRF contra um app próprio em 127.0.0.1, forçando uma mudança de estado com a sessão da vítima, e corrigir com token anti-CSRF e cookie SameSite, provando que o ataque passa a falhar.
+  whyItMatters: CSRF explora a suposição de que "se veio com o cookie certo, foi o usuário que quis". Sem um segredo que o outro site não consegue ler, qualquer página aberta numa aba ao lado pode trocar o e-mail ou apagar dados da vítima.
   prerequisites: [cross-site-scripting, authentication-sessions]
   related: [http-protocol]
   explanation: |
-    **CSRF** engana o navegador da vítima para disparar uma requisição de **mudança de estado** (trocar e-mail, transferir, apagar) para um site onde ela está logada. O mecanismo é o **envio automático de cookies**: quando um `<form>` ou `<img>` de um site malicioso aponta para `banco.com/transferir`, o navegador **anexa o cookie de sessão de banco.com** por padrão. O servidor vê um cookie válido e executa — sem saber que a requisição nasceu em outra aba.
+    CSRF faz o navegador da vítima disparar uma requisição de mudança de estado (trocar e-mail, apagar, transferir) para um site onde ela está logada. O mecanismo é o **envio automático de cookies**: o navegador anexa o cookie de sessão às requisições para aquele site mesmo quando quem as iniciou foi outra página. Uma página em `http://localhost:9000` com um formulário que se submete sozinho produz isto contra o app em `127.0.0.1:8000`:
 
-    Três condições fazem o CSRF existir: a ação depende só do **cookie** (sem segredo adicional), os **parâmetros** são previsíveis, e não há um token que só a página legítima conhece. Repare que CSRF **não precisa ler** a resposta (a same-origin policy impede isso); basta **disparar** a ação.
+    ```http
+    POST /conta/email HTTP/1.1
+    Host: 127.0.0.1:8000
+    Origin: http://localhost:9000
+    Cookie: sessao=c2Vzc2FvLWxhYg
+    Content-Type: application/x-www-form-urlencoded
 
-    A defesa principal é o **token anti-CSRF (synchronizer token)**: o servidor embute um valor aleatório e imprevisível no formulário legítimo e exige que ele volte na requisição. O site atacante não consegue ler esse token (same-origin policy), então não consegue forjá-lo. A segunda camada é o cookie **`SameSite=Lax/Strict`**, que faz o navegador **não enviar** o cookie em requisições cross-site de mudança de estado — fechando o mecanismo na raiz. É exatamente a configuração da própria v1 do StudySite (`csrf.spa()` + `SameSite=Lax`).
+    email=atacante%40example.com
+    ```
 
-    No lab você sobe um app com uma ação POST protegida só por cookie, monta uma página atacante local que dispara a ação (um form auto-submit), vê a ação acontecer com a sua sessão de teste, e então adiciona token + SameSite e vê o mesmo ataque falhar. Tudo em 127.0.0.1 com contas sintéticas.
+    O servidor vê um cookie válido e executa. O atacante não lê a resposta (a same-origin policy impede), mas não precisa: basta a ação acontecer. Três condições tornam a ação forjável: ela depende só do cookie, os parâmetros são previsíveis e não há nenhum segredo que só a página legítima conheça.
+
+    A defesa principal é o **token anti-CSRF** (synchronizer token): um valor aleatório por sessão, embutido no formulário legítimo e conferido pelo servidor. A página atacante não consegue lê-lo, então não consegue incluí-lo. A segunda camada é o atributo **SameSite** do cookie: com `SameSite=Lax` ou `Strict`, o navegador não anexa o cookie a um POST vindo de outro site, e a requisição acima chega sem `Cookie:`. Conferir o header `Origin` no servidor é uma terceira checagem barata.
+
+    Duas armadilhas de mecanismo. SameSite fala de site, não de origem: `127.0.0.1:8000` e `127.0.0.1:9000` são o mesmo site, então a página atacante do lab precisa de outro host (como `localhost`) para o teste valer. E os navegadores não concordam sobre cookies sem o atributo (o Chrome os trata como Lax, outros não necessariamente), então declare `SameSite` explicitamente. POST no lugar de GET e HTTPS não são defesa: um formulário faz POST cross-site, e o cookie viaja igual dentro do TLS.
   misconceptions:
     - claim: Usar POST em vez de GET já protege contra CSRF.
       correction: Um form auto-submetido faz POST cross-site com o cookie anexado. POST ajuda contra casos triviais, mas não é defesa; o token é.
     - claim: Checar o header Referer resolve CSRF.
-      correction: Referer pode faltar ou ser manipulado em certos contextos; é defesa frágil. Token imprevisível + SameSite são a defesa robusta.
+      correction: O Referer pode faltar (Referrer-Policy, proxies, extensões de privacidade) e a comparação costuma ter brechas; é defesa frágil. Token imprevisível + SameSite são a defesa robusta.
     - claim: Se o site tem HTTPS, está protegido contra CSRF.
       correction: HTTPS protege o transporte, não a origem da requisição. O cookie é anexado igual; CSRF independe de HTTPS.
   resources:
@@ -741,7 +832,7 @@
     prediction: Preveja se uma página local, aberta com você logado no app, consegue disparar a ação POST sem conhecer nenhum token.
     steps:
       - Logue no app vulnerável (sessão por cookie) numa aba.
-      - Abra uma página HTML local com um `<form>` que faz auto-submit para a ação de mudança de estado.
+      - "Sirva, de outro site (por exemplo `http://localhost:9000`; outra porta em 127.0.0.1 conta como o mesmo site), uma página HTML com um `<form>` que faz auto-submit para a ação de mudança de estado."
       - Observe se a ação aconteceu (estado mudou) apesar de a página ser de "outra origem".
     checks:
       - A ação de mudança de estado ocorreu só com o cookie, sem token.
@@ -751,7 +842,7 @@
     steps:
       - Adicione um token anti-CSRF imprevisível no formulário legítimo e exija-o no servidor.
       - Repita a página atacante e veja a ação ser recusada (sem token válido).
-      - Marque o cookie como `SameSite=Lax` e observe que ele deixa de ser enviado no ataque.
+      - Marque o cookie como `SameSite=Lax`, repita o ataque a partir de `http://localhost:9000` e observe nas ferramentas do navegador que o cookie deixa de ser enviado.
     observe:
       - Por que o site atacante não consegue obter o token (same-origin policy).
       - Como SameSite corta o envio do cookie cross-site na raiz.
@@ -766,11 +857,11 @@
   evidencePrompts:
     - A página atacante e a prova de que a ação ocorreu sem token.
     - O diff da correção (token + SameSite) e o ataque falhando depois.
-  firstAction: "Monte um `csrf.html` local com `<form action=\"http://127.0.0.1:PORTA/acao\" method=POST>` e um submit automático, e abra com você logado."
+  firstAction: Sirva em `http://localhost:9000` (outro site em relação a 127.0.0.1) um `csrf.html` com `<form action="http://127.0.0.1:PORTA/acao" method=POST>` e submit automático, e abra-o com você logado no app.
   kit:
     - term: "Token anti-CSRF (synchronizer token)"
       use: "Exigir um segredo por sessão que o site atacante não consegue ler nem forjar."
-    - term: "Cookie `SameSite=Lax/Strict`"
+    - term: "Cookie SameSite=Lax/Strict"
       use: "Fazer o navegador não enviar o cookie em requisições cross-site de estado."
     - term: "Envio automático de cookies"
       use: "Entender a causa: o navegador anexa o cookie em qualquer requisição à origem."
@@ -797,17 +888,31 @@
   title: Server-Side Request Forgery (SSRF)
   status: authored
   objective: Explorar um SSRF num app próprio em 127.0.0.1 (fazer o servidor requisitar um alvo interno que o cliente não alcança) e corrigir com allowlist de destino, entendendo por que blocklist falha.
-  whyItMatters: SSRF transforma o servidor numa ponte para a rede interna — metadata de nuvem, serviços só-localhost, painéis internos. É a sétima posição do OWASP API Top 10 e uma das falhas mais exploradas em nuvem; entender que o problema é confiar numa URL do usuário muda como você projeta qualquer integração.
+  whyItMatters: "SSRF transforma o servidor numa ponte para o que só ele alcança: serviços em localhost, painéis internos e o endpoint de metadados da nuvem. Por isso tem item próprio no OWASP API Security Top 10 (API7:2023)."
   prerequisites: [red-team-lab-methodology, http-protocol, dns-ip]
   related: [recon-port-service-scanning, timeouts-caching]
   explanation: |
-    **SSRF** ocorre quando a aplicação faz uma requisição de rede para uma **URL controlada pelo usuário** sem restringir o destino. Um recurso tipo "buscar imagem desta URL" ou "webhook" pega `url=` e o servidor **vai buscar**. O atacante troca o destino por algo que **só o servidor** alcança: `http://127.0.0.1:PORTA/admin`, um serviço interno, ou o endpoint de metadados da nuvem (`169.254.169.254`) que entrega credenciais temporárias. A confiança de rede do servidor vira a arma.
+    SSRF acontece quando a aplicação faz uma requisição de rede para uma URL escolhida pelo usuário sem restringir o destino. Recursos como "importar imagem desta URL" ou "testar webhook" põem o servidor para buscar, e ele alcança o que o cliente não alcança: serviços que escutam só no `127.0.0.1` do servidor, a rede interna e o **endpoint de metadados** da nuvem (`169.254.169.254`), que em provedores como a AWS entrega credenciais temporárias. A confiança de rede do servidor vira a arma.
 
-    O ponto de mecanismo é que o SSRF **atravessa fronteiras de rede**: o cliente não alcança o `localhost` do servidor nem a VPC interna, mas o servidor sim. Há a variante **blind** (a resposta não volta para o atacante, mas o efeito colateral — uma conexão, um tempo — confirma a requisição), explorada medindo tempo ou usando um coletor próprio no lab.
+    A defesa intuitiva, recusar URLs que contenham `127.0.0.1` ou `localhost`, compara strings, enquanto a conexão usa o endereço já interpretado. E o resolvedor aceita formas legadas de escrever o mesmo IP:
 
-    A defesa **correta é allowlist**: liste os destinos permitidos (host/porta/esquema) e recuse o resto. **Blocklist falha** por um exército de bypasses: IP decimal (`2130706433` = 127.0.0.1), DNS que resolve para interno, redirecionamento (a URL permitida redireciona para `169.254.169.254`), IPv6, `0.0.0.0`. Por isso a regra é: valide o **IP resolvido** contra uma allowlist, bloqueie faixas internas, desabilite redirecionamentos, e nunca repasse a resposta crua.
+    ```python
+    import ipaddress, socket
+    for host in ["2130706433", "0x7f000001", "127.1", "169.254.169.254"]:
+        passa = host not in ("127.0.0.1", "localhost")       # blocklist de strings
+        ip = ipaddress.ip_address(socket.inet_ntoa(socket.inet_aton(host)))
+        print(host, passa, ip, ip.is_loopback or ip.is_link_local)
+    # 2130706433 True 127.0.0.1 True
+    # 0x7f000001 True 127.0.0.1 True
+    # 127.1 True 127.0.0.1 True
+    # 169.254.169.254 True 169.254.169.254 True
+    ```
 
-    No lab você sobe um app "fetcher" que busca uma URL do usuário e um serviço interno escutando só em `127.0.0.1`. Você faz o fetcher buscar o serviço interno (SSRF), tenta bypasses de uma blocklist ingênua para ver cada um passar, e então troca por allowlist + bloqueio de faixas internas e vê os bypasses falharem. Tudo local, com um "serviço interno" sintético.
+    Todas passam pela blocklist e todas apontam para destinos internos. Somam-se outros desvios: um nome de DNS que resolve para IP interno, um redirect de uma URL permitida para um destino proibido, IPv6.
+
+    A correção é **allowlist**: definir os destinos aceitos (esquema, host, porta) e recusar todo o resto. Depois, resolver o nome, checar o IP resultante contra as faixas internas (loopback, link-local, RFC 1918) e conectar exatamente nesse IP, para que uma segunda resolução não troque o destino (DNS rebinding). Desligue o seguimento automático de redirects e não devolva a resposta crua ao cliente.
+
+    A armadilha é concluir que não há falha porque a resposta não volta. No SSRF blind, o efeito aparece no tempo de resposta ou numa conexão registrada por um coletor do próprio lab, e o servidor continua alcançando a rede interna.
   misconceptions:
     - claim: Basta bloquear 127.0.0.1 e localhost para impedir SSRF.
       correction: IP decimal, IPv6, DNS rebinding e redirect contornam blocklist de strings. A defesa é allowlist do IP resolvido + bloqueio de faixas internas.
@@ -880,20 +985,32 @@
   section: web
   title: Path traversal e Local File Inclusion
   status: authored
-  objective: Ler arquivos fora do diretório pretendido via path traversal/LFI num app próprio em 127.0.0.1 e corrigir canonicalizando e confinando o caminho, provando que a fuga deixa de funcionar.
-  whyItMatters: Quando um parâmetro vira parte de um caminho de arquivo, `../` pode escapar para `/etc/passwd` ou para o código-fonte. É uma falha simples de mecanismo e de alto impacto (vazamento de segredos, às vezes execução), e a correção ensina a nunca confiar num caminho montado com entrada do usuário.
+  objective: Ler um arquivo fora do diretório pretendido via path traversal num app próprio em 127.0.0.1 e corrigir canonicalizando e confinando o caminho, provando que a fuga deixa de funcionar.
+  whyItMatters: Quando um parâmetro vira parte de um caminho de arquivo, `../` pode alcançar código-fonte, `.env` e chaves. A correção ensina a validar o caminho resolvido, não a string que o usuário mandou.
   prerequisites: [red-team-lab-methodology, filesystems, http-protocol]
   related: [filesystem-permissions, command-injection]
   explanation: |
-    **Path traversal** acontece quando a aplicação usa a entrada do usuário para montar um **caminho de arquivo** e não confina o resultado. Se o código faz `open("uploads/" + nome)`, um `nome` igual a `../../../../etc/passwd` sobe na árvore de diretórios e lê um arquivo fora de `uploads/`. A causa é que `..` é **semântica do filesystem**: o SO resolve a sequência subindo um nível, então a string do usuário vira navegação.
+    Path traversal acontece quando a entrada do usuário vira parte de um caminho de arquivo e ninguém confere onde o caminho final cai. Se o código abre `uploads/` + nome, um nome como `../../../etc/passwd` sobe a árvore, porque `..` é semântica do sistema de arquivos: quem resolve é o kernel, não a aplicação. O erro típico é consertar a string em vez do caminho. Com um diretório base sintético:
 
-    **LFI (Local File Inclusion)** é o primo em que o caminho controlado é **incluído/executado** pela aplicação (clássico em PHP com `include($_GET['page'])`): além de ler, pode levar a execução se o atacante conseguir plantar conteúdo (log poisoning, upload) no arquivo incluído. Daí a ponte com command injection e file upload.
+    ```python
+    import os
+    BASE = "/srv/lab/uploads"
+    def confinado(nome):
+        caminho = os.path.realpath(os.path.join(BASE, nome))
+        return caminho if os.path.commonpath([BASE, caminho]) == BASE else None
 
-    Os **obstáculos** típicos e seus bypasses mostram por que filtros ingênuos falham: remover `../` uma vez é derrotado por `....//`, filtros de prefixo caem com path absoluto, e algumas stacks aceitam **null byte** ou codificação (`%2e%2e%2f`). Por isso a defesa não é "tirar `../`".
+    filtrado = "....//....//....//etc/passwd".replace("../", "")   # filtro ingênuo
+    print(filtrado)                                         # ../../../etc/passwd
+    print(os.path.realpath(os.path.join(BASE, filtrado)))  # /etc/passwd
+    print(confinado(filtrado), confinado("relatorio.txt"))
+    # None /srv/lab/uploads/relatorio.txt
+    ```
 
-    A **correção robusta** é: resolver o caminho para sua forma **canônica** (`realpath`) e **verificar que ele começa dentro** do diretório permitido; idealmente nem usar o nome do usuário como caminho (mapear um id para um arquivo conhecido). Confinar + canonicalizar fecha os bypasses porque a checagem é feita sobre o caminho **já resolvido**, não sobre a string crua.
+    O filtro que remove `../` uma vez é quem monta a fuga: ao apagar o miolo de `....//`, sobra um `../` novo. O mesmo vale para codificações (`%2e%2e%2f` decodificado depois do filtro), caminhos absolutos e, em stacks antigas, o null byte.
 
-    No lab você sobe um app que serve arquivos por um parâmetro, lê um arquivo fora da pasta com `../`, tenta bypasses contra um filtro ingênuo, e então aplica `realpath` + confinamento e vê a fuga virar um 404. Só arquivos sintéticos do seu lab.
+    A correção robusta compara caminhos já resolvidos: **canonicalizar** (`realpath`, que resolve `..` e links simbólicos) e conferir que o resultado continua dentro do diretório base. Comparar com `commonpath`, e não com `startswith`, evita que `/srv/lab/uploads-antigo` passe por `/srv/lab/uploads`. Melhor ainda é não usar o nome do usuário como caminho e mapear um id para um arquivo conhecido.
+
+    **LFI** (Local File Inclusion) é o parente em que o arquivo escolhido é incluído e interpretado, como no `include($_GET['page'])` do PHP. Aí a leitura pode virar execução, se o atacante conseguir plantar conteúdo num arquivo que será incluído (um log, um upload). A armadilha é medir o impacto só pelo `/etc/passwd`: os alvos que importam são código-fonte, `.env` e chaves que o processo da aplicação consegue ler.
   misconceptions:
     - claim: Remover `../` da entrada resolve path traversal.
       correction: "`....//`, codificação (%2e%2e), path absoluto e null byte contornam a remoção simples. A defesa é canonicalizar e confinar o caminho resolvido."
@@ -938,13 +1055,13 @@
     - O diff da correção (realpath + confinamento) e a fuga deixando de funcionar.
   firstAction: "No app que serve arquivos, peça `?file=../` repetidamente até sair da pasta e tente ler um arquivo sintético de um nível acima."
   kit:
-    - term: "`realpath`/canonicalização do caminho"
+    - term: "realpath/canonicalização do caminho"
       use: "Resolver `..` e symlinks antes de decidir se o caminho é permitido."
     - term: "Confinamento (o caminho resolvido começa na pasta permitida)"
       use: "Recusar qualquer caminho que escape do diretório base."
     - term: "Mapear id -> arquivo em vez de nome cru"
       use: "Nunca usar a entrada do usuário diretamente como caminho."
-    - term: "Bypasses (`....//`, `%2e%2e`, path absoluto, null byte)"
+    - term: "Bypasses (....//, %2e%2e, path absoluto, null byte)"
       use: "Entender por que remover `../` não protege."
     - term: "LFI (include/execução)"
       use: "Reconhecer quando a leitura pode virar execução."
@@ -966,18 +1083,30 @@
   section: web
   title: Injeção de comando de sistema
   status: authored
-  objective: Explorar uma injeção de comando num app próprio em 127.0.0.1 (executar comandos do sistema a partir de uma entrada) e corrigir chamando o programa sem shell e com argumentos separados, provando que a injeção falha.
-  whyItMatters: "Command injection costuma dar execução de código direto no servidor — o impacto máximo. O mecanismo (entrada concatenada num comando de shell) e a correção (não invocar o shell) ensinam um princípio que vale além da web: metacaracteres só são perigosos quando há um interpretador para eles."
+  objective: Explorar uma injeção de comando num app próprio em 127.0.0.1 e corrigi-la executando o programa sem shell, com argumentos separados, provando com um teste que a injeção falha.
+  whyItMatters: "Injeção de comando costuma dar execução de código direto no servidor, o impacto máximo. A correção ensina um princípio que vale além da web: metacaracteres só são perigosos quando existe um interpretador para eles."
   prerequisites: [red-team-lab-methodology, processes-streams-exit-codes, input-validation]
   related: [processes-syscalls, path-traversal-lfi]
   explanation: |
-    **Injeção de comando** acontece quando a aplicação monta uma **linha de shell** com entrada do usuário e a executa (ex.: `system("ping " + host)`). O shell interpreta **metacaracteres** — `;`, `|`, `&&`, `$(...)`, backticks — como separadores e substituições. Um `host` igual a `127.0.0.1; id` roda `ping` **e** `id`. A causa raiz é invocar o **shell**, que é um interpretador completo, passando dados pelo meio do comando.
+    Injeção de comando acontece quando a aplicação monta uma linha de shell com a entrada do usuário e a executa, como em `system("ping -c1 " + host)`. O shell é um interpretador completo: `;`, `|`, `&&`, `$(...)` e crases são sintaxe para ele, então um dado que contenha esses **metacaracteres** vira um segundo comando. Para observar sem tocar a rede, troque o ping por `echo`:
 
-    A **detecção** segue o padrão predizer→rodar→observar: injetar `; id` ou `| whoami` e ver se a saída do segundo comando aparece. Quando a saída não volta (**blind**), confirma-se por efeito colateral: `; sleep 5` atrasa a resposta, ou uma requisição de rede para um coletor do próprio lab prova a execução.
+    ```python
+    import subprocess
+    host = "127.0.0.1; echo INJETADO"
 
-    A **correção** é não passar pelo shell: usar a API que executa o programa com **lista de argumentos** (`execve`/`subprocess.run([...], shell=False)`), onde `127.0.0.1; id` vira um **único argumento** literal para o `ping`, não dois comandos. Sem shell, não há metacaractere interpretado. Validar a entrada (ex.: aceitar só um IP) é camada extra, mas a defesa estrutural é remover o interpretador. É o mesmo princípio da parametrização em SQLi: separar o dado do código.
+    subprocess.run("echo ping -c1 " + host, shell=True)     # vulnerável
+    # ping -c1 127.0.0.1
+    # INJETADO                         <- um segundo comando rodou
 
-    No lab você sobe um app que chama o shell para um "ping" e injeta `; id` para rodar comandos, testa a variante blind com `sleep`, e então troca por chamada sem shell com args separados e vê a injeção virar um argumento inofensivo. Tudo contra o seu app local.
+    subprocess.run(["echo", "ping", "-c1", host])           # corrigido
+    # ping -c1 127.0.0.1; echo INJETADO   <- um único argumento literal
+    ```
+
+    Com `shell=True`, a string inteira vai para `/bin/sh -c`, que a divide em dois comandos. Com a lista de argumentos, o Python chama o programa diretamente (via `execve`) e a entrada chega como um argumento só: não existe shell para interpretar o `;`. A correção estrutural, portanto, é remover o interpretador, não escapar caracteres; o escape de shell tem casos de borda por sistema e some no primeiro refactor.
+
+    A detecção segue o mesmo raciocínio de prever, rodar e observar: um separador seguido de um comando inofensivo cuja saída é reconhecível. Quando a saída não volta para a tela, a variante **blind** é confirmada por efeito colateral, como um atraso proposital na resposta ou uma conexão para um coletor do próprio lab.
+
+    A armadilha é achar que validar a entrada basta. Aceitar só um IP é uma boa camada extra, mas sozinha é frágil. E, mesmo sem shell, existe a **argument injection**: uma entrada que começa com `-` pode virar opção do programa chamado. Encerre as opções com `--` quando o programa aceitar e rode o processo da aplicação com privilégio mínimo.
   misconceptions:
     - claim: Escapar os metacaracteres da entrada é a defesa correta.
       correction: Escape de shell é cheio de casos de borda por SO/idioma; a defesa estrutural é não invocar o shell e passar argumentos separados.
@@ -1022,13 +1151,13 @@
     - O diff para execução sem shell e o teste provando a correção.
   firstAction: "No app vulnerável, mande `127.0.0.1; id` no campo de host e veja se a saída de `id` (uid/gid) aparece junto do ping."
   kit:
-    - term: "Execução sem shell (`subprocess.run([...], shell=False)`, execve)"
+    - term: "Execução sem shell (subprocess.run([...], shell=False), execve)"
       use: "Passar argumentos separados para o programa — a defesa estrutural."
-    - term: "Metacaracteres de shell (`;` `|` `&&` `$()` backtick)"
+    - term: "Metacaracteres de shell (; | && $() backtick)"
       use: "Reconhecer o que o shell interpreta e por que a entrada vira comando."
-    - term: "Payload de teste `; id` / `| whoami`"
+    - term: "Payload de teste ; id / | whoami"
       use: "Detectar injeção observando a saída de um segundo comando."
-    - term: "Blind por tempo (`; sleep 5`)"
+    - term: "Blind por tempo (; sleep 5)"
       use: "Confirmar execução quando a saída não volta."
     - term: "Validação de entrada (ex.: só IP)"
       use: "Camada extra que reduz a superfície, sobre a execução sem shell."
@@ -1050,19 +1179,31 @@
   section: web
   title: Ataques a JWT e sessão
   status: authored
-  objective: Explorar falhas de verificação em JWT num app próprio em 127.0.0.1 (alg none, segredo fraco, confusão de algoritmo) e corrigir exigindo assinatura e algoritmo corretos, entendendo o modelo de sessão por trás.
-  whyItMatters: JWT é onipresente em APIs, e a maioria das falhas vem de verificar a assinatura mal (ou não verificar). Entender que o token é confiável só se a assinatura for validada com o algoritmo certo é o que separa um JWT seguro de um crachá que qualquer um reescreve.
+  objective: Explorar falhas de verificação de JWT num app próprio em 127.0.0.1 (alg none, segredo fraco, confusão de algoritmo) e corrigi-las fixando o algoritmo e exigindo assinatura válida.
+  whyItMatters: JWT está em quase toda API, e a maioria das falhas vem de verificar mal a assinatura, ou de não verificar. Um token mal verificado é um crachá que qualquer um reescreve.
   prerequisites: [auth-attacks-lab, authentication-sessions]
   related: [tls-concepts]
   explanation: |
-    Um **JWT** tem três partes em base64url: **header** (algoritmo), **payload** (claims, ex.: `sub`, `role`) e **assinatura**. O servidor confia no payload **somente porque** a assinatura prova que ele não foi alterado. Toda a segurança depende da **verificação correta** dessa assinatura. As falhas clássicas atacam exatamente esse ponto:
-    - **`alg: none`**: o atacante troca o header para `none` e remove a assinatura; um servidor que aceita `none` confia num token **sem** assinatura. Reescreva `role: admin` e entre.
-    - **Segredo fraco (HS256)**: se o token é assinado com HMAC e uma senha fraca, dá para **crackear o segredo** offline (hashcat) e então forjar qualquer token.
-    - **Confusão de algoritmo (RS256 → HS256)**: o servidor espera RSA (chave pública conhecida) mas aceita HS256; o atacante assina com HMAC usando a **chave pública** como segredo, e o servidor a usa para verificar.
+    Um JWT são três partes em base64url separadas por ponto: header (algoritmo), payload (claims como `sub` e `role`) e assinatura. O servidor confia no payload só porque a assinatura prova que ninguém o alterou; por isso, quem controla o que conta como assinatura válida controla tudo. E nada ali é cifrado, como mostra o payload de um token sintético:
 
-    O ponto de mecanismo é que o JWT é **stateless**: diferente de uma sessão por cookie guardada no servidor (como a v1 do StudySite), o estado vai no token. Isso traz vantagens e a desvantagem de **revogação difícil** — um token roubado vale até expirar. Por isso `exp` curto, rotação e, para logout real, uma lista de revogação.
+    ```bash
+    $ echo 'eyJzdWIiOiJib2IiLCJyb2xlIjoidXNlciIsImV4cCI6MTg5MzQ1NjAwMH0=' | base64 -d
+    {"sub":"bob","role":"user","exp":1893456000}
+    ```
 
-    A **defesa**: verificar a assinatura **sempre**, fixar o algoritmo esperado no servidor (não confiar no header do token), usar segredos fortes/chaves adequadas, validar `exp`/`aud`/`iss`, e nunca pôr dado sensível em claim (base64 não é cifra). No lab você sobe um app que valida JWT com `verify` permissivo, explora `alg none` e segredo fraco, e então corrige fixando algoritmo e exigindo assinatura; o mesmo token forjado passa a ser rejeitado. Tokens e segredos sintéticos, tudo local.
+    A verificação ingênua e a corrigida, com PyJWT:
+
+    ```diff
+    - claims = jwt.decode(token, options={"verify_signature": False})   # aceita qualquer token
+    + claims = jwt.decode(token, SEGREDO, algorithms=["HS256"],
+    +                     audience="notas-lab", issuer="http://127.0.0.1:8000")
+    ```
+
+    Base64url é codificação, não cifra: qualquer um lê o payload. As falhas clássicas atacam a verificação. Com `alg: none`, o header declara que não há assinatura e uma biblioteca permissiva aceita o token como está, então basta reescrever `role`. Com HS256 e um **segredo fraco**, o atacante testa palpites offline contra a assinatura de um token legítimo até achar o segredo e, daí em diante, emite os tokens que quiser. Na **confusão de algoritmo**, o servidor espera RS256 mas aceita HS256 vindo do header, e a chave pública, que é pública, acaba usada como segredo HMAC.
+
+    A linha corrigida fecha as três: o algoritmo esperado é fixado pelo servidor, nunca lido do token; a assinatura é sempre verificada; `exp`, `aud` e `iss` são conferidos. O segredo HMAC precisa ser longo e aleatório, não uma senha.
+
+    A armadilha de modelo é tratar JWT como sessão. Ele é **stateless**: o estado viaja no token, então um token roubado vale até expirar, e logout não o invalida. Daí `exp` curto, rotação de chave e, quando revogação imediata importa, uma lista de revogação ou uma sessão guardada no servidor.
   misconceptions:
     - claim: O payload do JWT é secreto porque está codificado.
       correction: base64url é codificação, não cifra; qualquer um lê o payload. Nunca ponha segredo no token; a assinatura garante integridade, não sigilo.
@@ -1109,13 +1250,13 @@
   kit:
     - term: "Verificar assinatura sempre + fixar algoritmo no servidor"
       use: "Não confiar no header do token; a defesa central do JWT."
-    - term: "`alg: none`"
+    - term: "alg: none"
       use: "Reconhecer o ataque de token sem assinatura aceito por verificação permissiva."
     - term: "Crackear segredo HS256 (hashcat)"
       use: "Mostrar por que segredo fraco permite forjar qualquer claim."
     - term: "Confusão de algoritmo (RS256->HS256)"
       use: "Entender o ataque que usa a chave pública como segredo HMAC."
-    - term: "`exp`/`aud`/`iss` e revogação"
+    - term: "exp/aud/iss e revogação"
       use: "Limitar a janela de um token roubado e validar a quem ele serve."
     - term: "base64url != cifra"
       use: "Lembrar que o payload é legível; nada sensível no token."
@@ -1135,18 +1276,31 @@
   section: web
   title: Segurança de API e falhas de lógica de negócio
   status: authored
-  objective: Testar uma API própria em 127.0.0.1 contra o OWASP API Top 10 (foco em BOLA/BFLA e consumo irrestrito) e explorar uma falha de lógica de negócio, incluindo uma race condition, corrigindo cada uma.
-  whyItMatters: APIs movem dados sem a tela que "esconde" botões, então falhas de autorização e de lógica ficam expostas. BOLA é o item nº 1 do API Top 10, e falhas de lógica/race escapam de scanners porque dependem de entender as regras do negócio — exatamente o que um bom testador faz.
+  objective: Testar uma API própria em 127.0.0.1 contra o OWASP API Top 10 (foco em BOLA, BFLA e consumo irrestrito) e explorar e corrigir uma falha de lógica de negócio, incluindo uma race condition.
+  whyItMatters: APIs não têm a tela que esconde botões, então falhas de autorização e de lógica ficam expostas a qualquer cliente. Falhas de lógica e race conditions escapam de scanners porque dependem de entender a regra do negócio.
   prerequisites: [broken-access-control-idor, http-protocol, race-conditions-synchronization]
   related: [auth-attacks-lab, idempotency]
   explanation: |
-    APIs expõem a lógica **sem a camada visual**, então o cliente pode mandar qualquer requisição. O **OWASP API Top 10 (2023)** nomeia os riscos: **BOLA** (API1, autorização por objeto — o mesmo IDOR), **autenticação quebrada** (API2), **BFLA** (API5, autorização por função: um usuário comum chamando `POST /admin/...`), **consumo irrestrito** (API4, sem rate limit/paginação) e **fluxos de negócio sem proteção** (API6). O método de teste é o do IDOR, generalizado: para cada endpoint, **troque o objeto** (BOLA), **troque a função** (BFLA), **remova parâmetros** ou **adicione** (mass assignment), e observe.
+    Uma API entrega a lógica sem a camada visual, e o cliente pode mandar qualquer requisição, inclusive as que a tela nunca montaria. O **OWASP API Security Top 10** (2023) nomeia os riscos recorrentes: BOLA (API1, o IDOR por objeto), autenticação quebrada (API2), consumo irrestrito de recursos (API4), **BFLA** (API5, um usuário comum chamando uma função de admin como `POST /admin/promote`) e fluxos de negócio sensíveis sem proteção (API6). O método é o do IDOR, generalizado: troque o objeto, troque a função, remova ou acrescente campos e observe.
 
-    **Falhas de lógica de negócio** são diferentes: o código funciona como escrito, mas a **regra do negócio** foi violada. Aplicar um cupom duas vezes, comprar com preço negativo, pular uma etapa obrigatória do fluxo (ir ao pagamento sem passar pela validação). Scanners não acham isso porque não entendem a intenção; o testador precisa modelar o fluxo e perguntar "o que acontece se eu fizer fora de ordem?".
+    Falhas de **lógica de negócio** são outra família: o código faz o que foi escrito, mas a regra foi violada. Cupom aplicado duas vezes, quantidade negativa, pular a validação e ir direto ao pagamento. Scanners não acham isso porque não conhecem a intenção; o testador precisa modelar o fluxo e perguntar o que acontece fora de ordem.
 
-    Um caso especial de lógica é a **race condition** (TOCTOU): entre **checar** e **usar**, duas requisições simultâneas passam pela mesma verificação antes de qualquer uma atualizar o estado. Resgatar um gift card de saldo único em 20 requisições paralelas pode debitar várias vezes. O mecanismo é o mesmo das condições de corrida de concorrência: falta de atomicidade. A defesa é tornar a operação **atômica** (transação com lock, `UPDATE ... WHERE saldo >= x` que falha se não houver saldo, idempotência por chave).
+    O caso mais traiçoeiro é a **race condition** do tipo check-then-act (TOCTOU): entre checar o saldo e debitar, várias requisições simultâneas passam pela mesma checagem antes de qualquer uma escrever. A correção junta checagem e escrita numa operação atômica:
 
-    No lab você sobe uma API com endpoints que não checam dono (BOLA), uma função admin sem checagem (BFLA) e um resgate de saldo não-atômico. Você explora cada um, dispara requisições paralelas para ganhar a corrida, e corrige com checagem de autorização por objeto/função e operação atômica. Tudo local, com dados sintéticos.
+    ```sql
+    -- Vulnerável: duas etapas, com uma janela entre elas
+    SELECT balance FROM gift_cards WHERE code = 'LAB-50';        -- 50: pode resgatar
+    UPDATE gift_cards SET balance = balance - 50 WHERE code = 'LAB-50';
+
+    -- Atômico: a condição viaja junto com a escrita
+    UPDATE gift_cards SET balance = balance - 50
+     WHERE code = 'LAB-50' AND balance >= 50;
+    -- 1ª execução: 1 linha afetada (saldo 0); 2ª: 0 linhas, resgate recusado
+    ```
+
+    No PostgreSQL, um segundo `UPDATE` concorrente espera o lock da linha e reavalia a condição depois que o primeiro confirma; a aplicação só aceita o resgate se a contagem de linhas afetadas for 1. Para operações que o cliente pode repetir, uma chave de idempotência evita que um retry vire dois débitos.
+
+    A armadilha é testar só em sequência: uma requisição por vez nunca expõe a corrida. O teste precisa disparar dezenas de requisições em paralelo contra a API do lab e conferir o estado final.
   misconceptions:
     - claim: Se o app esconde o botão de admin, a função admin está protegida.
       correction: A API aceita a requisição direto; sem checagem de função no servidor (BFLA), esconder o botão não protege. Autorização é no backend.
@@ -1199,7 +1353,7 @@
       use: "Achar violações de regra que scanners não veem."
     - term: "Race condition (TOCTOU) e requisições paralelas"
       use: "Explorar a janela entre checar e usar."
-    - term: "Operação atômica (`UPDATE ... WHERE`, lock, idempotência)"
+    - term: "Operação atômica (UPDATE ... WHERE, lock, idempotência)"
       use: "Fechar a race serializando a mudança de estado."
     - term: "Rate limit e paginação"
       use: "Conter consumo irrestrito (API4) de recursos e fluxos."
@@ -1219,21 +1373,31 @@
   section: network-systems
   title: Cracking de hashes de senha (no próprio lab)
   status: authored
-  objective: Crackear hashes de senha SINTÉTICOS no próprio lab com hashcat/john, medindo como salt e KDFs lentas (bcrypt/scrypt/argon2) mudam o custo, e explicando a defesa de armazenamento.
-  whyItMatters: "Entender cracking pelo lado ofensivo é o que faz o armazenamento seguro deixar de ser receita decorada: você vê, no próprio hardware, por que MD5 sem salt cai em segundos e por que uma KDF lenta com salt torna o ataque inviável. Só com hashes que você mesmo gerou."
+  objective: Crackear, no próprio lab, hashes de senha que você mesmo gerou, medindo como salt e KDFs lentas (bcrypt, scrypt, argon2) mudam o custo do ataque, e recomendar um esquema de armazenamento.
+  whyItMatters: Quando uma tabela de hashes vaza, a única barreira que resta é o custo de testar palpites offline. Medir isso no próprio hardware mostra por que MD5 sem salt cai em segundos e uma KDF lenta com salt não.
   prerequisites: [red-team-lab-methodology, authentication-sessions]
   related: [auth-attacks-lab]
   explanation: |
-    Um sistema sério **não guarda a senha**: guarda um **hash** dela. No login, ele hasheia o que você digitou e compara. Se o banco de hashes vaza, o atacante faz **cracking offline**: tenta palpites, hasheia cada um e compara com os hashes vazados. **Nada disso toca o servidor** — é tudo no hardware do atacante, milhões a bilhões de tentativas por segundo com GPU.
+    Um sistema sério não guarda a senha, guarda um hash dela; no login, calcula o hash do que foi digitado e compara. Se a tabela de hashes vaza, o atacante faz **cracking offline**: gera palpites, calcula o hash de cada um e compara, sem tocar no servidor, sem lockout e sem log. A única barreira que sobra é o custo de cada palpite, e esse custo é escolha de quem armazena:
 
-    Três propriedades decidem a velocidade do cracking, e por isso são a defesa:
-    - **Função usada**: MD5/SHA-1 são **rápidas demais** (projetadas para velocidade), então ótimas para o atacante. **KDFs** como **bcrypt, scrypt e argon2** são **deliberadamente lentas** (fator de custo configurável), reduzindo o número de palpites por segundo em ordens de magnitude.
-    - **Salt**: um valor aleatório por senha, guardado junto ao hash. Ele impede **rainbow tables** (tabelas pré-computadas) e garante que dois usuários com a mesma senha tenham hashes **diferentes**, então o atacante precisa crackear cada um **separadamente**.
-    - **Força da senha**: dicionário + regras quebram senhas comuns; só entropia real resiste.
+    ```python
+    import hashlib, os
+    senha = b"senha-teste"
+    hashlib.md5(senha).hexdigest()
+    # 668deb859e2ef81cedcdbcc39f013520     <- igual para todo usuário com essa senha
+    salt = os.urandom(16)                    # aleatório por usuário, guardado junto
+    hashlib.scrypt(senha, salt=salt, n=16384, r=8, p=1).hex()[:16]
+    # 48ed610c65cd0e48 numa execução, ee9cf3cc24cc71ae na seguinte
+    # medido num núcleo de CPU, em Python:
+    #   md5     ~3 300 000 hashes/s
+    #   scrypt  ~40 hashes/s
+    ```
 
-    O experimento do lab é medir isso: você **gera** hashes sintéticos (senhas que você inventou) em MD5-sem-salt e em bcrypt-com-salt, roda `hashcat`/`john` com uma wordlist pequena, e compara **quantos caem e em quanto tempo**. A diferença entre segundos e "inviável" é a aula. Modos de ataque: **wordlist** (`-a 0`), **máscara/força bruta** (`-a 3`), **regras** (mutações da wordlist) e **híbrido**.
+    São três alavancas. A primeira é a **função**: MD5 e SHA-1 foram feitas para ser rápidas, o que favorece o atacante; KDFs como bcrypt, scrypt e argon2 são lentas de propósito e têm fator de custo ajustável (scrypt e argon2 também exigem memória, o que encarece o ataque em GPU). No exemplo, a mesma CPU testa cerca de 80 mil palpites de MD5 no tempo de um scrypt. A segunda é o **salt**: um valor aleatório por senha, público, guardado ao lado do hash. Ele invalida tabelas pré-computadas (rainbow tables) e obriga o atacante a atacar cada hash separadamente, porque usuários com a mesma senha passam a ter hashes diferentes. A terceira é a força da senha: dicionário com regras de mutação derruba senhas comuns em qualquer esquema, e só entropia real resiste.
 
-    Regra de escopo inflexível: **só hashes que você mesmo gerou** no seu lab. Crackear hash de terceiros (de um vazamento, de outro sistema) sem autorização é ataque a credencial alheia. Aqui o objetivo é entender o mecanismo para **defender o armazenamento**, não quebrar contas de ninguém.
+    Ferramentas como hashcat e John the Ripper automatizam o lado do ataque, com modos de wordlist, máscara e regras; no lab, servem para medir quantos hashes caem, e em quanto tempo, em cada esquema.
+
+    A regra de escopo não tem exceção: só hashes que você mesmo gerou. Crackear hashes de um vazamento ou de outro sistema é atacar credenciais alheias. A armadilha técnica é achar que "usei SHA-256" resolve: SHA-256 também é rápido, e o que protege senha é custo e salt, não o tamanho do hash.
   misconceptions:
     - claim: Hash já é seguro para guardar senha.
       correction: Hash rápido (MD5/SHA-1) sem salt cai em cracking offline; é preciso KDF lenta (bcrypt/scrypt/argon2) COM salt. Nem todo hash serve para senha.
@@ -1282,7 +1446,7 @@
       use: "Armazenar senha de forma que o cracking offline fique inviável."
     - term: "Salt por senha (público, aleatório)"
       use: "Impedir rainbow tables e forçar cracking individual."
-    - term: "hashcat `-a 0` (wordlist) e `-a 3` (máscara)"
+    - term: "hashcat -a 0 (wordlist) e -a 3 (máscara)"
       use: "Rodar os dois modos de ataque principais contra hashes próprios."
     - term: "Regras e ataque híbrido"
       use: "Mutar a wordlist para cobrir variações comuns de senha."
@@ -1306,20 +1470,36 @@
   section: network-systems
   title: Escalada de privilégio no Linux
   status: authored
-  objective: A partir de um usuário sem privilégio numa VM/container próprio, escalar para root explorando SUID, sudo, cron e capabilities mal configurados, e então corrigir cada configuração, entendendo o mecanismo de cada uma.
-  whyItMatters: Depois de um acesso inicial, escalar privilégio é o que transforma um shell limitado em controle total. As vias clássicas (SUID, sudo, cron, capabilities) são configurações comuns e mal compreendidas; vê-las pelo lado ofensivo ensina a configurá-las direito.
+  objective: Numa VM ou container próprio, escalar de um usuário sem privilégio para root por SUID, sudo, cron ou capabilities mal configurados, explicar o mecanismo de cada via e corrigi-la.
+  whyItMatters: A escalada transforma um acesso limitado em controle total da máquina, e quase sempre nasce de configuração, não de exploit de kernel. Ver cada via pelo lado ofensivo é o jeito mais rápido de aprender a configurá-la direito.
   prerequisites: [red-team-lab-methodology, filesystem-permissions, processes-syscalls]
   related: [filesystems, signals]
   explanation: |
-    **Escalada de privilégio** no Linux explora o fato de que certos programas e tarefas rodam com **mais poder** que o usuário atual, e uma configuração frouxa deixa você herdar esse poder. As vias principais:
-    - **SUID**: um binário com o bit SUID roda com o **dono** do arquivo (muitas vezes root), não com quem o executa. Se for um binário que permite executar comandos (os listados no **GTFOBins** — `find`, `vim`, `bash`, `nmap` antigo), você roda um comando **como root**. O mecanismo é o SUID + um binário que dá shell.
-    - **sudo**: `sudo -l` lista o que você pode rodar como root sem senha. Se inclui um programa abusável (de novo GTFOBins), ele vira shell root. Até um `sudo vi` vira `:!sh`.
-    - **cron**: tarefas agendadas rodam como root. Se um script de cron é **gravável** por você, ou chama um programa por caminho relativo/`PATH` manipulável, você injeta código que roda como root no próximo tick.
-    - **capabilities**: capabilities (ex.: `cap_setuid`) dão a um binário um pedaço do poder de root. `getcap -r /` acha binários com capability abusável.
+    Escalada de privilégio no Linux explora programas e tarefas que rodam com mais poder que o usuário atual: quando a configuração deixa o usuário influenciar o que eles fazem, ele herda esse poder. As quatro vias clássicas têm mecanismos diferentes:
 
-    O fluxo é **enumeração → identificação → exploração**: scripts como LinPEAS automatizam a enumeração, mas você precisa **entender** por que cada achado importa — por isso o currículo faz você achar um SUID manualmente (`find / -perm -4000 2>/dev/null`) e consultar o GTFOBins para o **porquê**.
+    - **SUID**: o binário roda com o uid do dono do arquivo (muitas vezes root), não de quem o chama. Se ele permite executar comandos ou ler e escrever arquivos arbitrários, o usuário faz isso como root.
+    - **sudo**: `sudo -l` lista o que a conta pode rodar como root. Editores, paginadores e interpretadores liberados ali costumam ter um jeito embutido de abrir shell.
+    - **cron**: tarefas de root executam scripts; se um deles é gravável pelo usuário, ou chama programas por caminho relativo com `PATH` manipulável, o código injetado roda como root no próximo agendamento.
+    - **capabilities**: dividem o poder de root em pedaços, e `cap_setuid` num interpretador equivale a root.
 
-    A **defesa/correção** é o outro lado: remover SUID desnecessário, restringir `sudo` ao mínimo com `NOPASSWD` só onde preciso, tornar scripts de cron não-graváveis e com caminhos absolutos, e remover capabilities excessivas. Cada exploração no lab termina com você **consertando** a configuração e provando que a via fechou. Tudo numa VM/container **seu**, com um usuário sem privilégio que você criou.
+    A mesma auditoria serve aos dois lados, e cada achado tem uma correção direta:
+
+    ```bash
+    # Auditoria na VM do lab, como usuário comum
+    find / -perm -4000 -type f 2>/dev/null   # SUID: rodam com o uid do dono
+    sudo -l                                  # o que esta conta roda como root
+    getcap -r / 2>/dev/null                  # binários com capabilities
+    ls -l /etc/crontab /etc/cron.d/          # tarefas de root e quem pode editá-las
+
+    # Correções correspondentes (como root, no lab)
+    chmod u-s /usr/local/bin/ferramenta-lab       # SUID desnecessário sai
+    setcap -r /usr/local/bin/ferramenta-lab       # capability excessiva sai
+    chown root:root /opt/lab/backup.sh && chmod 755 /opt/lab/backup.sh
+    ```
+
+    O **GTFOBins** documenta, binário por binário, quais funções de programas comuns viram escalada quando eles têm SUID, sudo ou capabilities; é a referência para entender por que um achado importa. Scripts de enumeração como o LinPEAS aceleram a busca, mas só ajudam depois que você sabe ler o que eles apontam.
+
+    A armadilha é julgar pelo nome: um comando "inofensivo" no sudoers pode valer um shell root. Restrinja o sudoers (via `visudo`) a comandos exatos, com argumentos fixos, e use caminhos absolutos em tudo que o cron executa. Tudo numa VM ou container seus, com um usuário sem privilégio criado para isso.
   misconceptions:
     - claim: Um binário SUID é seguro porque foi o admin que o marcou.
       correction: Se o binário permite executar comandos (GTFOBins), o bit SUID o transforma em shell root. O perigo está no que o binário faz, não em quem marcou.
@@ -1365,13 +1545,13 @@
     - O diff de configuração que fechou cada via e a prova de que não escala mais.
   firstAction: "Na sua VM de lab, rode `sudo -l` e `find / -perm -4000 -type f 2>/dev/null` e anote os candidatos a escalada."
   kit:
-    - term: "`find / -perm -4000` (achar SUID)"
+    - term: "find / -perm -4000 (achar SUID)"
       use: "Listar binários que rodam com o dono (root) e checar no GTFOBins."
     - term: "GTFOBins"
       use: "Saber POR QUE um binário sob SUID/sudo/capability permite escalar."
-    - term: "`sudo -l`"
+    - term: "sudo -l"
       use: "Ver o que você pode rodar como root sem senha."
-    - term: "`getcap -r /` (capabilities)"
+    - term: "getcap -r / (capabilities)"
       use: "Encontrar binários com capability abusável (ex.: cap_setuid)."
     - term: "Cron gravável / PATH manipulável"
       use: "Reconhecer tarefas root que você consegue influenciar."
@@ -1393,22 +1573,28 @@
   section: network-systems
   title: Escalada no Windows e conceitos de Active Directory
   status: authored
-  objective: Numa VM Windows de lab, enumerar vias de escalada (serviços mal configurados, permissões fracas) e entender os mecanismos de ataque a Active Directory (Kerberoasting, AS-REP roasting) como conceito, sempre ligando ao que fica detectável.
-  whyItMatters: A maioria dos ambientes corporativos é Windows + Active Directory, e as vias de escalada e movimento lateral ali têm mecanismos próprios. Entendê-los — e o rastro que deixam — é essencial para quem vai além de CTFs web, mesmo que o estudo aqui seja conceitual e em lab próprio.
+  objective: Numa VM Windows de avaliação própria, identificar vias de escalada local (caminho de serviço sem aspas, permissões fracas) e explicar Kerberoasting e AS-REP roasting como mecanismos, ligando cada técnica ao rastro que deixa.
+  whyItMatters: A maioria dos ambientes corporativos é Windows com Active Directory, e uma conta comum costuma ser o ponto de partida. Entender por que uma configuração de serviço dá SYSTEM, ou por que a senha de uma conta de serviço é crackeável offline, é o que permite corrigir e monitorar essas vias.
   prerequisites: [red-team-lab-methodology, authentication-sessions]
   related: [password-cracking]
   explanation: |
-    No **Windows**, a escalada local costuma vir de **serviços mal configurados** e **permissões fracas**, não de exploits raros:
-    - **Unquoted service path**: um serviço cujo caminho tem espaço e não está entre aspas faz o Windows tentar executáveis intermediários; se você pode escrever num desses diretórios, seu binário roda como o serviço (muitas vezes SYSTEM).
-    - **Permissões fracas de serviço**: se sua conta pode **reconfigurar** um serviço (alterar o binário) ou **gravar** no executável dele, você controla o que roda como SYSTEM.
-    - **AlwaysInstallElevated**, tarefas agendadas graváveis e tokens — vias análogas às do Linux, com mecanismo Windows.
-    Ferramentas como WinPEAS enumeram, mas o importante é entender **por que** cada misconfiguração dá SYSTEM.
+    No Windows, a escalada local quase sempre vem de serviços mal configurados, que rodam como SYSTEM. O exemplo mais didático é o **unquoted service path**: quando o caminho do executável de um serviço tem espaços e não está entre aspas, o Windows não sabe onde termina o nome do programa e tenta cada prefixo, em ordem:
 
-    **Active Directory** é o diretório que autentica e autoriza em redes Windows, usando **Kerberos**. Dois ataques clássicos exploram o protocolo, e aqui eles entram como **mecanismo conceitual** (em lab próprio):
-    - **Kerberoasting**: qualquer usuário autenticado pode pedir um **ticket de serviço (TGS)** para uma conta de serviço (SPN). Parte desse ticket é cifrada com o **hash da senha da conta de serviço**. O atacante pede o ticket e crackeia **offline** a senha — sem tocar na conta. A defesa: senhas longas/aleatórias em contas de serviço (gMSA) e monitorar pedidos de TGS anômalos.
-    - **AS-REP roasting**: contas com "pré-autenticação Kerberos desativada" devolvem, no AS-REP, um bloco cifrado com o hash da senha do usuário — crackeável offline. A defesa: exigir pré-autenticação e senhas fortes.
+    ```
+    ImagePath sem aspas:  C:\Program Files\Lab App\svc.exe
+    O Windows tenta, nesta ordem:
+      C:\Program.exe
+      C:\Program Files\Lab.exe
+      C:\Program Files\Lab App\svc.exe
 
-    O fio condutor é **ligar ao detectável**: cada técnica deixa rastro (eventos de logon, pedidos de TGS, falhas Kerberos). Entender o mecanismo ofensivo é também entender o que o defensor vê — sem depender do ramo Blue. Todo o estudo roda numa **VM Windows de avaliação própria** (ou um mini-AD de lab) com contas sintéticas; nada contra domínios de terceiros.
+    Corrigido:  "C:\Program Files\Lab App\svc.exe"
+    ```
+
+    Isso só vira escalada se o usuário puder gravar em `C:\` ou em `C:\Program Files\`, o que normalmente exige admin; por isso a via costuma aparecer junto com ACLs frouxas em diretórios de instalação. O primo direto são as **permissões fracas de serviço**: a conta pode reconfigurar o serviço ou sobrescrever o executável dele. Nos dois casos, o código escolhido pelo usuário roda como o serviço. Scripts como o WinPEAS enumeram essas condições, e o LOLBAS cataloga binários legítimos do Windows que podem ser abusados.
+
+    No **Active Directory**, que autentica a rede com Kerberos, dois ataques exploram o próprio protocolo e entram aqui como mecanismo. No **Kerberoasting**, qualquer usuário autenticado pode pedir um ticket de serviço (TGS) para uma conta com SPN; parte do ticket é cifrada com uma chave derivada da senha dessa conta, então dá para testar senhas offline sem nunca tocar nela. No **AS-REP roasting**, contas com a pré-autenticação Kerberos desativada entregam, a quem pedir, um bloco cifrado com a chave do próprio usuário.
+
+    A defesa vem do mesmo mecanismo: senhas longas e aleatórias em contas de serviço (gMSA), pré-autenticação obrigatória e AES em vez de RC4. E tudo deixa rastro no controlador de domínio: pedidos de ticket de serviço aparecem como evento 4769, e pedidos de TGT como 4768. A armadilha é estudar a técnica sem o rastro. Todo o estudo roda numa VM de avaliação ou num mini-AD de lab, com contas sintéticas.
   misconceptions:
     - claim: Escalar no Windows exige sempre um exploit de kernel.
       correction: Como no Linux, a maioria vem de misconfiguração (serviços, permissões, caminhos sem aspas), não de 0-day.
@@ -1481,24 +1667,33 @@
   section: binary-exploitation
   title: Estouro de buffer na pilha (introdução)
   status: authored
-  objective: Num programa C PRÓPRIO compilado sem proteções, provocar um stack buffer overflow, entender como ele sobrescreve o endereço de retorno e desvia a execução, e depois observar como canary, NX, ASLR e PIE quebram a exploração.
-  whyItMatters: "O estouro de buffer é a falha que originou a maior parte da exploração de memória, e entendê-lo liga diretamente ao estágio de C e memória: ponteiros, pilha e tempo de vida. Ver o endereço de retorno ser sobrescrito e depois ver cada proteção bloquear o ataque é a melhor forma de entender por que elas existem."
+  objective: Num programa C próprio compilado sem proteções, provocar um stack buffer overflow, mostrar como ele sobrescreve o endereço de retorno e observar como canary, NX, ASLR e PIE quebram a exploração.
+  whyItMatters: "O estouro de buffer originou a maior parte da exploração de memória e liga direto ao estágio de C: ponteiros, pilha e tempo de vida. Ver cada proteção bloquear o ataque é a melhor forma de entender por que ela existe e o que ela não cobre."
   prerequisites: [red-team-lab-methodology, stack-heap-lifetime, c-strings, pointers]
   related: [memory-debugging, compilation-pipeline]
   explanation: |
-    Num programa C, variáveis locais e o **endereço de retorno** da função vivem na **pilha**. Quando você copia uma entrada maior que um buffer local **sem checar o tamanho** (`gets`, `strcpy`), a escrita **transborda** o buffer e continua sobre a pilha, inclusive sobre o endereço de retorno salvo. Quando a função faz `ret`, a CPU pula para o endereço que agora está lá — **controlado por você**. Esse é o mecanismo: entrada sem limite + layout da pilha = desvio de execução.
+    Num programa C, as variáveis locais e o **endereço de retorno** da função ficam lado a lado na pilha. Copiar uma entrada para um buffer local sem checar o tamanho (`strcpy`, `gets`) faz a escrita continuar além do buffer, por cima dos dados de controle. Quando a função executa `ret`, a CPU salta para o valor que estiver ali; se foi a entrada que o escreveu, quem escolheu o destino foi ela. O trecho central de um programa de lab:
 
-    O caminho de estudo é incremental e **só no seu binário**:
-    1. Escreva um C vulnerável de propósito e compile **sem proteções** (`-fno-stack-protector -z execstack -no-pie`, ASLR desligado no lab). Com um padrão cíclico, descubra **quantos bytes** até o endereço de retorno (offset) usando o GDB — você *prevê* o offset e *observa* o crash em `0x4141...` (os "AAAA").
-    2. Sobrescreva o endereço de retorno com o endereço de uma função que já existe no binário (ex.: uma `win()`) e veja a execução desviar.
+    ```c
+    void copia(const char *entrada) {
+        char buf[16];
+        strcpy(buf, entrada);           /* vulnerável: não conhece o tamanho de buf */
+        /* correção: snprintf(buf, sizeof buf, "%s", entrada); */
+    }
+    ```
 
-    Depois vêm as **proteções**, uma a uma, para ver cada mecanismo:
-    - **Stack canary** (`-fstack-protector`): um valor aleatório colocado antes do endereço de retorno; se o overflow o altera, o programa **aborta** antes do `ret`. Seu exploit anterior passa a morrer com "stack smashing detected".
-    - **NX / DEP**: a pilha vira **não-executável**, então injetar shellcode na pilha e pular para ele não funciona (daí a evolução para ROP, fora do escopo introdutório).
-    - **ASLR**: endereços são **randomizados** a cada execução, então um endereço fixo no exploit erra.
-    - **PIE**: o próprio binário é carregado em base randômica, randomizando até os endereços das funções internas.
+    ```bash
+    $ gcc -fstack-protector-strong -o vuln vuln.c && ./vuln "$(python3 -c 'print("A" * 64)')"
+    *** stack smashing detected ***: terminated        # SIGABRT, exit 134
+    $ gcc -fno-stack-protector -o vuln vuln.c && ./vuln "$(python3 -c 'print("A" * 64)')"
+    Segmentation fault (core dumped)                   # SIGSEGV, exit 139
+    ```
 
-    A lição não é "escrever exploits avançados", é **entender o mecanismo** e **por que cada proteção existe**: você reproduz o overflow sem proteção, liga cada defesa e observa o exploit quebrar. Tudo num programa que **você escreveu e compilou**, offline, no seu lab. É o laboratório do projeto buffer-overflow-lab.
+    O overflow aconteceu nas duas execuções; o que mudou foi o desfecho. Com o **stack canary**, o compilador põe um valor aleatório entre os buffers e o endereço de retorno e o confere antes do `ret`; como os 64 bytes o sobrescreveram, o processo aborta antes de saltar. Sem o canary, o `ret` usa o lixo escrito pela entrada e o processo cai com SIGSEGV. O canary não impede a escrita, só o uso do retorno corrompido.
+
+    As outras proteções invalidam outras suposições. **NX** (ou DEP) marca a pilha como não executável, então bytes injetados ali não rodam como código. **ASLR** sorteia os endereços de pilha, heap e bibliotecas a cada execução, e **PIE** estende o sorteio ao próprio binário; um endereço fixo no exploit deixa de acertar. Cada uma é uma camada: um vazamento de endereço, por exemplo, enfraquece o ASLR.
+
+    O estudo é incremental e só no seu binário: compilar sem proteções, medir no GDB quantos bytes separam o buffer do endereço de retorno, desviar para uma função que já existe no programa e então religar cada proteção para ver qual suposição ela quebra. A armadilha é tratar "não crashou" como "não é vulnerável": o defeito está no `strcpy`, e a correção de verdade é limitar a cópia ao tamanho do buffer.
   misconceptions:
     - claim: Buffer overflow é coisa antiga, não existe mais.
       correction: As proteções o dificultaram, não o extinguiram; entender o mecanismo base é pré-requisito para tudo em exploração de memória, e o C inseguro ainda existe.
@@ -1548,9 +1743,9 @@
       use: "O alvo do overflow: sobrescrevê-lo desvia a execução no `ret`."
     - term: "Padrão cíclico + GDB para offset"
       use: "Medir quantos bytes até o endereço de retorno."
-    - term: "Compilar sem proteções (`-fno-stack-protector -z execstack -no-pie`)"
+    - term: "Compilar sem proteções (-fno-stack-protector -z execstack -no-pie)"
       use: "Reproduzir o overflow clássico no próprio lab para estudo."
-    - term: "Stack canary (`-fstack-protector`)"
+    - term: "Stack canary (-fstack-protector)"
       use: "Ver a detecção que aborta antes do `ret`."
     - term: "NX / DEP"
       use: "Entender por que injetar código na pilha deixa de funcionar."
@@ -1572,24 +1767,33 @@
   section: wrap-up
   title: Escrever o relatório de pentest
   status: authored
-  objective: Escrever um relatório de pentest de uma máquina de laboratório, com achados estruturados (descrição, impacto, reprodução passo a passo, severidade, correção) e um resumo executivo, provando que cada achado é reproduzível a partir das anotações.
-  whyItMatters: Um teste só vale o que o relatório comunica. Um achado sem reprodução não é corrigido; uma severidade sem critério não é priorizada. Saber escrever o relatório é o que fecha o ciclo da metodologia e o que distingue um profissional de alguém que só "achou coisas".
+  objective: Escrever o relatório de pentest de uma máquina de laboratório, com resumo executivo e achados estruturados, e provar que cada achado é reproduzível só a partir do texto.
+  whyItMatters: "Um teste só vale o que o relatório comunica: achado sem reprodução não é corrigido, e severidade sem critério não é priorizada. É o relatório que fecha o ciclo da metodologia."
   prerequisites: [red-team-lab-methodology, recon-port-service-scanning]
   related: [broken-access-control-idor]
   explanation: |
-    O **relatório** é o produto do pentest. Dois públicos, duas camadas: o **resumo executivo** (risco em linguagem de negócio, sem jargão) e o **detalhe técnico** (um achado por vulnerabilidade, reproduzível). A qualidade de um relatório se mede por uma pergunta: **outra pessoa consegue reproduzir e corrigir cada achado só lendo?**
+    O **relatório** é o produto do pentest: um achado que ninguém consegue reproduzir não é corrigido, e uma severidade sem critério não é priorizada. Ele fala com dois públicos. O resumo executivo traduz o risco para quem decide, sem jargão; o detalhe técnico traz um achado por vulnerabilidade, sempre com a mesma estrutura:
 
-    Cada **achado** tem uma estrutura fixa:
-    - **Descrição/mecanismo**: o que é a falha e por que existe (não só "SQLi na página X", mas a causa);
-    - **Impacto**: o que um atacante consegue (ler dados de todos, virar admin, RCE) — ligado ao negócio;
-    - **Severidade**: um critério explícito (ex.: **CVSS**) para priorizar, não "alta" no chute;
-    - **Reprodução passo a passo**: os comandos/requisições exatos, com saídas, para o defensor repetir;
-    - **Correção**: a mudança concreta que fecha a falha (a parametrização, o `AND owner_id = ?`, o patch);
-    - **Evidência**: captura/saída que prova o achado.
+    ```yaml
+    id: LAB-01
+    titulo: IDOR em GET /notes/{id} expõe notas de outros usuários
+    severidade: Média, 6.5 (CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N)
+    mecanismo: a consulta busca a nota só pelo id, sem filtrar pelo dono da sessão
+    impacto: qualquer usuário logado lê as notas de todos os outros
+    reproducao:
+      - logar como bob (conta sintética do lab) e salvar o cookie em bob.txt
+      - curl -s -b bob.txt http://127.0.0.1:8000/notes/1   # volta a nota da alice
+    correcao: WHERE id = ? AND owner_id = ?, travado por teste de matriz de acesso
+    evidencia: lab/notas/LAB-01/ (comandos e saídas)
+    ```
 
-    O relatório **só é possível** se as anotações da metodologia (Seção A) foram feitas: cada passo datado, cada comando salvo. É por isso que a disciplina de anotar não era opcional — a reprodução do relatório é literalmente o seu diário de bordo editado. Frameworks como **PTES** e **NIST SP 800-115** trazem estrutura de relatório de referência.
+    Cada campo responde a uma pergunta de quem vai corrigir. O mecanismo diz por que a falha existe, não só onde. O impacto liga a falha ao negócio. A severidade usa um critério explícito: o vetor **CVSS** mostra como o número foi obtido (aqui: pela rede, baixa complexidade, exige um login comum, confidencialidade alta) e permite que alguém discorde de um item específico, em vez de discutir um "alta" no chute. A reprodução traz os comandos exatos e o resultado esperado, e a correção aponta a mudança concreta.
 
-    No lab você faz um teste de ponta a ponta de **uma máquina de laboratório** (uma VM do VulnHub, por exemplo): recon → enumeração → exploração → escalada → e escreve o relatório completo. O critério de pronto é um colega (ou você, semanas depois) **reproduzir** cada achado seguindo só o relatório. É o laboratório do projeto pentest-report-project. Tudo em máquina de lab própria/autorizada.
+    O teste de qualidade é um só: outra pessoa, partindo de um snapshot limpo do alvo, reproduz cada achado lendo apenas o relatório? Se travar, faltou informação, e quase sempre ela estava nas anotações que não foram feitas. A seção de reprodução é o diário do teste, editado.
+
+    O resumo executivo é a parte que mais gente lê e a mais difícil de escrever: poucos parágrafos sobre o que foi testado (o escopo da RoE), o pior que um atacante conseguiria e o que corrigir primeiro. PTES e NIST SP 800-115 trazem estruturas de relatório para adaptar.
+
+    A armadilha é escrever no fim, de memória: o id exato, o cookie usado e a ordem dos passos se perdem, e a reprodução vira reconstrução. Tudo em máquina de laboratório própria ou de plataforma que autoriza.
   misconceptions:
     - claim: O relatório é a parte chata; o que importa é achar a falha.
       correction: Um achado sem relatório reproduzível não é corrigido; o relatório é o que gera valor e fecha o ciclo. Achar sem comunicar não resolve nada.

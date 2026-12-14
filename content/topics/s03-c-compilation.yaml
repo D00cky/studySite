@@ -10,13 +10,34 @@
   related: [c-arrays-structs, compilation-pipeline]
   mathThreads: [logic]
   explanation: |
-    Em C, todo valor tem um **tipo** que define quantos bytes ocupa e como seus bits são interpretados. `int`, `long`, `char`, `double` e os tipos de largura fixa de `<stdint.h>` (`int32_t`, `uint8_t`) são os mais comuns. `sizeof(tipo)` diz o tamanho na sua plataforma.
+    Em C, todo valor tem um **tipo** fixado na compilação, que diz quantos bytes ele ocupa e como seus bits são interpretados. O compilador usa os tipos para escolher instruções, converter valores e conferir chamadas, e por isso precisa conhecer a assinatura de uma função antes do primeiro uso.
 
-    Uma **declaração** informa ao compilador que algo existe e qual é o seu tipo (`int soma(int a, int b);`). Uma **definição** fornece o corpo. O compilador precisa ver a declaração antes do uso; por isso existem headers.
+    ```c
+    #include <stdio.h>
+    int dobra(int n);                /* declaração: assinatura conhecida antes do uso */
+    int main(void) {
+        int x = 21;
+        int r = dobra(x);            /* passa uma cópia de x */
+        int y = 3.9;                 /* conversão implícita: guarda 3 */
+        printf("x=%d r=%d y=%d sizeof(long)=%zu\n", x, r, y, sizeof(long));
+        return 3;                    /* vira o exit code do processo */
+    }
+    int dobra(int n) { n = n * 2; return n; }   /* definição: altera só a cópia */
+    ```
 
-    Parâmetros são passados **por valor**: a função recebe uma cópia. Alterar o parâmetro não altera a variável de quem chamou. O valor de retorno de `main` vira o exit code do processo.
+    ```shell
+    $ gcc -Wall -Wextra -o tipos tipos.c && ./tipos; echo "exit=$?"
+    x=21 r=42 y=3 sizeof(long)=8
+    exit=3
+    $ gcc -Wall -Wextra -Wconversion -c tipos.c 2>&1 | grep warning
+    tipos.c:6:13: warning: conversion from 'double' to 'int' changes value from '3.8999999999999999e+0' to '3' [-Wfloat-conversion]
+    ```
 
-    Conversões implícitas acontecem em silêncio: `int x = 3.9;` guarda 3. Compile sempre com `-Wall -Wextra` para que o compilador aponte essas armadilhas.
+    A linha 2 é uma **declaração**: diz que `dobra` existe, recebe um `int` e devolve um `int`. A **definição**, com o corpo, só aparece no fim do arquivo, e tudo funciona porque a declaração veio antes da chamada. Headers (`.h`) existem para isso: reunir declarações que vários arquivos precisam ver.
+
+    `dobra` alterou `n`, mas `x` continuou 21. Parâmetros são passados **por valor**: a função recebe uma cópia, e mudar a cópia não afeta quem chamou. Para alterar a variável original é preciso passar o endereço dela, assunto de ponteiros. O `return 3` de `main` virou o exit code que o shell mostrou em `$?`.
+
+    As armadilhas estão nas conversões e nos tamanhos. `int y = 3.9` compilou sem aviso com `-Wall -Wextra` e guardou 3 em silêncio; só `-Wconversion` acusou. E `sizeof(long)` é 8 neste x86-64 Linux, mas 4 no Windows de 64 bits: o padrão garante só tamanhos mínimos. Quando a largura importa, use `int32_t`, `uint64_t` e afins, de `<stdint.h>`.
   misconceptions:
     - claim: int tem sempre 32 bits.
       correction: O padrão só garante um mínimo. Use `sizeof` ou tipos de `<stdint.h>` quando o tamanho importa.
@@ -93,11 +114,35 @@
   prerequisites: [c-types-functions]
   related: [pointers, cpu-memory-caches]
   explanation: |
-    Um **array** é uma sequência contígua de elementos do mesmo tipo. `int v[5]` reserva `5 * sizeof(int)` bytes seguidos. C **não verifica limites**: `v[5]` acessa memória que não pertence ao array, e o resultado é indefinido.
+    Um **array** é um bloco contíguo de elementos do mesmo tipo, sem nenhum campo extra: `int v[5]` são 5 `int` seguidos, e `v[i]` é calculado como "endereço inicial + i × tamanho do elemento". Uma **struct** guarda campos de tipos diferentes na ordem declarada, e o compilador posiciona cada campo num endereço múltiplo do alinhamento do seu tipo.
 
-    Quando você passa um array para uma função, ele "decai" para um ponteiro para o primeiro elemento. A função não sabe o tamanho — por isso funções em C recebem o tamanho como parâmetro separado.
+    ```c
+    #include <stdio.h>
+    #include <stddef.h>
+    struct r1 { char ativo; double saldo; int id; };
+    struct r2 { double saldo; int id; char ativo; };
+    void f(int v[]) { printf("na função: %zu\n", sizeof v); }   /* aqui v é int * */
+    int main(void) {
+        int v[5] = {0};
+        printf("no main: %zu\n", sizeof v);                    /* 5 * sizeof(int) */
+        f(v);
+        printf("r1: %zu (saldo no offset %zu)  r2: %zu\n",
+               sizeof(struct r1), offsetof(struct r1, saldo), sizeof(struct r2));
+    }
+    ```
 
-    Uma **struct** agrupa campos de tipos diferentes. O compilador pode inserir **padding** entre campos para alinhá-los, então `sizeof(struct)` pode ser maior que a soma dos campos. Structs são copiadas inteiras quando passadas por valor.
+    ```shell
+    $ gcc -Wall -Wextra -o layout layout.c 2>&1 | grep warning
+    layout.c:5:53: warning: 'sizeof' on array function parameter 'v' will return size of 'int *' [-Wsizeof-array-argument]
+    $ ./layout
+    no main: 20
+    na função: 8
+    r1: 24 (saldo no offset 8)  r2: 16
+    ```
+
+    Os números são de x86-64 Linux, onde `int` tem 4 bytes e `double` e ponteiros têm 8. Como o array não guarda o próprio tamanho, passá-lo a uma função entrega só o endereço do primeiro elemento: o array **decai** para ponteiro. Dentro de `f`, `sizeof v` mediu o ponteiro (8), não os 20 bytes, e o gcc avisou. Por isso funções em C recebem ponteiro e tamanho juntos, como `void f(const int *v, size_t n)`. Também não há verificação de limite: `v[5]` calcula um endereço depois do fim e lê ou escreve o que estiver lá, sem erro garantido.
+
+    As duas structs têm os mesmos campos e tamanhos diferentes. Em `r1`, o `double` precisa começar num múltiplo de 8, então o compilador insere 7 bytes de **padding** depois de `ativo`, e mais 4 no fim para que, num array de `r1`, cada `saldo` continue alinhado. Em `r2`, os campos maiores vêm primeiro e sobram só 3 bytes. Num milhão de registros, é a diferença entre 24 e 16 MB. E structs passadas por valor são copiadas inteiras.
   misconceptions:
     - claim: C avisa quando acesso um índice fora do array.
       correction: Não avisa em tempo de execução. Ferramentas como AddressSanitizer ajudam a detectar.
@@ -175,13 +220,33 @@
   prerequisites: [c-types-functions]
   related: [compilation-pipeline, linking-object-files]
   explanation: |
-    Antes de compilar, o **pré-processador** transforma o texto do arquivo. Ele não entende C; trabalha com texto e tokens.
+    Antes do compilador roda o **pré-processador**, que só manipula texto: cola arquivos, troca nomes por trechos e apaga blocos condicionais. Ele não sabe o que é um tipo ou uma expressão em C; o resultado dele, a **unidade de tradução**, é o que o compilador de fato lê.
 
-    `#include "x.h"` cola o conteúdo de `x.h` no lugar da diretiva. `#define N 10` substitui `N` por `10` em todo o resto do arquivo. `#ifdef DEBUG ... #endif` mantém ou remove trechos conforme definições, que podem vir da linha de comando com `-DDEBUG`.
+    ```c
+    #define N 10
+    #define DOBRO(x) x * 2
+    int tamanho = N;
+    int conta = DOBRO(1 + 2);
+    #ifdef DEBUG
+    int debug = 1;
+    #endif
+    ```
 
-    O resultado é uma única **unidade de tradução** — o que o compilador de fato vê. `gcc -E arquivo.c` mostra esse resultado.
+    ```shell
+    $ gcc -E -P macro.c          # -E: para após o pré-processador; -P: sem marcas de linha
+    int tamanho = 10;
+    int conta = 1 + 2 * 2;
+    $ gcc -E -P -DDEBUG macro.c
+    int tamanho = 10;
+    int conta = 1 + 2 * 2;
+    int debug = 1;
+    ```
 
-    Headers costumam ter **include guards** (`#ifndef X_H / #define X_H / ... #endif`) para não serem colados duas vezes. Macros com parâmetros são substituição de texto: `#define DOBRO(x) x*2` faz `DOBRO(1+2)` virar `1+2*2`.
+    `DOBRO(1 + 2)` virou `1 + 2 * 2`, que vale 5, não 6: a macro colou o texto do argumento sem parênteses, e a precedência da multiplicação fez o resto. Uma **macro** é substituição de texto, sem tipos e sem avaliar os argumentos antes; a forma segura é `((x) * 2)`, e mesmo assim um argumento como `i++` é avaliado duas vezes se a macro usa `x` duas vezes. Quando der, prefira uma função `static inline`.
+
+    O bloco `#ifdef DEBUG` só existe na saída quando `DEBUG` foi definido, aqui pela linha de comando com `-DDEBUG`. É assim que builds de debug e de produção acabam compilando código diferente a partir do mesmo arquivo.
+
+    `#include "util.h"` faz a mesma coisa em escala: cola o conteúdo inteiro do header no lugar da diretiva. Um hello world com `#include <stdio.h>` vira centenas de linhas de declarações; rode `gcc -E` nele para ver. Como um header pode ser incluído duas vezes por caminhos diferentes, cada um tem um **include guard** (`#ifndef UTIL_H`, `#define UTIL_H`, `#endif`) que deixa a segunda cópia vazia. E `#include` não traz código compilado: só declarações; as definições chegam no linking.
   misconceptions:
     - claim: "#include importa uma biblioteca já compilada."
       correction: Só cola o texto do header (declarações). O código compilado entra na etapa de linking.
@@ -201,7 +266,7 @@
       - Rode `gcc -E hello.c | wc -l` e compare com sua estimativa.
       - Procure na saída a declaração de `printf`.
       - Crie `util.h` com a declaração de uma função e include guard; inclua duas vezes e veja que não há erro.
-      - Remova o guard e observe o erro (se houver uma definição de tipo no header).
+      - Remova o guard e observe o erro (ele aparece se o header definir uma struct, por exemplo).
     checks:
       - Você localiza a declaração de printf na saída do pré-processador.
       - Você explica o papel do include guard.
@@ -258,16 +323,30 @@
   prerequisites: [c-preprocessor]
   related: [linking-object-files, c-types-functions]
   explanation: |
-    `gcc programa.c -o programa` parece um passo só, mas são quatro:
+    `gcc soma.c -o soma` parece um passo só, mas encadeia quatro etapas: o **pré-processador** expande includes e macros, o **compilador** traduz C para assembly, o montador (assembler) gera código de máquina num **object file** e o **linker** junta object files e bibliotecas num executável. Dá para parar em cada etapa e ver o que ela produz.
 
-    1. **Pré-processamento** (`gcc -E`): resolve `#include` e macros → unidade de tradução.
-    2. **Compilação** (`gcc -S`): traduz C para **assembly** da sua arquitetura → arquivo `.s`.
-    3. **Montagem** (`gcc -c`): converte assembly em código de máquina num **object file** `.o`, que ainda tem referências não resolvidas (como `printf`).
-    4. **Linking**: junta object files e bibliotecas, resolve os símbolos e gera o **executável**.
+    ```shell
+    $ gcc -E soma.c -o soma.i && gcc -S soma.c && gcc -c soma.c && gcc soma.o -o soma
+    $ file soma.i soma.s soma.o soma | cut -d, -f1
+    soma.i: C source
+    soma.s: assembler source
+    soma.o: ELF 64-bit LSB relocatable
+    soma:   ELF 64-bit LSB pie executable
+    $ nm soma.o                  # T: definido aqui; U: falta alguém definir
+    0000000000000014 T main
+                     U printf
+    0000000000000000 T soma
+    $ gcc -c sem_main.c && gcc sem_main.o -o sem_main
+    /usr/bin/ld: /usr/lib/gcc/x86_64-pc-linux-gnu/16/../../../../lib/Scrt1.o: in function `_start':
+    (.text+0x1b): undefined reference to `main'
+    collect2: error: ld returned 1 exit status
+    ```
 
-    Compilar não é executar. Uma função definida fora de `main` é compilada normalmente, vira código no `.o`, mas só roda se alguém a chamar. Um arquivo sem `main` compila com `-c` sem erro; só o linking de um executável exige um `main`.
+    Aqui (gcc em Linux x86-64), `soma.c` define `soma` e um `main` que a chama e imprime com `printf`; `sem_main.c` tem só uma função `quadrado`. `-E` parou após o pré-processamento (`.i`, ainda C), `-S` após a tradução para assembly (`.s`, texto) e `-c` após a montagem (`.o`). O `file` mostra que o `.o` já é código de máquina ELF, mas "relocatable": uma peça, não um programa. O `nm` explica por quê: `soma` e `main` estão definidos, mas `printf` é uma referência que só o linker resolve, buscando a definição na libc.
 
-    A **execução** é outra fase: o sistema operacional carrega o executável, cria um processo e começa a executar a partir do ponto de entrada.
+    `soma` foi compilada e está no `.o` mesmo sendo uma função fora de `main`: compilar transforma todo o código do arquivo, e se ela vai rodar depende de alguém chamá-la. Do mesmo jeito, `sem_main.c` compilou com `-c` sem reclamar. O erro só veio no linking: o código de inicialização (`_start`, em `Scrt1.o`) chama `main`, e ninguém a definiu.
+
+    A mensagem já diz a etapa. Erros com arquivo, linha e coluna (`soma.c:3:5: error`) vêm do compilador; `undefined reference` e `multiple definition` vêm do linker (`ld`). E nada disso executa o programa: a execução é outra fase, quando o sistema operacional carrega o executável num processo e começa pelo ponto de entrada.
   misconceptions:
     - claim: Compilar um programa também o executa.
       correction: Compilar produz um arquivo. Executar é outra etapa, feita pelo sistema operacional quando você roda o binário.
@@ -350,13 +429,31 @@
   related: [c-preprocessor, dynamic-allocation-ownership]
   mathThreads: [graphs]
   explanation: |
-    Cada object file tem uma **tabela de símbolos**: nomes que ele **define** (funções e variáveis globais com corpo) e nomes que ele **usa sem definir** (indefinidos). `nm` mostra isso: `T` para código definido, `U` para indefinido.
+    Cada object file traz uma **tabela de símbolos**: os nomes que ele define (funções e variáveis globais com corpo) e os que ele usa sem definir. O **linker** junta os object files e precisa casar cada símbolo usado com exatamente uma definição; o que fica sem par vira erro.
 
-    O **linker** junta object files e tenta casar cada símbolo indefinido com exatamente uma definição. Se não acha nenhuma: *undefined reference*. Se acha duas: *multiple definition*.
+    ```shell
+    $ gcc -c main.c ops.c && nm main.o ops.o
+    main.o:
+    0000000000000000 T main
+                     U printf
+                     U soma
 
-    Bibliotecas podem entrar de dois jeitos. **Estáticas** (`.a`) têm o código copiado para dentro do executável. **Dinâmicas** (`.so`) ficam fora; o executável guarda só a dependência, e o *dynamic loader* carrega a biblioteca quando o programa começa. `ldd` lista essas dependências.
+    ops.o:
+    0000000000000000 b conta
+    0000000000000000 T soma
+    $ gcc main.o -o calc               # esqueceu ops.o
+    /usr/bin/ld: main.o: in function `main':
+    main.c:(.text+0xf): undefined reference to `soma'
+    collect2: error: ld returned 1 exit status
+    $ gcc main.o ops.o -o calc && ./calc
+    5
+    ```
 
-    `static` numa função global limita o símbolo ao próprio arquivo, evitando colisões de nome.
+    No exemplo (gcc em Linux x86-64), `main.c` inclui `ops.h` e chama `soma(2, 3)`; `ops.c` define `soma` e um contador `static int conta`. O header deixou `main.c` compilar, mas não trouxe código: em `main.o`, `soma` e `printf` aparecem como `U` (indefinidos). `T` marca código definido, e letras minúsculas, como o `b` de `conta`, marcam símbolos locais, invisíveis para outros arquivos. É o efeito de `static`: dois arquivos podem ter cada um o seu `conta` sem colidir.
+
+    Sem `ops.o`, o linker não achou definição para `soma`: **undefined reference**, indicando o arquivo e a função que fizeram a chamada. O erro simétrico, **multiple definition**, aparece quando dois object files definem o mesmo símbolo global. Nenhum dos dois é erro de sintaxe: o código pode estar certo e a lista de peças, incompleta.
+
+    O `printf` continuou `U` porque vem de uma biblioteca. Uma biblioteca estática (`.a`) é um pacote de object files, e o linker copia para o executável só os que resolvem símbolos pendentes. Uma biblioteca dinâmica (`.so`) fica fora: o executável registra a dependência e o *dynamic loader* carrega a biblioteca quando o processo começa. É assim que a libc chega ao programa; `ldd ./calc` lista essas dependências, e uma `.so` ausente na máquina de deploy é um erro que só aparece na execução.
   misconceptions:
     - claim: Se o header foi incluído, a função vai funcionar.
       correction: O header só declara. Sem o object file ou biblioteca com a definição, o linker reclama.

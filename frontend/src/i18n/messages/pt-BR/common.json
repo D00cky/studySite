@@ -155,7 +155,7 @@
     "intro": "Com isto você já começa e resolve a maior parte do dia a dia; o resto vem com o tempo"
   },
   "deepDive": {
-    "summary": "Aprofundamento — para depois ({count})",
+    "title": "Aprofundamento",
     "intro": "Assuntos que valem a pena quando o essencial estiver firme ou quando o problema pedir.",
     "when": "Quando: "
   },

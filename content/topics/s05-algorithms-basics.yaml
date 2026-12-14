@@ -10,17 +10,35 @@
   related: [searching-sorting, dynamic-arrays, profiling-benchmarks]
   mathThreads: [proofs, combinatorics]
   explanation: |
-    Análise de complexidade responde: **quando a entrada dobra, o que acontece com o custo?** Em vez de cronometrar uma máquina específica, contamos operações básicas (comparações, acessos à memória, iterações) em função do tamanho `n` e olhamos só o termo que domina quando `n` cresce.
+    Análise de complexidade responde a uma pergunta: quando a entrada dobra, o que acontece com o custo? Em vez de cronometrar uma máquina, contamos operações básicas em função do tamanho `n` e ficamos só com o termo que domina quando `n` cresce.
 
-    A notação formaliza isso. `f(n) = O(g(n))` quer dizer que existem constantes `c` e `n0` tais que `f(n) <= c·g(n)` para todo `n >= n0` — um **limite superior**. `Ω` é o limite inferior e `Θ` é os dois ao mesmo tempo. Dois laços aninhados de `0` a `n` fazem `n·n` iterações; um laço que divide o intervalo pela metade a cada passo faz cerca de `log2 n`. Contar é **combinatória**: somas como `1 + 2 + ... + n = n(n+1)/2` explicam por que "para cada i, percorra até i" ainda é quadrático.
+    ```python
+    def pares(n):          # compara cada par uma vez: para cada i, todo j > i
+        return sum(1 for i in range(n) for j in range(i + 1, n))
 
-    Três cuidados separam análise útil de decoreba:
+    def metades(n):        # corta o intervalo pela metade até sobrar 1
+        passos = 0
+        while n > 1:
+            n //= 2
+            passos += 1
+        return passos
 
-    - **Qual caso?** Pior caso, caso médio (com que distribuição de entrada?) e custo **amortizado** (média ao longo de uma sequência de operações) são perguntas diferentes.
-    - **Constantes importam em `n` real.** O modelo RAM supõe que todo acesso à memória custa igual, mas um *cache miss* custa ~100x um acerto. Dois algoritmos `O(n)` podem diferir 10x por localidade.
-    - **Memória também é custo**: espaço auxiliar, alocações e quantas páginas o programa toca.
+    for n in (1000, 2000, 4000):
+        print(n, pares(n), metades(n))
+    ```
 
-    A forma honesta de usar a teoria é como **hipótese**: preveja a curva, meça com tamanhos crescentes (dobrando `n`) e compare a razão `T(2n)/T(n)` — perto de 2 sugere linear, perto de 4 sugere quadrático. Quando a medição discorda da previsão, há algo no mecanismo (cache, alocação, branch prediction) que o modelo ignorou.
+    ```shell
+    $ python3 conta.py
+    1000 499500 9
+    2000 1999000 10
+    4000 7998000 11
+    ```
+
+    Dobrar `n` multiplicou `pares` por 4 e somou 1 a `metades`. Os números batem com fórmulas tiradas do código: comparar cada par faz `(n−1) + (n−2) + ... + 1 = n(n−1)/2` operações, e cortar pela metade até sobrar 1 leva `⌊log₂ n⌋` passos. Laços aninhados multiplicam; um laço que divide o problema ao meio contribui com `log n`. Contar é combinatória, e é por isso que "para cada i, percorra o resto" continua quadrático mesmo fazendo metade do trabalho de dois laços completos.
+
+    A **notação O** formaliza o "termo que domina": `f(n) = O(g(n))` quando existem constantes `c` e `n₀` com `f(n) ≤ c·g(n)` para todo `n ≥ n₀`. É um limite superior; `Ω` é o inferior e `Θ`, os dois juntos. Essas letras não escolhem o caso: pior caso, caso médio e custo **amortizado** (a média ao longo de uma sequência de operações) são perguntas diferentes, e cada uma pode ser respondida com O, Ω ou Θ.
+
+    A armadilha é esquecer que o modelo supõe que todo acesso à memória custa igual. Um cache miss custa da ordem de 100 vezes um acerto no L1, e dois algoritmos O(n) podem diferir 10 vezes por localidade. Use a teoria como hipótese: preveja a curva, meça com `n` dobrando e olhe a razão `T(2n)/T(n)`. Perto de 2 sugere linear; perto de 4, quadrático. Quando a medição discorda, há um mecanismo (cache, alocação, coleta de lixo) que o modelo ignorou.
   misconceptions:
     - claim: O(n) é sempre mais rápido que O(n²).
       correction: A notação esconde constantes e vale para n grande. Para n pequeno, um algoritmo quadrático com bom acesso à memória (insertion sort) costuma vencer; por isso bibliotecas misturam algoritmos.
@@ -105,17 +123,31 @@
   related: [binary-search-trees, heaps-priority-queues, indexes]
   mathThreads: [proofs, combinatorics]
   explanation: |
-    **Busca linear** olha cada elemento: `O(n)`, funciona em qualquer ordem. **Busca binária** exige um array ordenado e descarta metade do intervalo por comparação: `O(log n)`. O difícil não é a ideia, é a fronteira. A técnica que evita erros é escrever o **invariante de laço**: "se o alvo existe, ele está em `a[lo..hi)`". Cada passo precisa (1) manter o invariante e (2) encolher o intervalo; quando `lo == hi`, o invariante diz a resposta. Isso é uma prova: inicialização, manutenção e término.
+    A busca binária descarta metade de um array ordenado a cada comparação, então acha a posição em `O(log n)` passos, contra `O(n)` da busca linear. A ideia é simples; o difícil é a fronteira, e o que evita off-by-one é escrever o **invariante de laço** antes do código.
 
-    Ordenações por comparação também se explicam por invariantes:
+    ```python
+    def lower_bound(a, x):
+        """Primeiro índice i com a[i] >= x (len(a) se não houver)."""
+        lo, hi = 0, len(a)              # invariante: a[:lo] < x <= a[hi:]
+        while lo < hi:                  # [lo, hi) encolhe a cada volta
+            mid = lo + (hi - lo) // 2
+            if a[mid] < x:
+                lo = mid + 1            # a[mid] e tudo antes são < x
+            else:
+                hi = mid                # a[mid] >= x: a resposta é mid ou antes
+        return lo                       # lo == hi: o invariante dá a resposta
 
-    - **Insertion sort**: `a[0..i)` está ordenado; insere `a[i]` deslocando os maiores. `O(n²)` no pior caso, mas linear quase ordenado e muito amigo do cache.
-    - **Merge sort**: divide, ordena as metades e intercala; `O(n log n)` sempre, precisa de `O(n)` de memória extra, é **estável** (iguais mantêm a ordem original).
-    - **Quicksort**: particiona em torno de um pivô; `O(n log n)` esperado, `O(n²)` com pivô ruim (array já ordenado e pivô no extremo).
+    a = [2, 4, 4, 9]
+    print([lower_bound(a, x) for x in (1, 4, 5, 9, 10)])   # [0, 1, 3, 3, 4]
+    ```
 
-    Existe um limite: qualquer ordenação **só por comparação** precisa de `Ω(n log n)` comparações no pior caso, porque há `n!` ordens possíveis e cada comparação no máximo divide as possibilidades ao meio (`log2(n!) ≈ n log2 n`). Counting sort e radix sort escapam disso porque não comparam — olham os dígitos da chave.
+    O invariante diz que tudo antes de `lo` é menor que `x` e tudo a partir de `hi` é maior ou igual. No início ele vale porque as duas partes estão vazias; cada volta o mantém (os comentários dizem por quê) e encolhe o intervalo, então o laço termina; quando `lo == hi`, `lo` é a resposta. Inicialização, manutenção e término formam uma prova, e ela explica até os casos de borda: com repetições, o primeiro 4 (índice 1); acima de todos, `len(a)`.
 
-    **Estabilidade** importa quando se ordena por várias chaves: ordenar tarefas por prazo e depois, de forma estável, por prioridade deixa tarefas de mesma prioridade ainda ordenadas por prazo. Na prática, bibliotecas usam híbridos (introsort, Timsort) que trocam de algoritmo conforme o tamanho e o padrão dos dados.
+    Ordenações também se explicam por invariantes. Insertion sort mantém `a[0..i)` ordenado e insere o próximo deslocando os maiores: O(n²) no pior caso, quase linear em entrada quase ordenada. Merge sort ordena metades e intercala: O(n log n) sempre, com O(n) de memória extra. Quicksort particiona em torno de um pivô: O(n log n) esperado, O(n²) com pivô ruim, como o último elemento de um array já ordenado.
+
+    Nenhuma ordenação que só compara faz menos de cerca de `n log₂ n` comparações no pior caso: há `n!` ordens possíveis, cada comparação no máximo corta as possibilidades pela metade e `log₂(n!) ≈ n log₂ n`. Counting sort e radix sort escapam porque olham os dígitos da chave.
+
+    Uma ordenação é **estável** quando chaves iguais mantêm a ordem original. Ordenar tarefas por prazo e depois, de forma estável, por prioridade deixa as de mesma prioridade em ordem de prazo. Bibliotecas usam híbridos (introsort, Timsort) que trocam de algoritmo conforme o tamanho e o padrão dos dados.
   misconceptions:
     - claim: Busca binária é trivial de implementar.
       correction: Variações em `mid`, `<` vs `<=` e `hi = mid` vs `hi = mid - 1` geram laços infinitos e acessos fora do array. Sem um invariante explícito, é fácil errar; `(lo + hi) / 2` ainda pode estourar int com arrays enormes.
@@ -194,22 +226,41 @@
   stage: s05-algorithms-basics
   title: Arrays dinâmicos
   status: authored
-  objective: Analisar o custo amortizado do redimensionamento e comparar estratégias de crescimento.
+  objective: Calcular e medir o custo amortizado do redimensionamento, comparando crescimento geométrico e aditivo.
   whyItMatters: ArrayList em Java, arrays em JavaScript e vetores em geral funcionam assim. Entender o redimensionamento explica picos de latência, uso de memória inesperado e por que ponteiros para dentro de um vetor podem ficar inválidos.
   prerequisites: [complexity-analysis, dynamic-allocation-ownership]
   related: [hash-tables, stacks-queues, memory-allocators]
   mathThreads: [proofs, combinatorics]
   explanation: |
-    Um **array dinâmico** guarda três coisas: um ponteiro para um bloco contíguo, o `len` (quantos elementos estão em uso) e a `cap` (quantos cabem). `push` escreve em `data[len++]` enquanto `len < cap`. Quando enche, aloca um bloco maior, copia tudo e libera o antigo — em C, `realloc` faz isso e **pode mover o bloco**, invalidando qualquer ponteiro para elementos antigos.
+    Um **array dinâmico** guarda um ponteiro para um bloco contíguo, `len` (elementos em uso) e `cap` (quantos cabem). `push` escreve em `data[len++]` enquanto há espaço; quando enche, aloca um bloco maior, copia tudo e libera o antigo. A estratégia de crescimento decide quanto essas cópias custam.
 
-    A estratégia de crescimento decide tudo:
+    ```python
+    def copias(n, cresce):
+        cap, tam, total = 1, 0, 0
+        for _ in range(n):              # n pushes
+            if tam == cap:              # cheio: aloca um bloco maior e copia tudo
+                total += tam
+                cap = cresce(cap)
+            tam += 1
+        return total
 
-    - **Crescer somando** uma constante `k`: a cada `k` pushes há uma cópia de tudo. O total copiado é `k + 2k + 3k + ... ≈ n²/(2k)` — quadrático.
-    - **Crescer multiplicando** por um fator `r > 1` (2 ou 1,5): as cópias somam `1 + 2 + 4 + ... + n < 2n`. Dividindo pelos `n` pushes, cada um custa `O(1)` **amortizado**, mesmo que um push isolado custe `O(n)`.
+    for n in (100_000, 200_000):
+        dobra = copias(n, lambda c: c * 2)
+        soma = copias(n, lambda c: c + 100)
+        print(f"n={n}: dobrando {dobra} ({dobra / n:.1f}/push)  somando 100 {soma} ({soma / n:.0f}/push)")
+    ```
 
-    A prova clássica é o **método do banqueiro**: cobre 3 "moedas" por push — 1 paga a escrita e 2 ficam guardadas. Quando a capacidade dobra de `c` para `2c`, os `c/2` elementos inseridos desde a última cópia guardaram `c` moedas, exatamente o necessário para copiar os `c` elementos. O saldo nunca fica negativo, então o custo total é no máximo `3n`.
+    ```shell
+    $ python3 vec.py
+    n=100000: dobrando 131071 (1.3/push)  somando 100 49951000 (500/push)
+    n=200000: dobrando 262143 (1.3/push)  somando 100 199902000 (1000/push)
+    ```
 
-    Encolher exige cuidado: se o array encolher pela metade quando ficar meio cheio, alternar push/pop na fronteira causa cópias a cada operação (*thrashing*). A solução é encolher só quando chegar a 1/4. O fator também é um trade-off: 2 desperdiça até metade da memória; 1,5 desperdiça menos e, com alguns alocadores, permite reaproveitar blocos liberados.
+    A simulação conta os elementos copiados nos redimensionamentos. Crescendo de 100 em 100, há uma cópia completa a cada 100 pushes, o total é `100 + 200 + ... ≈ n²/200` e o custo médio por push dobra quando `n` dobra: quadrático. Dobrando a capacidade, as cópias somam `1 + 2 + 4 + ... < 2n`, e o custo médio fica constante, cerca de 1,3 cópia por push.
+
+    Isso é custo **amortizado**: O(1) por push na média de qualquer sequência, embora o push que dispara o resize custe O(n). A prova clássica é o método do banqueiro: cobre 3 moedas por push, uma paga a escrita e duas ficam guardadas. Quando a capacidade dobra de `c` para `2c`, os `c/2` elementos inseridos desde a última cópia guardaram `c` moedas, o preço exato de copiar os `c` elementos. O saldo nunca fica negativo, então o total é no máximo `3n`.
+
+    Duas armadilhas vêm do mecanismo. Em C, `realloc` pode mover o bloco, e qualquer ponteiro guardado para um elemento fica pendurado depois de um push. E o push caro existe: num serviço sensível a latência, pré-alocar (`new ArrayList<>(n)`, `ensureCapacity`) evita o pico. Encolher também pede cuidado: reduzir à metade quando o array fica meio cheio faz uma sequência push/pop na fronteira copiar tudo a cada operação; encolha só quando chegar a 1/4. O fator é um trade-off: 2 pode deixar metade da capacidade sem uso, 1,5 desperdiça menos.
   misconceptions:
     - claim: Amortizado O(1) significa que todo push é rápido.
       correction: Um push que dispara o resize custa O(n) e pode causar um pico de latência. Amortizado é a média ao longo da sequência, não uma garantia por operação.
@@ -295,17 +346,27 @@
   related: [dynamic-arrays, stacks-queues, cpu-memory-caches, memory-debugging]
   mathThreads: [proofs]
   explanation: |
-    Uma **lista ligada** é uma sequência de nós alocados separadamente, cada um com um valor e um ponteiro para o próximo (`next`); na **duplamente ligada**, também para o anterior (`prev`). Inserir ou remover num ponto **que você já tem em mãos** custa `O(1)`: só religa ponteiros, sem deslocar nada. Mas chegar à posição `i` custa `O(i)`, porque é preciso seguir os ponteiros um a um.
+    Uma **lista ligada** guarda cada elemento num nó alocado à parte, com um ponteiro para o próximo (`next`) e, na duplamente ligada, para o anterior (`prev`). Inserir ou remover num nó que você já tem em mãos custa O(1), porque só religa ponteiros; chegar à posição `i` custa O(i), porque é preciso seguir os ponteiros um a um.
 
-    O custo escondido é a **localidade**. Num array, o próximo elemento está nos bytes seguintes — o hardware traz linhas de 64 bytes e o *prefetcher* adivinha o padrão. Numa lista, cada `p = p->next` é uma **dependência de carga**: o processador só sabe o próximo endereço depois que o atual chegou da memória. Se os nós estão espalhados pela heap, cada passo pode ser um *cache miss* de ~100 ns. Por isso percorrer uma lista de 10 milhões de nós pode ser 10–50x mais lento que um array do mesmo tamanho, apesar de ambos serem `O(n)`.
+    ```c
+    /* trecho de lista.c: n = 10 milhões de elementos */
+    struct no { long val; struct no *next; };
+    for (long i = 0; i < n; i++) s += a[i];                      /* array contíguo */
+    for (struct no *p = cabeca; p; p = p->next) s += p->val;     /* lista */
+    ```
 
-    Truques que simplificam e protegem o código:
+    ```shell
+    $ gcc -O2 -o lista lista.c && ./lista
+    array:               0.4 ns/elemento
+    lista em ordem:      1.7 ns/elemento
+    lista embaralhada:  99.8 ns/elemento
+    ```
 
-    - **Nó sentinela** (dummy): um nó fixo antes do primeiro elimina os casos especiais de lista vazia e de inserção na cabeça.
-    - **Ponteiro para ponteiro** (`node **pp`): remove sem tratar a cabeça separadamente.
-    - **Listas intrusivas**: o nó fica dentro da struct do dado (como `struct list_head` no kernel), evitando uma alocação extra por elemento.
+    Os três percursos fazem a mesma soma em O(n), e os tempos (x86-64, `-O2`; variam por máquina) diferem mais de 200 vezes. Na lista em ordem, os nós estão lado a lado na memória, e ela perde pouco para o array. A embaralhada usa os mesmos nós ligados numa ordem aleatória: cada `p = p->next` cai numa cache line diferente, e o processador só descobre o próximo endereço depois que o nó atual chega da RAM. Essa **dependência de carga** impede que o prefetcher e a CPU adiantem o trabalho, e cada passo paga a latência inteira da memória. Numa lista real, com nós criados em momentos diferentes, o layout pode se aproximar do caso embaralhado.
 
-    Os bugs típicos são de memória: usar `p->next` depois de `free(p)`, perder o resto da lista ao religar na ordem errada, ou criar um ciclo sem querer. Um invariante ajuda a testar: "seguindo `next` a partir da cabeça chego a NULL em exatamente `len` passos, e para todo nó `n->next->prev == n`".
+    Daí a regra prática: prefira estruturas contíguas (`ArrayList`, `ArrayDeque`, vetor) e use lista quando já tem o nó e precisa inserir ou remover no meio, como numa cache LRU ou nas listas intrusivas do kernel, em que o nó fica dentro da própria struct do dado.
+
+    Os bugs típicos são de memória: ler `p->next` depois de `free(p)`, perder o resto da lista ao religar na ordem errada ou criar um ciclo sem querer. Um **nó sentinela**, fixo antes do primeiro, elimina os casos especiais de lista vazia e de cabeça. Um invariante verificável pega religações erradas na hora: seguindo `next` a partir da cabeça, chego ao fim em exatamente `len` passos, e `n->next->prev == n` para todo nó.
   misconceptions:
     - claim: Inserir no meio de uma lista ligada é O(1), então ela é melhor que array para inserções.
       correction: É O(1) só se você já tem o ponteiro para a posição. Encontrar a posição é O(n) com cache misses; na prática, deslocar elementos de um array costuma ser mais rápido até tamanhos bem grandes.
@@ -388,17 +449,33 @@
   related: [bounded-queues, graphs-traversal, stack-heap-lifetime, tokenizing-parsing]
   mathThreads: [proofs]
   explanation: |
-    **Pilha** e **fila** são interfaces definidas pela ordem de saída. A pilha é **LIFO** (o último a entrar é o primeiro a sair: `push`/`pop`); a fila é **FIFO** (`enqueue`/`dequeue`). Ambas prometem `O(1)` por operação; a pergunta é com qual estrutura cumprir isso.
+    Pilha e fila são interfaces definidas pela ordem de saída. A **pilha** é LIFO: o último a entrar é o primeiro a sair (`push`/`pop`). A **fila** é FIFO: sai primeiro quem entrou primeiro (`enqueue`/`dequeue`). As duas prometem O(1) por operação; a pergunta é que estrutura cumpre isso.
 
-    A **pilha** sobre array dinâmico é natural: `push` escreve em `data[top++]`, `pop` lê `data[--top]`. A **call stack** do processo é exatamente isso, com frames em vez de inteiros; recursão profunda demais esgota a área reservada. Pilhas também aparecem em desfazer/refazer, avaliação de expressões, verificação de parênteses e DFS iterativa.
+    ```python
+    class Ring:
+        def __init__(self, cap):
+            self.buf, self.head, self.tail, self.count = [None] * cap, 0, 0, 0
+        def push(self, x):
+            if self.count == len(self.buf): raise OverflowError("cheia")
+            self.buf[self.tail] = x
+            self.tail = (self.tail + 1) % len(self.buf); self.count += 1
+        def pop(self):
+            if self.count == 0: raise IndexError("vazia")
+            x, self.head = self.buf[self.head], (self.head + 1) % len(self.buf)
+            self.count -= 1; return x
+    r = Ring(3)
+    for x in "abc": r.push(x)
+    print(r.pop()); r.push("d")             # imprime a; tail dá a volta e reusa buf[0]
+    print(r.buf, r.head, r.tail, r.count)   # ['d', 'b', 'c'] 1 1 3
+    ```
 
-    A **fila** sobre array tem um problema: remover do início deslocando tudo custa `O(n)`. O **buffer circular** resolve com dois índices, `head` (próximo a sair) e `tail` (próximo a entrar), que avançam módulo a capacidade: `tail = (tail + 1) % cap`. Ninguém se desloca; os índices dão a volta. Detalhes que pegam:
+    A pilha sobre array é direta: `push` escreve em `data[top++]` e `pop` lê `data[--top]`. A call stack do processo é isso, com frames no lugar de valores, e recursão profunda demais esgota o espaço reservado. Pilhas também resolvem desfazer/refazer, avaliação de expressões, parênteses balanceados e DFS iterativa.
 
-    - Distinguir **cheio** de **vazio** (ambos têm `head == tail`): guarde `count` ou deixe uma posição sempre livre.
-    - Com `cap` potência de 2, `% cap` vira `& (cap - 1)`, o truque usado no kernel.
-    - Ao crescer, copie os elementos **na ordem lógica** (de `head` dando a volta), não o bloco cru.
+    Na fila, tirar do início de um array deslocando tudo custa O(n). O **buffer circular** do exemplo resolve com dois índices, `head` (próximo a sair) e `tail` (próxima posição livre), que avançam módulo a capacidade. Ninguém se desloca; os índices dão a volta. Depois de três `push` e um `pop`, o `tail` voltou a 0 e o `d` ocupou o lugar do `a`.
 
-    Filas **limitadas** (capacidade fixa) são uma decisão de projeto: quando enchem, o produtor espera, descarta ou recebe erro — isso é *backpressure*. Uma fila ilimitada só esconde o problema até a memória acabar. Esse é o ponto de partida para as filas entre threads da etapa de concorrência.
+    A última linha mostra a armadilha: com a fila cheia, `head == tail`, a mesma condição da fila vazia. Por isso a estrutura guarda `count` (ou deixa uma posição sempre livre). Com `cap` potência de 2, `% cap` pode virar `& (cap - 1)`, como no kernel. Ao crescer, copie os elementos na ordem lógica, a partir de `head`, e não o bloco cru.
+
+    O `push` na fila cheia lança erro em vez de crescer, e isso é decisão de projeto. Uma fila **limitada** obriga a escolher o que acontece quando enche: o produtor espera, o item é descartado ou quem envia recebe erro. Isso é **backpressure**. Uma fila sem limite só adia o problema até a memória acabar.
   misconceptions:
     - claim: Uma fila precisa de lista ligada para ter dequeue O(1).
       correction: Um buffer circular sobre array dá O(1) sem uma alocação por elemento e com melhor localidade; é o que ArrayDeque e o kernel usam.

@@ -10,13 +10,33 @@
   related: [stack-heap-lifetime, c-strings]
   mathThreads: [logic]
   explanation: |
-    Um **ponteiro** é uma variável que guarda um endereço de memória. `int *p = &x;` faz `p` guardar o endereço de `x`; `*p` acessa o valor nesse endereço. Alterar `*p` altera `x`.
+    Um **ponteiro** é uma variável que guarda um endereço de memória. `&x` produz o endereço de `x`; `*p` segue o endereço guardado em `p` e acessa o valor que está lá, para ler ou para escrever.
 
-    É assim que uma função altera dados de quem a chamou: em vez do valor, recebe o endereço (`void incrementa(int *n) { (*n)++; }`).
+    ```c
+    #include <stdio.h>
+    void incrementa(int *n) { (*n)++; }        /* recebe o endereço, altera o original */
+    int main(void) {
+        int x = 5;
+        int *p = &x;
+        incrementa(p);
+        printf("x=%d *p=%d\n", x, *p);
+        int v[3] = {10, 20, 30};
+        int *q = v;                            /* v decai para &v[0] */
+        printf("q=%p q+1=%p *(q+2)=%d\n", (void *)q, (void *)(q + 1), *(q + 2));
+    }
+    ```
 
-    **Aritmética de ponteiros** anda em unidades do tipo apontado: se `p` aponta para um `int`, `p + 1` aponta para o próximo `int`, `sizeof(int)` bytes adiante. `v[i]` é definido como `*(v + i)` — por isso arrays e ponteiros andam juntos.
+    ```shell
+    $ gcc -Wall -Wextra -o ptr ptr.c && ./ptr
+    x=6 *p=6
+    q=0x7ffecc6af0ec q+1=0x7ffecc6af0f0 *(q+2)=30
+    ```
 
-    `NULL` indica "não aponta para nada". Desreferenciar NULL, um ponteiro não inicializado ou um endereço já liberado é comportamento indefinido.
+    `incrementa` recebeu uma cópia, como todo parâmetro em C, mas uma cópia do endereço de `x`. Seguindo esse endereço com `*n`, ela alterou a variável de quem chamou. É o jeito de uma função em C mudar dados do chamador ou devolver mais de um resultado, e é o que as referências de Java e JavaScript fazem por baixo.
+
+    Os endereços mostram a **aritmética de ponteiros**: `q + 1` não andou 1 byte, andou 4 (de `...ec` para `...f0`), o `sizeof(int)` deste x86-64. Somar a um ponteiro anda em unidades do tipo apontado, e `v[i]` é definido como `*(v + i)`; por isso arrays e ponteiros andam juntos. Os endereços mudam a cada execução por causa do ASLR, mas a distância entre os elementos não.
+
+    A armadilha é desreferenciar um ponteiro que não aponta para um objeto vivo. `NULL` significa "não aponta para nada", e `*p` com `p == NULL` costuma derrubar o programa com segmentation fault. Pior é um ponteiro não inicializado ou um endereço já liberado: o acesso pode parecer funcionar, ler lixo ou corromper outro dado. É **comportamento indefinido**, e o compilador não é obrigado a avisar. Inicialize todo ponteiro, com `NULL` se ainda não houver endereço, e confira antes de usar quando ele puder faltar.
   misconceptions:
     - claim: Ponteiro e array são a mesma coisa.
       correction: Um array é um bloco de memória; um ponteiro guarda um endereço. O array decai para ponteiro em muitas expressões, mas sizeof e atribuição se comportam diferente.
@@ -96,15 +116,39 @@
   prerequisites: [pointers]
   related: [dynamic-allocation-ownership, cpu-memory-caches]
   explanation: |
-    Um processo tem regiões de memória com papéis diferentes. As principais para começar:
+    Um processo organiza a memória em regiões com regras de vida diferentes. A **stack** guarda as variáveis locais de cada chamada num *stack frame*, criado quando a função começa e descartado quando ela retorna. A **heap** guarda o que foi pedido com `malloc` e vive até um `free`. Globais e `static` ficam numa região de dados que existe do início ao fim do programa.
 
-    - **Stack**: guarda variáveis locais e informações de cada chamada de função (o *stack frame*). Cresce quando uma função é chamada e encolhe quando ela retorna. Rápida e automática, mas limitada em tamanho.
-    - **Heap**: memória pedida explicitamente com `malloc` e devolvida com `free`. Vive até alguém liberar.
-    - **Dados estáticos**: variáveis globais e `static`, que existem durante toda a execução.
+    ```c
+    #include <stdio.h>
+    #include <stdlib.h>
+    int global = 1;                                    /* dados estáticos */
+    int *pega(void) { int local = 42; int *p = &local; return p; }
+    void outra(void) { volatile int lixo[4] = {7, 7, 7, 7}; (void)lixo; }
+    int main(void) {
+        int local = 2;                                 /* stack */
+        int *heap = malloc(sizeof *heap);              /* heap */
+        printf("global %p\nheap   %p\nlocal  %p\n", (void *)&global, (void *)heap, (void *)&local);
+        int *pendurado = pega();                       /* o frame de pega já acabou */
+        printf("antes:  %d\n", *pendurado);
+        outra();                                       /* nova chamada reusa a stack */
+        printf("depois: %d\n", *pendurado);
+    }
+    ```
 
-    **Lifetime** é o intervalo em que um objeto existe. Uma variável local deixa de existir quando a função retorna; um ponteiro para ela vira um *dangling pointer*. O valor pode até parecer correto por um tempo — até a próxima chamada reaproveitar aquele espaço da stack.
+    ```shell
+    $ gcc -Wall -Wextra -o vida vida.c && ./vida
+    global 0x5576ef80e028
+    heap   0x5577268c8010
+    local  0x7ffc899c0514
+    antes:  42
+    depois: 7
+    ```
 
-    Recursão muito profunda esgota a stack e gera *stack overflow*.
+    Os três endereços caem em regiões distantes: dados estáticos e heap logo depois do executável, a stack no alto do espaço de endereços. `cat /proc/<pid>/maps` mostra essas regiões com nome, e os números mudam a cada execução por causa do ASLR.
+
+    O resto mostra o **lifetime**, o intervalo em que um objeto existe. O `local` de `pega` deixou de existir quando `pega` retornou, mas o ponteiro continuou guardando o endereço: virou um *dangling pointer*. Logo depois, o valor ainda parecia certo porque ninguém tinha reaproveitado aquele pedaço da stack; a chamada a `outra` montou o frame dela no mesmo lugar e escreveu 7 por cima.
+
+    Esse resultado vale para esta compilação (gcc sem otimização, x86-64). Com `-O2`, o mesmo programa imprimiu 0 e 0, e o gcc avisou `function returns address of local variable`. Não existe valor certo: usar um objeto fora do seu lifetime é comportamento indefinido. Escolha onde o dado vive pelo tempo que ele precisa existir: até a função retornar, na stack; além disso, na heap, com um dono que chame `free`. A stack também é pequena (8 MiB é um limite comum no Linux, veja `ulimit -s`), e recursão profunda ou arrays locais enormes a esgotam: stack overflow.
   misconceptions:
     - claim: Se o valor ainda aparece certo, devolver o endereço de uma variável local funciona.
       correction: É comportamento indefinido; o espaço será reutilizado pela próxima chamada.
@@ -186,16 +230,42 @@
   related: [memory-debugging, c-strings]
   mathThreads: [proofs]
   explanation: |
-    `malloc(n)` reserva n bytes na heap e devolve um ponteiro (ou NULL se falhar). `calloc` também zera a memória. `realloc(p, n)` muda o tamanho e **pode mover o bloco** — o ponteiro antigo deixa de valer. `free(p)` devolve o bloco.
+    `malloc(n)` pede n bytes ao alocador da heap e devolve um ponteiro, ou `NULL` se não conseguir; `free(p)` devolve o bloco. A linguagem não registra quem deve chamar `free` nem quando: essa responsabilidade, o **ownership**, é uma convenção que o código precisa deixar explícita.
 
-    C não diz quem deve chamar `free`. Por isso definimos uma regra de **ownership**: para cada bloco, exatamente um dono é responsável por liberá-lo. Documente isso na interface: "a função devolve memória que o chamador deve liberar" ou "a função apenas empresta o ponteiro".
+    ```c
+    #include <stdio.h>
+    #include <stdlib.h>
+    #include <string.h>
+    /* Devolve uma cópia na heap: quem chama passa a ser o dono e deve liberar. */
+    char *copia(const char *s) {
+        char *p = malloc(strlen(s) + 1);
+        if (p) strcpy(p, s);
+        return p;
+    }
+    int main(void) {
+        char *nome = copia("ana");
+        free(nome);                       /* o dono liberou... */
+        printf("%c\n", nome[0]);          /* ...e usou depois: use-after-free */
+    }
+    ```
 
-    Os erros clássicos:
-    - **Leak**: o último ponteiro para um bloco se perde sem free.
-    - **Double free**: liberar o mesmo bloco duas vezes.
-    - **Use-after-free**: usar um ponteiro depois do free.
+    ```shell
+    $ gcc -g -fsanitize=address -o dono dono.c && ./dono 2>&1 | grep -E 'ERROR|here:|dono.c'
+    ==2655866==ERROR: AddressSanitizer: heap-use-after-free on address 0x7b68f63e0010 at pc 0x55d99f3ca26c bp 0x7ffe8ee90ae0 sp 0x7ffe8ee90ad0
+        #0 0x55d99f3ca26b in main /home/aluna/lab/dono.c:13
+    freed by thread T0 here:
+        #1 0x55d99f3ca237 in main /home/aluna/lab/dono.c:12
+    previously allocated by thread T0 here:
+        #1 0x55d99f3ca1ec in copia /home/aluna/lab/dono.c:6
+        #2 0x55d99f3ca227 in main /home/aluna/lab/dono.c:11
+    SUMMARY: AddressSanitizer: heap-use-after-free /home/aluna/lab/dono.c:13 in main
+    ```
 
-    Um bom hábito: escreva o `free` junto com o `malloc` e trate o NULL de `realloc` sem perder o ponteiro original.
+    O comentário acima de `copia` é a parte mais importante do código: diz que quem chama recebe a posse do bloco e passa a responder por liberá-lo exatamente uma vez. `main` cumpriu isso e quebrou outra regra: leu `nome[0]` depois do `free`. Compilado sem sanitizer, o programa imprimiu um byte de lixo e saiu com 0. O AddressSanitizer marca a memória liberada como proibida e aponta três lugares: o acesso (linha 13), o `free` (12) e a alocação (6, chamada da 11).
+
+    Os erros clássicos são violações dessa posse. **Leak**: o último ponteiro para um bloco se perde sem `free`, e um servidor que roda por semanas acumula até esgotar a memória. **Double free**: dois "donos" liberam o mesmo bloco e corrompem as estruturas internas do alocador. **Use-after-free**: alguém segue usando um ponteiro depois que o dono liberou, como no exemplo. `free(p)` não muda o valor de `p`; fazer `p = NULL` em seguida transforma um uso acidental num crash previsível.
+
+    `realloc(p, n)` pede cuidado: pode mover o bloco, invalidando `p` e qualquer ponteiro para dentro dele, e em caso de falha devolve `NULL` sem liberar o original. A forma segura é `tmp = realloc(p, n); if (tmp) p = tmp;`. Escreva o `free` junto com o `malloc` e documente na interface quem libera cada coisa.
   misconceptions:
     - claim: realloc sempre aumenta o bloco no mesmo lugar.
       correction: Pode mover o bloco para outro endereço; use sempre o ponteiro devolvido.
@@ -275,13 +345,35 @@
   prerequisites: [pointers, text-encoding]
   related: [dynamic-allocation-ownership]
   explanation: |
-    Em C, uma string é um array de `char` terminado pelo byte **`\0`**. Não há campo de tamanho: `strlen` percorre os bytes até achar o zero. Por isso `strlen` é O(n) e uma string sem terminador faz funções lerem memória além do fim.
+    Em C, uma string é um array de `char` terminado pelo byte zero, **`\0`**. Não existe campo de tamanho: toda função de string descobre onde o texto acaba percorrendo os bytes até achar o zero.
 
-    Literais como `"oi"` ocupam 3 bytes (`o`, `i`, `\0`) e normalmente ficam em memória somente leitura — alterá-los é comportamento indefinido. `char s[] = "oi";` cria uma cópia modificável na stack.
+    ```c
+    #include <stdio.h>
+    #include <string.h>
+    int main(void) {
+        char s[] = "oi";                       /* 'o' 'i' '\0' */
+        printf("sizeof=%zu strlen=%zu\n", sizeof s, strlen(s));
+        printf("strlen(\"ação\")=%zu\n", strlen("ação"));   /* fonte em UTF-8 */
+        char buf[4];
+        int n = snprintf(buf, sizeof buf, "%s", "abacaxi");
+        printf("buf=\"%s\" precisava de %d (+1 para o \\0)\n", buf, n);
+    }
+    ```
 
-    `strcpy` e `strcat` não sabem o tamanho do destino. Prefira funções que recebem o tamanho, como `snprintf`, e sempre reserve espaço para o terminador. `strncpy` tem armadilhas: pode não colocar o `\0`.
+    ```shell
+    $ ./str
+    sizeof=3 strlen=2
+    strlen("ação")=6
+    buf="aba" precisava de 7 (+1 para o \0)
+    ```
 
-    Como as strings são bytes, `strlen("ação")` em UTF-8 é 6.
+    `sizeof s` mede o array (3 bytes: `o`, `i` e o terminador), enquanto `strlen` conta os bytes antes do zero (2). Essa diferença de um é a origem de erros clássicos: quem reserva `strlen(src)` bytes para uma cópia esquece o terminador e escreve um byte além do fim. Como `strlen` percorre tudo, ela custa O(n), e chamá-la a cada volta de um laço sobre a mesma string vira O(n²). Uma string sem `\0` faz essas funções seguirem lendo memória que não pertence a ela.
+
+    `strlen("ação")` deu 6 porque o arquivo-fonte está em UTF-8, em que "ç" e "ã" ocupam 2 bytes cada. Para C, string é sequência de bytes; contar caracteres exige decodificar o encoding.
+
+    O `snprintf` mostra o jeito seguro de escrever num buffer: recebe a capacidade, escreve no máximo `cap - 1` bytes mais o terminador e devolve o tamanho que a string completa teria. Retorno maior ou igual à capacidade indica truncamento (aqui o gcc já avisou no build, com `-Wformat-truncation`, porque os tamanhos eram constantes). `strcpy` e `strcat` não recebem o tamanho do destino e confiam que cabe; é assim que entrada de usuário vira **buffer overflow**. E `strncpy` não resolve: se a origem não couber, ela não escreve o `\0`.
+
+    Literais como `"oi"` costumam ficar em memória somente leitura. `char s[] = "oi"` cria uma cópia modificável; `char *s = "oi"` só aponta para o literal, e escrever por esse ponteiro é comportamento indefinido.
   misconceptions:
     - claim: strlen conta caracteres.
       correction: Conta bytes até o primeiro \0.
@@ -363,21 +455,37 @@
   related: [pointers, c-strings]
   mathThreads: [logic]
   explanation: |
-    Depurar é um método, não um talento:
+    Um bug de memória raramente falha na linha que o causou: uma escrita fora do limite corrompe dados de outra parte do programa, e o sintoma aparece depois, longe dali. Depurar é encurtar essa distância com ferramentas que observam a execução em vez de reler o código.
 
-    1. **Reproduza** o problema de forma confiável e mínima.
-    2. **Observe** em vez de supor: adicione prints, use um depurador, rode com sanitizers.
-    3. **Formule uma hipótese** que explique todos os sintomas.
-    4. **Teste a hipótese** mudando uma coisa de cada vez.
-    5. **Registre** causa, correção e como você confirmou.
+    ```c
+    #include <stdio.h>
+    #include <stdlib.h>
+    int main(void) {
+        int n = 10;
+        int *v = malloc(n * sizeof *v);
+        for (int i = 0; i <= n; i++) v[i] = i;      /* <= escreve v[10]: um além do fim */
+        printf("ok, soma de pontas = %d\n", v[0] + v[n - 1]);
+        free(v);
+    }
+    ```
 
-    Ferramentas para C:
-    - **gdb**: breakpoints, execução passo a passo, inspeção de variáveis e de memória, backtrace depois de uma falha.
-    - **AddressSanitizer** (`-fsanitize=address`): detecta acessos fora do limite e uso depois de free no momento em que acontecem.
-    - **UndefinedBehaviorSanitizer** (`-fsanitize=undefined`): aponta overflow de signed, shifts inválidos e afins.
-    - **Valgrind** (memcheck): detecta leaks e acessos inválidos sem recompilar, com execução bem mais lenta.
+    ```shell
+    $ gcc -g -o bug bug.c && ./bug 2>/dev/null; echo "exit=$?"
+    exit=134
+    $ gdb -q -batch -ex run -ex bt ./bug 2>&1 | grep -E 'printf|main'
+    #15 0x00007ffff7c5b963 in printf () from /usr/lib/libc.so.6
+    #16 0x00005555555551df in main () at bug.c:7
+    $ gcc -g -fsanitize=address -o bug bug.c && ./bug 2>&1 | grep -E 'ERROR|bug.c:6'
+    ==2655917==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x7c39b0be0038 at pc 0x5581d8a7a232 bp 0x7ffe02a9f770 sp 0x7ffe02a9f760
+        #0 0x5581d8a7a231 in main /home/aluna/lab/bug.c:6
+    SUMMARY: AddressSanitizer: heap-buffer-overflow /home/aluna/lab/bug.c:6 in main
+    ```
 
-    Compile com `-g` para que as ferramentas mostrem linhas de código.
+    Sem ferramenta (glibc em Linux x86-64), o programa abortou (exit 134 = 128 + SIGABRT) com um erro interno do `malloc`. O **backtrace** do gdb, a pilha de chamadas no momento da falha, aponta para o `printf` da linha 7, que precisou alocar memória e encontrou as estruturas do alocador corrompidas. A causa está uma linha acima: o laço usa `<=` e escreve `v[10]`, 4 bytes depois do bloco de 40. Em outra máquina, ou com outro tamanho, o mesmo bug pode não derrubar nada e só corromper um dado em silêncio.
+
+    O **AddressSanitizer** (`-fsanitize=address`) inverte isso: o compilador instrumenta cada acesso à memória, cerca cada bloco com zonas proibidas e para o programa no primeiro acesso inválido, com a linha exata (6). O UBSan (`-fsanitize=undefined`) faz o mesmo para overflow de signed e shifts inválidos. O Valgrind acha leaks e acessos inválidos sem recompilar, executando o programa numa CPU simulada, bem mais devagar; não o combine com ASan. Todos precisam de `-g` para mostrar linhas.
+
+    As ferramentas servem a um método: reproduzir a falha de forma mínima e confiável, observar em vez de supor, formular uma hipótese que explique todos os sintomas, mudar uma coisa por vez e registrar causa e verificação. A armadilha é tratar "não travou" como "está certo".
   misconceptions:
     - claim: Se não travou, não há bug de memória.
       correction: Corrupção de memória pode passar despercebida e causar falhas em outro ponto. Sanitizers revelam o erro onde ele acontece.

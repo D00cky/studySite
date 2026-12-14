@@ -10,15 +10,29 @@
   related: [tcp-udp-sockets, timeouts-caching, error-detection]
   mathThreads: [graphs]
   explanation: |
-    **IP** entrega pacotes entre máquinas; não garante ordem nem entrega. Um endereço IPv4 tem 32 bits, escrito como quatro bytes em decimal (`192.168.0.10`). A notação **CIDR** (`192.168.0.0/24`) diz quantos bits iniciais formam o prefixo da rede — os bits restantes identificam a máquina dentro dela.
+    **IP** entrega pacotes entre máquinas, sem garantir ordem nem entrega, e cada máquina no caminho decide sozinha para onde mandar cada pacote. A decisão usa a **tabela de rotas**: entre os prefixos que contêm o destino, vence o mais específico, o de mais bits.
 
-    Para enviar um pacote, o kernel consulta a **tabela de rotas** (`ip route`): procura o prefixo mais específico que contém o destino. Se for a rede local, entrega direto (descobrindo o endereço físico via ARP, `ip neigh`); senão, manda para o **gateway** padrão. Cada roteador no caminho repete a decisão e decrementa o **TTL** do pacote; quando chega a zero, o roteador descarta e devolve um aviso ICMP. É exatamente isso que `traceroute` explora: envia pacotes com TTL 1, 2, 3... e anota quem reclama.
+    ```python
+    import ipaddress as ip
+    rotas = {"0.0.0.0/0": "via 192.0.2.1 (gateway padrão)",
+             "192.0.2.0/24": "direto na rede local (ARP)",
+             "198.51.100.0/24": "via 192.0.2.254"}
+    for destino in ("192.0.2.77", "198.51.100.9", "203.0.113.5"):
+        casam = [r for r in rotas if ip.ip_address(destino) in ip.ip_network(r)]
+        melhor = max(casam, key=lambda r: ip.ip_network(r).prefixlen)  # prefixo mais longo
+        print(f"{destino:13} casa {casam} -> {rotas[melhor]}")
+    # 192.0.2.77    casa ['0.0.0.0/0', '192.0.2.0/24'] -> direto na rede local (ARP)
+    # 198.51.100.9  casa ['0.0.0.0/0', '198.51.100.0/24'] -> via 192.0.2.254
+    # 203.0.113.5   casa ['0.0.0.0/0'] -> via 192.0.2.1 (gateway padrão)
+    ```
 
-    **DNS** é um banco de dados distribuído e hierárquico. Sua máquina pergunta a um **resolvedor recursivo** (veja `/etc/resolv.conf` ou `resolvectl status`), que, se não tiver a resposta em cache, consulta a raiz (`.`), depois o servidor do TLD (`com.`), depois o **servidor autoritativo** do domínio. Cada resposta vem com um **TTL** que diz por quanto tempo pode ser guardada em cache.
+    Um endereço IPv4 tem 32 bits, e a notação **CIDR** `192.0.2.0/24` diz que os 24 primeiros formam o prefixo da rede. Todo destino casa com a rota padrão `0.0.0.0/0`, mas `192.0.2.77` também casa com o `/24` da rede local, mais específico, e é entregue direto: o kernel descobre o endereço físico via ARP (`ip neigh`). O que não casa com nada mais específico vai para o **gateway**. É essa a pergunta que `ip route get <ip>` responde na sua máquina.
 
-    Tipos de registro que você vai ver: `A` (IPv4), `AAAA` (IPv6), `CNAME` (apelido para outro nome), `MX` (e-mail), `NS` (quem é autoritativo), `TXT`. Antes de tudo isso, o `/etc/hosts` pode responder sozinho — uma fonte comum de "na minha máquina funciona".
+    Cada roteador repete a decisão e decrementa o **TTL** do pacote; quando ele chega a zero, o pacote é descartado e o roteador devolve um aviso ICMP. `traceroute` explora isso enviando pacotes com TTL 1, 2, 3... e anotando quem reclama.
 
-    Um diagnóstico de rede começa separando camadas: **resolveu o nome?** (`dig`), **existe rota?** (`ip route get <ip>`), **o host responde?** (`ping`, `traceroute`), **a porta aceita conexão?** (próximo tópico).
+    Antes de tudo isso, o nome precisa virar endereço. O **DNS** é um banco de dados distribuído e hierárquico: sua máquina pergunta a um resolvedor recursivo (veja `resolvectl status` ou `/etc/resolv.conf`), que, sem a resposta em cache, consulta a raiz, depois o servidor do TLD (`com.`) e por fim o servidor autoritativo do domínio. Cada resposta traz um TTL de cache. Os registros mais comuns são `A` (IPv4), `AAAA` (IPv6), `CNAME` (apelido), `MX`, `NS` e `TXT`. O `/etc/hosts` pode responder antes de tudo, fonte clássica de "na minha máquina funciona".
+
+    Diagnosticar rede é separar camadas: o nome resolve (`dig`)? Existe rota (`ip route get`)? O host responde (`ping`, `traceroute`)? A porta aceita conexão?
   misconceptions:
     - claim: Mudei o registro DNS, então todo mundo já vê o endereço novo.
       correction: Resolvedores guardam a resposta antiga até o TTL expirar. Por isso se baixa o TTL antes de uma migração, e não depois.
@@ -97,21 +111,37 @@
   stage: s09-networking
   title: Detecção e correção de erros (paridade, checksum, CRC)
   status: authored
-  objective: Explicar e implementar paridade, o checksum da internet e CRC, prevendo que tipos de erro cada um detecta, e distinguir detecção de correção (Hamming/ECC).
-  whyItMatters: Bits mudam sozinhos — ruído no cabo, interferência no Wi-Fi, células de memória e setores de disco falhando. Ethernet, IP, TCP, ZIP, PNG, Git e sistemas de arquivos modernos dependem dessas técnicas para não aceitar dados corrompidos em silêncio. Saber o que cada uma garante (e o que não garante) evita confiar demais num checksum fraco.
+  objective: Implementar paridade, o checksum da internet e CRC, prevendo que tipos de erro cada um detecta, e distinguir detecção de correção (Hamming/ECC).
+  whyItMatters: Bits mudam sozinhos (ruído no cabo, interferência no Wi-Fi, memória e discos falhando), e Ethernet, IP, TCP, ZIP, PNG e sistemas de arquivos modernos dependem dessas técnicas para não aceitar dados corrompidos em silêncio. Saber o que cada uma garante, e o que não garante, evita confiar demais num checksum fraco.
   prerequisites: [binary-hexadecimal, integer-representation-overflow]
   related: [tcp-udp-sockets, dns-ip, filesystems, hash-tables]
   mathThreads: [logic, combinatorics, probability]
   explanation: |
-    Detectar erro é acrescentar **redundância**: além dos dados, enviamos alguns bits calculados a partir deles. Quem recebe recalcula e compara; se não bate, os dados foram alterados no caminho.
+    Detectar erro é acrescentar **redundância**: junto com os dados vão alguns bits calculados a partir deles, e quem recebe recalcula e compara. Cada técnica escolhe um cálculo diferente e, com isso, uma classe de erros que enxerga e outra que deixa passar.
 
-    - **Paridade**: um bit extra que deixa a quantidade de 1s par (ou ímpar). É um XOR de todos os bits. Detecta qualquer número **ímpar** de bits trocados, mas não percebe dois bits trocados.
-    - **Checksum da internet** (RFC 1071, usado em IPv4, TCP e UDP): soma os dados em palavras de 16 bits com **soma em complemento de um** (o "vai-um" que sai do bit 16 volta para o bit 0) e envia o complemento do resultado. É barato de calcular, mas fraco: não percebe palavras trocadas de lugar, por exemplo.
-    - **CRC** (Ethernet, ZIP, PNG): trata a mensagem como um polinômio sobre bits e envia o **resto da divisão** por um polinômio gerador (divisão com XOR, sem vai-um). Um bom CRC detecta todos os erros em rajada menores que seu tamanho — exatamente o tipo de erro que ruído físico costuma causar.
+    ```python
+    import zlib
+    def paridade(b): return bin(int.from_bytes(b, "big")).count("1") % 2
+    def checksum(b):                       # RFC 1071: soma em complemento de um
+        s = sum(int.from_bytes(b[i:i + 2], "big") for i in range(0, len(b), 2))
+        while s >> 16: s = (s & 0xFFFF) + (s >> 16)    # o vai-um volta ao bit 0
+        return ~s & 0xFFFF
+    for nome, m in [("original", b"ABCD"), ("3 bits num byte", b"ABCC"),
+                    ("bytes trocados", b"BACD"), ("erros compensados", b"ACCC")]:
+        print(f"{nome:17} paridade={paridade(m)} checksum={checksum(m):04x} crc32={zlib.crc32(m):08x}")
+    # original          paridade=1 checksum=7b79 crc32=db1720a5
+    # 3 bits num byte   paridade=0 checksum=7b7a crc32=4573b506
+    # bytes trocados    paridade=1 checksum=7a7a crc32=cbe43112
+    # erros compensados paridade=1 checksum=7b79 crc32=44b1df31
+    ```
 
-    A ideia por trás de tudo é a **distância de Hamming**: quantos bits precisam mudar para transformar uma palavra válida em outra válida. Com distância mínima *d*, dá para **detectar** até *d − 1* erros e **corrigir** até ⌊(*d* − 1)/2⌋. Códigos de Hamming e a memória **ECC** usam isso para corrigir um bit e detectar dois.
+    `D` (0x44) virar `C` (0x43) troca 3 bits de um byte, e os três códigos mudaram. Trocar `A` e `B` de lugar não altera nenhum bit, só a posição deles: a **paridade**, um XOR de todos os bits, registra apenas se a contagem de 1s é par ou ímpar, e ela continuou igual. O **checksum da internet** percebeu, porque cada byte tem peso diferente dentro da palavra de 16 bits. No último caso, a primeira palavra subiu 1 (`AB` → `AC`) e a segunda desceu 1 (`CD` → `CC`). Como o checksum guarda só a soma das palavras em complemento de um, os dois erros se cancelaram e ele ficou em `7b79`; a paridade também não viu, porque mudaram 4 bits ao todo. É barato e protege IPv4, TCP e UDP, mas é fraco.
 
-    Detecção de erro **não é segurança**: CRC e checksum protegem contra acidentes, não contra alguém que altera os dados de propósito e recalcula o código. Para isso existem hashes criptográficos e MACs.
+    O **CRC** pegou os três casos. Ele trata a mensagem como um polinômio sobre bits e envia o resto da divisão por um polinômio gerador (divisão com XOR, sem vai-um). Um bom CRC detecta todos os erros em rajada menores que seu tamanho, justamente o tipo que ruído físico causa; por isso aparece em Ethernet, ZIP e PNG.
+
+    A teoria por trás é a **distância de Hamming**: quantos bits precisam mudar para levar uma palavra válida a outra. Com distância mínima *d*, dá para detectar até *d − 1* erros e corrigir até ⌊(*d* − 1)/2⌋. Códigos de Hamming e memória ECC usam isso para corrigir um bit e detectar dois.
+
+    A armadilha: detecção de erro **não é segurança**. CRC e checksum protegem contra acidentes, não contra quem altera os dados de propósito e recalcula o código; para isso existem hashes criptográficos e MACs.
   misconceptions:
     - claim: Se o checksum bateu, os dados com certeza estão corretos.
       correction: Só significa que os erros que aconteceram não foram do tipo que aquele código detecta. Checksums fracos deixam passar vários padrões de erro; CRCs e hashes reduzem muito a chance, mas nunca a zeram.
@@ -193,18 +223,30 @@
   related: [http-protocol, timeouts-caching, c-strings, error-detection]
   mathThreads: [probability]
   explanation: |
-    **UDP** entrega datagramas independentes: cada `sendto` vira um pacote, que pode chegar fora de ordem, duplicado ou não chegar. **TCP** constrói por cima de IP um **fluxo de bytes** confiável e ordenado: numera cada byte (número de sequência), espera confirmações (ACK) e retransmite o que não foi confirmado depois de um timeout.
+    **TCP** constrói sobre IP um fluxo de bytes confiável e ordenado: numera cada byte, espera confirmações (ACK) e retransmite o que não foi confirmado. **UDP** fica no outro extremo: cada `sendto` vira um datagrama independente, que pode chegar fora de ordem, duplicado ou não chegar. A consequência que mais morde quem programa é que **TCP não tem mensagens**.
 
-    A consequência mais importante para quem programa: **TCP não tem mensagens**. Se o cliente faz `send` de 100 bytes, o servidor pode receber 100 bytes num `recv`, ou 60 e depois 40, ou 100 junto com bytes do próximo envio. Por isso todo protocolo sobre TCP define **framing** — um delimitador (`\n`, `\r\n\r\n`) ou um prefixo de tamanho — e o código lê em loop, acumulando num buffer até ter uma mensagem completa.
+    ```python
+    import socket
+    srv = socket.create_server(("127.0.0.1", 0))          # porta livre qualquer
+    cli = socket.create_connection(srv.getsockname())     # handshake SYN, SYN-ACK, ACK
+    conn, _ = srv.accept()                                # novo fd só para este cliente
+    cli.sendall(b"tarefa 1\n")
+    cli.sendall(b"tarefa 2\n")                            # dois envios...
+    print(conn.recv(1024))                                # ...um recv pode trazer os dois
+    cli.sendall(b"tarefa 3\n")
+    print(conn.recv(4), conn.recv(1024))                  # e um recv pode trazer meio
+    cli.close()
+    print(conn.recv(1024))                                # b'' = FIN: fim do fluxo
+    # b'tarefa 1\ntarefa 2\n'
+    # b'tare' b'fa 3\n'
+    # b''
+    ```
 
-    Um **socket** é um file descriptor. No servidor: `socket` → `bind` (porta) → `listen` (fila de conexões pendentes) → `accept` (devolve um **novo** fd por cliente). No cliente: `socket` → `connect`, que dispara o **three-way handshake** (SYN, SYN-ACK, ACK). Os retornos de `recv` contam a história:
-    - `> 0`: chegaram n bytes (talvez menos do que você pediu).
-    - `0`: o outro lado fechou a escrita (FIN). Não é erro; é fim de fluxo.
-    - `-1`: erro em `errno` (`ECONNRESET`, `EINTR`, `EAGAIN` com timeout).
+    Dois `sendall` chegaram num único `recv`, e um `recv(4)` devolveu meia mensagem. O TCP entregou os bytes certos, na ordem certa, mas as fronteiras entre envios não existem para quem lê. Por isso todo protocolo sobre TCP define **framing** (um delimitador como `\n` ou `\r\n\r\n`, ou um prefixo de tamanho) e o código lê em laço, acumulando num buffer até ter uma mensagem completa. `send` também pode aceitar só parte dos bytes; o `sendall` do Python já faz esse laço, e em C você escreve o seu.
 
-    `send` também pode escrever só parte dos bytes; um `send_all` em loop é obrigatório. Escrever num socket que o outro lado fechou pode gerar `SIGPIPE`, que mata o processo se não for tratado (`MSG_NOSIGNAL` ou ignorar o sinal).
+    Um socket é um descritor de arquivo. O servidor faz `socket` → `bind` → `listen` → `accept`, que devolve um novo fd por cliente; o cliente faz `connect`, que dispara o three-way handshake. O retorno de `recv` conta a história: `> 0` são n bytes (talvez menos que o pedido); `0` é o FIN, o outro lado fechou a escrita (fim de fluxo, não erro); `-1` é erro em `errno` (`ECONNRESET`, `EINTR`, `EAGAIN` após timeout). Escrever num socket que o outro lado fechou pode gerar `SIGPIPE`, que mata o processo se não for tratado.
 
-    `ss -tanp` mostra os estados da máquina de estados TCP: `LISTEN`, `ESTAB`, `CLOSE-WAIT` (o outro lado fechou e você ainda não chamou `close` — sintoma clássico de vazamento de fd) e `TIME-WAIT` (quem fechou primeiro espera um tempo antes de liberar a combinação de portas). Sobre probabilidade: se cada pacote se perde com probabilidade p independente, a chance de uma tentativa falhar é p, de k tentativas seguidas falharem é p^k — por isso retransmitir resolve perdas raras, mas não uma rede caída.
+    `ss -tan` mostra os estados TCP: `LISTEN`, `ESTAB`, `CLOSE-WAIT` (o outro lado fechou e você ainda não chamou `close`, sintoma clássico de vazamento de fd) e `TIME-WAIT` (quem fechou primeiro espera antes de liberar o par de portas). Retransmitir resolve perdas raras e independentes (k tentativas falham juntas com probabilidade p^k), não uma rede caída.
   misconceptions:
     - claim: Cada send do cliente corresponde a exatamente um recv no servidor.
       correction: TCP é um fluxo de bytes; envios podem ser fragmentados ou agrupados. Você precisa de framing e de um loop de leitura com buffer.
@@ -296,22 +338,30 @@
   prerequisites: [tcp-udp-sockets, text-encoding]
   related: [tls-concepts, timeouts-caching, input-validation]
   explanation: |
-    HTTP/1.1 é **texto sobre TCP**. Uma requisição é uma linha inicial, cabeçalhos, uma linha em branco e um corpo opcional; cada linha termina em `\r\n`:
+    HTTP/1.1 é texto sobre TCP: uma linha inicial, cabeçalhos, uma linha em branco e um corpo opcional, com cada linha terminada em `\r\n`. Como o TCP não tem fronteiras de mensagem, são os próprios cabeçalhos que dizem onde cada mensagem acaba.
 
     ```
-    GET /tasks?status=open HTTP/1.1
-    Host: localhost:8080
-    Accept: application/json
-
+    $ curl -sv http://127.0.0.1:8000/tarefas.json      # trecho: só linhas > (enviadas) e < (recebidas)
+    > GET /tarefas.json HTTP/1.1
+    > Host: 127.0.0.1:8000
+    > User-Agent: curl/8.23.0
+    > Accept: */*
+    >
+    < HTTP/1.0 200 OK
+    < Server: SimpleHTTP/0.6 Python/3.14.8
+    < Date: Mon, 14 Dec 2026 12:28:28 GMT
+    < Content-type: application/json
+    < Content-Length: 48
+    < Last-Modified: Tue, 01 Dec 2026 12:00:00 GMT
+    <
+    [{"id":7,"title":"Revisar PR","status":"open"}]
     ```
 
-    A resposta tem o mesmo formato com uma **linha de status** (`HTTP/1.1 200 OK`). O fim dos cabeçalhos é `\r\n\r\n`; o tamanho do corpo vem em `Content-Length` ou o corpo é enviado em pedaços (`Transfer-Encoding: chunked`). Sem um desses, o receptor não sabe onde a mensagem termina — é o problema de framing do tópico anterior, resolvido por cabeçalhos.
+    A requisição que o curl escreveu no socket termina na linha em branco, porque um `GET` não tem corpo. Na resposta, `Content-Length: 48` diz quantos bytes ler depois da linha em branco; sem ele, o corpo vem em pedaços com `Transfer-Encoding: chunked` ou, em HTTP/1.0, vai até a conexão fechar. Este servidor de teste (`python3 -m http.server`) respondeu em HTTP/1.0 e fechou a conexão. Em HTTP/1.1 a conexão é reutilizada por padrão (*keep-alive*), e o servidor só consegue ler a próxima requisição se souber exatamente onde a anterior terminou. Repare também no `Content-type`: nomes de cabeçalho não diferenciam maiúsculas, e o `Host` permite vários sites no mesmo IP.
 
-    **Métodos** têm semântica: `GET` lê e deve ser **seguro** (sem efeitos colaterais), `PUT` e `DELETE` são **idempotentes** (repetir dá o mesmo resultado), `POST` não é. Isso importa porque proxies, navegadores e clientes fazem retry contando com essas propriedades. **Status** em classes: `2xx` sucesso, `3xx` redirecionamento (`Location`), `4xx` erro de quem pediu (`400` malformado, `404`, `409` conflito), `5xx` erro do servidor.
+    **Métodos** têm semântica. `GET` deve ser seguro (sem efeitos colaterais), `PUT` e `DELETE` são **idempotentes** (repetir tem o mesmo efeito que fazer uma vez), `POST` não é; proxies, navegadores e clientes fazem retry contando com isso. **Status** vêm em classes: `2xx` sucesso, `3xx` redirecionamento (com `Location`), `4xx` erro de quem pediu (`400`, `404`, `409`), `5xx` erro do servidor. HTTP/2 e HTTP/3 mantêm essa semântica e mudam só o formato no fio, que passa a ser binário e multiplexado.
 
-    O cabeçalho `Host` permite vários sites no mesmo IP. Conexões são reutilizadas por padrão em HTTP/1.1 (*keep-alive*), então o servidor precisa saber onde cada requisição termina para ler a próxima. HTTP/2 e HTTP/3 mantêm a mesma semântica (métodos, status, cabeçalhos) mas mudam o formato no fio para binário e multiplexado.
-
-    Um parser HTTP é uma **fronteira de confiança**: limite o tamanho da linha e dos cabeçalhos, rejeite `Content-Length` inválido ou negativo com `400`, e nunca confie que o corpo chegou inteiro num único `recv`.
+    A armadilha está no parser, que é uma fronteira de confiança: limite o tamanho da linha e dos cabeçalhos, rejeite `Content-Length` inválido com `400` e nunca suponha que o corpo chegou inteiro num único `recv`.
   misconceptions:
     - claim: HTTP é um formato de mensagem que chega inteiro.
       correction: Requisição e resposta são bytes num fluxo TCP; o servidor monta a mensagem lendo até `\r\n\r\n` e então lê exatamente Content-Length bytes de corpo.
@@ -394,16 +444,30 @@
   prerequisites: [http-protocol]
   related: [secrets-threat-modeling, authentication-sessions]
   explanation: |
-    TLS fica entre TCP e HTTP e transforma um fluxo de bytes inseguro num fluxo com três garantias:
-    - **Confidencialidade**: quem observa a rede vê bytes cifrados.
-    - **Integridade**: bytes alterados no caminho são detectados (cada registro leva um código de autenticação).
-    - **Autenticidade do servidor**: você está falando com quem tem a chave privada correspondente ao certificado de `example.com`.
+    TLS fica entre TCP e HTTP e dá a um fluxo de bytes três garantias: **confidencialidade** (quem observa vê bytes cifrados), **integridade** (alterações no caminho são detectadas) e **autenticidade do servidor** (você fala com quem tem a chave privada do certificado de `example.com`). A última só existe se o cliente verificar o certificado.
 
-    O **handshake** combina duas ideias de criptografia. Uma **troca de chaves** (Diffie-Hellman efêmero, no TLS 1.3) deixa cliente e servidor combinarem um segredo sem nunca enviá-lo — quem só escuta não consegue calculá-lo. Depois, os dados viajam com **criptografia simétrica** (AES-GCM, ChaCha20-Poly1305), que é rápida. Mas troca de chaves sozinha não impede um intermediário de fazer uma troca com cada lado; por isso o servidor **assina** o handshake com sua chave privada.
+    ```bash
+    $ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 -subj /CN=example.com \
+        -addext subjectAltName=DNS:example.com,DNS:www.example.com -keyout chave.pem -out cert.pem
+    $ openssl x509 -in cert.pem -noout -issuer -ext subjectAltName
+    issuer=CN=example.com
+    X509v3 Subject Alternative Name:
+        DNS:example.com, DNS:www.example.com
+    $ openssl verify cert.pem
+    CN=example.com
+    error 18 at 0 depth lookup: self-signed certificate
+    error cert.pem: verification failed
+    $ openssl verify -CAfile cert.pem -verify_hostname api.example.org cert.pem
+    CN=example.com
+    error 62 at 0 depth lookup: hostname mismatch
+    error cert.pem: verification failed
+    ```
 
-    O **certificado** liga um nome a uma chave pública e é assinado por uma **autoridade certificadora (CA)**. O cliente verifica a **cadeia**: certificado do site → intermediária → raiz que já está no repositório de confiança do sistema. Também confere a **validade** (datas) e se o nome pedido está em **Subject Alternative Name**. O nome vai no handshake pelo **SNI**, que permite vários certificados no mesmo IP.
+    Um **certificado** liga nomes a uma chave pública e é assinado por alguém. Este foi assinado por ele mesmo (emissor igual ao sujeito), então a primeira verificação falhou: nada no repositório de confiança do sistema o garante. Um certificado real forma uma **cadeia** (site → intermediária → raiz que já está no sistema), e o cliente confere cada assinatura, as datas de validade e se o nome pedido está no **Subject Alternative Name**. Por isso a segunda verificação falhou mesmo confiando no certificado (`-CAfile`): `api.example.org` não está na lista. Com `www.example.com`, a mesma verificação dá `OK`.
 
-    O que TLS **não** garante: que o servidor é honesto, que a aplicação não tem bugs, nem esconde o IP de destino e (na maioria dos casos) o nome do site no SNI. Ele protege o transporte; autenticação de usuário, autorização e validação de entrada continuam sendo problema da aplicação.
+    No handshake do TLS 1.3, uma troca de chaves Diffie-Hellman efêmera deixa cliente e servidor combinarem um segredo sem enviá-lo, e os dados passam a viajar com criptografia simétrica rápida (AES-GCM, ChaCha20-Poly1305). Troca de chaves sozinha não impede um intermediário de negociar com cada lado; por isso o servidor assina o handshake com a chave privada do certificado. O nome do site vai no SNI, que permite vários certificados no mesmo IP.
+
+    A armadilha é desligar a verificação "para funcionar" (`curl -k`, `verify=False`): a cifra continua, mas a autenticidade some, e qualquer intermediário pode se passar pelo servidor. E TLS protege só o transporte. Não diz que o servidor é honesto, não esconde o IP de destino nem (quase sempre) o nome no SNI, e não substitui autenticação, autorização e validação de entrada.
   misconceptions:
     - claim: O cadeado no navegador significa que o site é confiável.
       correction: Significa só que a conexão é cifrada e que o servidor provou controlar o nome. Um site de phishing pode ter um certificado válido.
@@ -486,19 +550,23 @@
   related: [partial-failure-retries, latency-percentiles-diagnosis, idempotency]
   mathThreads: [probability]
   explanation: |
-    Uma chamada de rede pode travar em fases diferentes, e cada uma precisa do seu **timeout**:
-    - **Resolução DNS**.
-    - **Conexão**: o SYN pode se perder ou ser descartado por um firewall; sem timeout, o kernel tenta de novo por muito tempo (`tcp_syn_retries`).
-    - **Leitura/escrita**: a conexão existe, mas o outro lado não responde — o caso mais traiçoeiro, porque não há erro, só espera.
-    - **Total (deadline)**: limite para a operação inteira, incluindo retries.
+    Uma chamada de rede sem **timeout** pode esperar para sempre, e o caso traiçoeiro não é a conexão recusada, que falha na hora, mas o servidor que aceita a conexão e nunca responde. O cache é o outro lado da mesma moeda: em vez de esperar de novo, reaproveitar uma resposta que já veio.
 
-    Em C, `SO_RCVTIMEO`/`SO_SNDTIMEO` fazem `recv`/`send` falharem com `EAGAIN` após o prazo; `poll` com timeout dá controle mais fino. No curl, `--connect-timeout` e `--max-time`. Uma thread ou processo bloqueado sem timeout é um recurso preso; com tráfego, eles se acumulam até esgotar o pool — é assim que uma dependência lenta derruba quem a chama.
+    ```bash
+    $ curl -sI http://127.0.0.1:8000/tarefas.json | grep Last-Modified
+    Last-Modified: Tue, 01 Dec 2026 12:00:00 GMT
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download} bytes\n' \
+        -H 'If-Modified-Since: Tue, 01 Dec 2026 12:00:00 GMT' http://127.0.0.1:8000/tarefas.json
+    304 0 bytes
+    $ curl -sS --connect-timeout 2 --max-time 3 http://127.0.0.1:9000/   # aceita e nunca responde
+    curl: (28) Operation timed out after 3000 milliseconds with 0 bytes received
+    ```
 
-    Escolher o valor é estatística, não chute: olhe a distribuição de latência e escolha um percentil alto (p99, p99.9) mais folga. Com **retries**, pense em probabilidade: se uma tentativa falha com probabilidade p de forma independente, n tentativas falham com p^n. Mas falhas costumam ser **correlacionadas** (servidor sobrecarregado), e retries sem **backoff exponencial com jitter** multiplicam a carga justamente quando o servidor está pior. Só repita operações **idempotentes**.
+    O servidor da porta 9000 aceitou a conexão e ficou calado: não houve erro, só espera, até o `--max-time` encerrar a chamada em 3 s. Sem esse limite, a thread ficaria presa; com tráfego, threads presas se acumulam até esgotar o pool, e é assim que uma dependência lenta derruba quem a chama. Cada fase precisa do seu limite: DNS, conexão (o SYN pode sumir num firewall), leitura e escrita, e um **deadline** total que inclui os retries. Em C, `SO_RCVTIMEO` faz o `recv` falhar com `EAGAIN`; `poll` com timeout dá controle mais fino.
 
-    **Cache HTTP** evita refazer trabalho. `Cache-Control: max-age=60` diz que a resposta é **fresca** por 60 s e pode ser reutilizada sem perguntar. Vencido o prazo, o cliente **revalida**: envia `If-None-Match: <ETag>` ou `If-Modified-Since`, e o servidor responde `304 Not Modified` sem corpo se nada mudou. `no-cache` significa "guarde, mas revalide sempre"; `no-store` significa "não guarde"; `private` proíbe caches compartilhados (proxies, CDN) — essencial para respostas com dados do usuário.
+    Escolher o valor é estatística: parta de um percentil alto da latência (p99, p99.9) mais folga. Retries também: se uma tentativa falha com probabilidade p de forma independente, n tentativas falham com p^n. Mas falhas costumam ser correlacionadas (servidor sobrecarregado), e retries sem **backoff exponencial com jitter** multiplicam a carga justo quando ele está pior. Só repita operações idempotentes.
 
-    A troca fundamental do cache é **frescor contra custo**: todo cache aceita servir algo potencialmente velho por um tempo definido. Decida esse tempo por recurso, conscientemente.
+    As duas primeiras chamadas mostram a **revalidação**: o cliente devolve a data em `If-Modified-Since`, e o servidor responde `304 Not Modified` sem corpo, porque nada mudou (com `ETag`, o par é `If-None-Match`). Antes disso, `Cache-Control: max-age=60` deixa a resposta fresca por 60 s, reutilizável sem perguntar. `no-cache` é "guarde, mas revalide sempre", `no-store` é "não guarde" e `private` proíbe caches compartilhados (proxy, CDN), essencial para dados do usuário. Todo cache troca frescor por custo; decida esse prazo por recurso.
   misconceptions:
     - claim: Um timeout de conexão protege a chamada inteira.
       correction: Depois de conectar, a leitura pode esperar para sempre. Configure timeout de leitura e um deadline total.

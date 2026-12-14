@@ -39,7 +39,7 @@ describe('topic page in English', () => {
     setup({}, { ...topicPage, videos: [video], books: [book] })
     renderApp('/topicos/compilation-pipeline')
     const tabs = await screen.findByRole('navigation', { name: 'In this lesson' })
-    expect(within(tabs).getAllByRole('link').map((l) => l.textContent)).toEqual(['Objective', 'Kit', 'Start', 'Videos', 'Practice', 'Books'])
+    expect(within(tabs).getAllByRole('link').map((l) => l.textContent)).toEqual(['Objective', 'Explanation', 'Kit', 'Start', 'Practice', 'Going further'])
 
     const trail = screen.getByRole('navigation', { name: 'You are here' })
     expect(within(trail).getByRole('link', { name: 'Stage 3: C e compilação' })).toHaveAttribute('href', '/roadmap')
@@ -49,10 +49,16 @@ describe('topic page in English', () => {
     expect(within(start).getByRole('button', { name: 'Mark as read' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Before you start' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Watch' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Reference books' })).toBeInTheDocument()
-    for (const summary of ['Explanation', 'Common misconceptions', 'Exercise: Parar em cada etapa', 'Questions to explain', 'How do I know I am done']) {
-      expect(screen.getByText(summary, { selector: 'summary' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Explanation' })).toHaveTextContent('Compilar não é executar.')
+    const practice = screen.getByRole('region', { name: 'Practice and check' })
+    for (const summary of ['Exercise: Parar em cada etapa', 'Common misconceptions', 'Questions to explain', 'How do I know I am done']) {
+      expect(within(practice).getByText(summary, { selector: 'summary' })).toBeInTheDocument()
     }
+    const beyond = screen.getByRole('region', { name: 'Going further' })
+    const summary = within(beyond).getByRole('heading', { level: 2, name: 'Going further' }).closest('summary')!
+    await waitFor(() => expect(summary).toHaveTextContent('Going further — 2 deep dives, 1 book, and 1 course'))
+    expect(within(beyond).getByRole('region', { name: 'Going deeper' })).toBeInTheDocument()
+    expect(within(beyond).getByRole('region', { name: 'Reference books' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Prerequisites' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Projects that use this topic' })).toBeInTheDocument()
 

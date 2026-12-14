@@ -8,21 +8,31 @@
   title: HTML semântico e acessibilidade
   status: authored
   objective: Estruturar páginas com HTML semântico e verificar, com teclado, leitor de tela e a accessibility tree do DevTools, o que uma tecnologia assistiva realmente recebe.
-  whyItMatters: Acessibilidade é requisito, não acabamento — e em muitos contextos é exigência legal. HTML semântico entrega teclado, foco e significado de graça; uma `div` clicável obriga você a reimplementar tudo isso, geralmente mal. Também melhora manutenção, SEO e testes.
+  whyItMatters: Acessibilidade é requisito, não acabamento, e em muitos contextos é exigência legal. HTML semântico entrega teclado, foco e significado de graça; uma `div` clicável obriga você a reimplementar tudo isso, geralmente mal.
   prerequisites: [terminal-shell]
   related: [css-layout, javascript-browser, frontend-testing]
   explanation: |
-    O navegador transforma o HTML em duas árvores: o **DOM**, que scripts manipulam, e a **accessibility tree**, derivada do DOM e entregue ao sistema operacional. Leitores de tela (Orca, NVDA, VoiceOver) não "veem" pixels: leem a accessibility tree, em que cada nó tem **role** (button, link, heading), **name** (o texto acessível) e **state** (checked, expanded, disabled).
+    O navegador transforma o HTML em duas árvores: o DOM, que os scripts manipulam, e a **accessibility tree**, entregue ao sistema operacional. Leitores de tela (Orca, NVDA, VoiceOver) não veem pixels: leem essa árvore, em que cada nó tem **role** (button, link, heading), **name** (o texto acessível) e state (checked, expanded, disabled). A Testing Library calcula role e name pelas mesmas regras, o que permite ver a diferença sem abrir um leitor de tela:
 
-    Elementos nativos já vêm com tudo isso. Um `<button>` recebe foco com Tab, dispara com Enter e Espaço e é anunciado como "botão". Uma `<div onclick>` não é focável, não responde ao teclado e é anunciada como texto genérico. Da mesma forma, `<label for>` dá nome a um campo, `<h1>`–`<h6>` criam uma estrutura navegável e `<nav>`, `<main>`, `<header>` viram **landmarks** para pular direto ao conteúdo.
+    ```
+    <main>
+      <h1>Tarefas</h1>
+      <label for="t">Título</label> <input id="t">
+      <button>Salvar</button>
+      <div class="btn" onclick="salvar()">Excluir</div>
+    </main>
 
-    **ARIA** (`role`, `aria-label`, `aria-expanded`...) altera só a accessibility tree — não adiciona comportamento. Por isso a primeira regra de ARIA é: se existe elemento nativo, use-o. ARIA errado é pior do que nenhum, porque promete ao usuário algo que a página não cumpre.
+    logRoles(document.body)    (Testing Library 10 sobre jsdom; saída resumida)
+    main: Name ""   heading: Name "Tarefas"   textbox: Name "Título"   button: Name "Salvar"
+    screen.getByRole('button', { name: 'Excluir' })
+    Unable to find an accessible element with the role "button" and name "Excluir"
+    ```
 
-    As diretrizes **WCAG** organizam isso em critérios testáveis (perceptível, operável, compreensível, robusto). Na prática, três verificações pegam boa parte dos problemas:
-    - navegar a página inteira **só com teclado**, vendo sempre onde está o foco;
-    - inspecionar a **accessibility tree** e conferir role e name de cada controle;
-    - ouvir a página num **leitor de tela**.
-    Ferramentas automáticas (Lighthouse, axe) acham contraste e atributos ausentes, mas não dizem se o fluxo faz sentido.
+    O "Excluir" pode até parecer um botão na tela, mas não existe como botão para quem usa tecnologia assistiva: não recebe foco com Tab, não responde a Enter nem Espaço e é anunciado como texto. O `<button>` traz tudo isso de graça. Da mesma forma, `<label for>` deu o nome "Título" ao campo, `<h1>`–`<h6>` criam uma estrutura navegável e `<main>`, `<nav>` e `<header>` viram **landmarks** para pular direto ao conteúdo.
+
+    **ARIA** (`role`, `aria-label`, `aria-expanded`...) altera só a accessibility tree, sem acrescentar comportamento. Um `role="button"` na div faria a consulta acima passar, mas o teclado continuaria sem funcionar até você reimplementar foco e tratamento de teclas. Por isso a primeira regra de ARIA é: se existe elemento nativo, use-o. ARIA errado é pior do que nenhum, porque promete algo que a página não cumpre.
+
+    As diretrizes WCAG organizam isso em critérios testáveis. Na prática, três verificações pegam boa parte dos problemas: navegar a página inteira só com teclado, vendo sempre onde está o foco; inspecionar a accessibility tree no DevTools e conferir role e name de cada controle; e ouvir a página num leitor de tela. Ferramentas automáticas (Lighthouse, axe) acham contraste e atributos ausentes, mas não dizem se o fluxo faz sentido.
   misconceptions:
     - claim: Acessibilidade é só para pessoas cegas.
       correction: Inclui baixa visão, daltonismo, deficiências motoras (só teclado ou switch), cognitivas e auditivas, além de situações temporárias como braço quebrado ou sol na tela.
@@ -105,13 +115,26 @@
   prerequisites: [semantic-html-accessibility]
   related: [rendering-performance]
   explanation: |
-    Para cada elemento e cada propriedade, o navegador precisa escolher **um** valor entre várias declarações concorrentes. A **cascata** decide nesta ordem: origem e importância (navegador, autor, `!important`), **cascade layers**, **especificidade** do seletor (ids > classes/atributos/pseudo-classes > elementos) e, por fim, ordem de aparição. Algumas propriedades (cor, fonte) são **herdadas** dos ancestrais quando nada as define. A aba **Computed** do DevTools mostra o valor final e quais declarações perderam.
+    Para cada elemento e cada propriedade, o navegador escolhe um único valor entre várias declarações concorrentes e depois calcula a geometria das caixas. As duas etapas seguem regras fixas, e o Chromium mostra o resultado de cada uma em `getComputedStyle` e `offsetWidth`:
 
-    Depois de resolver os estilos, o navegador faz o **layout**: calcula a caixa de cada elemento. Tudo começa no **fluxo normal** — blocos empilham verticalmente, inline flui como texto. O **box model** soma content, padding, border e margin (ou não, com `box-sizing: border-box`). Margens verticais entre blocos podem colapsar.
+    ```
+    #salvar      { color: green; }   /* especificidade (1,0,0) */
+    .btn.primary { color: blue; }    /* (0,2,0) */
+    .btn         { color: red; }     /* (0,1,0), declarada por último */
+    .caixa { width: 200px; padding: 20px; border: 2px solid; }
+    .borda { box-sizing: border-box; }
 
-    **Flexbox** distribui itens num eixo: o container calcula o espaço livre e o divide conforme `flex-grow`, `flex-shrink` e `flex-basis`. **Grid** trabalha em duas dimensões: você define trilhas (`grid-template-columns: 1fr 2fr`) e posiciona itens nelas. Regra prática: flexbox para componentes em linha, grid para a estrutura da página — mas o importante é saber qual algoritmo está calculando o tamanho de quem.
+    <button id="salvar" class="btn primary">     -> color: rgb(0, 128, 0)
+    <button id="cancelar" class="btn primary">   -> color: rgb(0, 0, 255)
+    <div class="caixa">                          -> offsetWidth: 244px
+    <div class="caixa borda">                    -> offsetWidth: 200px
+    ```
 
-    **Responsividade** vem de unidades relativas (`rem`, `%`, `fr`, `min()`/`clamp()`), de layouts intrínsecos que se adaptam ao conteúdo e de media/container queries. A ordem visual deve continuar coerente com a ordem no HTML, senão o foco do teclado "pula" pela tela.
+    A **cascata** decide nesta ordem: origem e importância (navegador, autor, `!important`), cascade layers, **especificidade** do seletor (ids, depois classes, atributos e pseudo-classes, depois elementos) e, só no fim, a ordem de aparição. Por isso `.btn` não venceu apesar de vir por último: perdeu na especificidade para `.btn.primary`, que perdeu para `#salvar`. Algumas propriedades, como cor e fonte, são herdadas dos ancestrais quando nada as define. A aba Computed do DevTools mostra o valor final e quais declarações perderam.
+
+    Depois vem o **layout**. Tudo começa no fluxo normal: blocos empilham verticalmente, inline flui como texto. No **box model** padrão (`content-box`), `width` é só o conteúdo, e padding e borda somam por fora: 200 + 2×20 + 2×2 = 244. Com `border-box`, os 200px incluem tudo.
+
+    **Flexbox** distribui itens num eixo: o container calcula o espaço livre e o divide conforme `flex-grow`, `flex-shrink` e `flex-basis`. **Grid** trabalha em duas dimensões, com trilhas como `grid-template-columns: 1fr 2fr`. Responsividade vem de unidades relativas (`rem`, `%`, `fr`, `clamp()`), de layouts que se adaptam ao conteúdo e de media ou container queries, não de números mágicos. E cuidado com a ordem visual: se ela diverge da ordem no HTML, o foco do teclado "pula" pela tela.
   misconceptions:
     - claim: A última regra do arquivo sempre vence.
       correction: Ordem de aparição é o último critério; antes vêm origem, importância, layers e especificidade.
@@ -193,16 +216,26 @@
   prerequisites: [semantic-html-accessibility, http-protocol]
   related: [rendering-performance, scope-environments, threads-basics]
   explanation: |
-    O JavaScript da página roda num **único thread principal**, que também cuida de estilo, layout e pintura. Há uma **call stack**: uma função roda até terminar, sem ser interrompida por outro código JavaScript (*run-to-completion*). Enquanto ela roda, nada mais acontece na página — nem clique, nem repaint.
+    O JavaScript da página roda num único thread principal, o mesmo que cuida de estilo, layout e pintura. Uma função roda até terminar sem ser interrompida por outro código JavaScript (run-to-completion), e o **event loop** só avança quando a call stack esvazia: pega uma task (um evento, um `setTimeout`), executa, **drena todas as microtasks** (continuações de promises, `await`, `queueMicrotask`) e, se for hora de um frame, recalcula estilo e layout e pinta.
 
-    Trabalho assíncrono (timers, rede, eventos do usuário) é feito pelo navegador fora da stack. Quando termina, ele enfileira um callback. O **event loop** repete: pega **uma task** da fila (um evento, um `setTimeout`), executa até a stack esvaziar, **drena toda a fila de microtasks** (continuações de promises, `await`, `queueMicrotask`) e, se for hora de um frame, roda callbacks de `requestAnimationFrame`, recalcula estilo e layout e pinta.
+    ```javascript
+    // log() acrescenta uma linha num <pre> da página
+    const t0 = performance.now();
+    setTimeout(() => log(`timeout (pedido: 0 ms, rodou após ${Math.round(performance.now() - t0)} ms)`), 0);
+    Promise.resolve().then(() => log('promise'));
+    log('sync');
+    while (performance.now() - t0 < 300) {}      // 300 ms de trabalho síncrono
+    log('fim do laço');
+    // Chromium headless:
+    // sync
+    // fim do laço
+    // promise
+    // timeout (pedido: 0 ms, rodou após 306 ms)
+    ```
 
-    Consequências práticas:
-    - `setTimeout(f, 0)` não roda "agora": roda numa task futura, depois das microtasks e talvez depois de um frame.
-    - Um loop pesado de 2 segundos congela a página inteira; dividir o trabalho em tasks menores devolve o controle ao navegador.
-    - Uma cadeia infinita de microtasks também congela a página, porque o render só ocorre depois que elas acabam.
+    `setTimeout(f, 0)` não quer dizer "agora", e sim "numa task futura". A promise, registrada depois, rodou antes, porque as microtasks são drenadas assim que a stack esvazia, antes da próxima task. E o laço de 300 ms segurou tudo: o timer, os cliques e o repaint esperaram. Numa página real, isso é tela congelada; dividir o trabalho em tasks menores devolve o controle ao navegador entre elas. Uma cadeia infinita de microtasks também congela a página, porque o render só acontece depois que elas acabam.
 
-    O **DOM** é a API para ler e alterar a árvore do documento. Eventos se propagam em fases (captura, alvo, **bubbling**), o que permite **event delegation**: um único listener na lista trata cliques de todos os itens, inclusive dos criados depois. `fetch` devolve uma promise; trate status HTTP de erro (fetch só rejeita em falha de rede), use `AbortController` para cancelar e nunca insira texto vindo do servidor com `innerHTML` — use `textContent` para evitar XSS.
+    O **DOM** é a API para ler e alterar a árvore do documento. Eventos se propagam em fases (captura, alvo, bubbling), o que permite **event delegation**: um único listener na lista trata cliques de todos os itens, inclusive dos criados depois. `fetch` devolve uma promise que só rejeita em falha de rede ou cancelamento; um 404 ou 500 chega como resposta normal, e cabe a você checar `response.ok`. Use `AbortController` para cancelar requisições de uma tela que o usuário já deixou, e insira texto vindo do servidor com `textContent`, nunca com `innerHTML`, para não abrir espaço para XSS.
   misconceptions:
     - claim: "`setTimeout(fn, 0)` executa fn imediatamente após a linha atual."
       correction: Agenda uma task; antes dela rodam o resto da stack, todas as microtasks e possivelmente um render.
@@ -285,13 +318,28 @@
   prerequisites: [javascript-browser, css-layout]
   related: [profiling-benchmarks, latency-percentiles-diagnosis]
   explanation: |
-    Do byte ao pixel, o navegador percorre um pipeline: faz o parse do HTML no **DOM** e do CSS no **CSSOM**, calcula o **style** de cada elemento, faz o **layout** (geometria de cada caixa), **paint** (gera listas de desenho por camada) e **composite** (junta as camadas, frequentemente na GPU). Para 60 quadros por segundo, cada frame tem cerca de 16 ms — e o seu JavaScript divide esse orçamento com tudo isso.
+    Do byte ao pixel, o navegador percorre um pipeline: parse do HTML no DOM e do CSS no CSSOM, cálculo de **style**, **layout** (a geometria de cada caixa), **paint** (listas de desenho por camada) e **composite** (junta as camadas, muitas vezes na GPU). Ele adia o layout até precisar, mas ler uma propriedade geométrica (`offsetWidth`, `getBoundingClientRect`) depois de escrever estilos o obriga a calcular na hora. Intercalar escrita e leitura num laço é o **layout thrashing**:
 
-    Nem toda mudança custa o mesmo. Alterar `width` ou `top` exige layout, paint e composite; `background-color`, só paint e composite; `transform` e `opacity` muitas vezes só composite. Ler uma propriedade geométrica (`offsetHeight`, `getBoundingClientRect`) depois de escrever estilos força um **layout síncrono**; fazer isso num loop é o **layout thrashing**.
+    ```javascript
+    // 1000 <div> numa lista; as duas versões reduzem a largura de todos à metade
+    function intercalado() {            // escreve, lê, escreve, lê...
+      for (const el of itens) el.style.width = (el.offsetWidth / 2) + 'px';
+    }
+    function emLote() {                 // lê tudo, depois escreve tudo
+      const larguras = itens.map(el => el.offsetWidth);
+      itens.forEach((el, i) => { el.style.width = (larguras[i] / 2) + 'px'; });
+    }
+    // Chromium headless, três rodadas medidas com performance.now():
+    // intercalado: 206.3 ms   em lote: 4.9 ms
+    // intercalado: 203.1 ms   em lote: 4.3 ms
+    // intercalado: 208.0 ms   em lote: 4.3 ms
+    ```
 
-    No carregamento, CSS bloqueia a renderização e scripts síncronos bloqueiam o parser — por isso `defer`, `async` e o tamanho dos recursos críticos importam. As **Core Web Vitals** dão nome ao que o usuário sente: **LCP** (quando o maior conteúdo aparece), **INP** (quanto uma interação demora até o próximo frame) e **CLS** (quanto a página "pula").
+    O resultado final é idêntico; o custo, uns quarenta vezes maior. Na versão intercalada, cada leitura encontra o layout invalidado pela escrita anterior e força um cálculo novo: mil layouts em vez de um. A 60 quadros por segundo cada frame tem cerca de 16 ms, divididos entre o seu JavaScript e todo o pipeline, então 200 ms são uns doze frames perdidos.
 
-    O método é o mesmo de qualquer perfilamento: reproduzir em condições realistas (throttling de CPU e rede), **gravar**, achar a fatia mais cara no flame chart, mudar uma coisa e medir de novo. Medição de laboratório (DevTools, Lighthouse) é diferente de medição de campo (usuários reais); ambas contam.
+    Nem toda mudança custa o mesmo. Alterar `width` ou `top` exige layout, paint e composite; `background-color`, só paint e composite; `transform` e `opacity` muitas vezes só composite, por isso são as preferidas para animação. No carregamento, CSS bloqueia a renderização e scripts síncronos bloqueiam o parser, daí a importância de `defer`, `async` e do tamanho dos recursos críticos.
+
+    As Core Web Vitals dão nome ao que o usuário sente: LCP (quando o maior conteúdo aparece), INP (quanto uma interação demora até o próximo frame) e CLS (quanto a página "pula"). O método é o de qualquer perfilamento: reproduzir em condições realistas (throttling de CPU e rede), gravar no painel Performance, achar a fatia mais cara, mudar uma coisa e medir de novo. Medição de laboratório e de campo (usuários reais) respondem perguntas diferentes, e as duas contam.
   misconceptions:
     - claim: O DOM é lento, então qualquer acesso ao DOM deve ser evitado.
       correction: O caro é forçar style e layout repetidamente; agrupar leituras e escritas costuma resolver.
@@ -373,16 +421,29 @@
   prerequisites: [javascript-browser, interfaces-testing]
   related: [semantic-html-accessibility, architecture-ci]
   explanation: |
-    Um teste de interface deve falhar quando o **usuário** seria afetado e passar quando só a implementação mudou. Testes que procuram `.btn-primary > span:nth-child(2)` quebram a cada refatoração de CSS e continuam passando se o botão ficar inacessível.
+    Um teste de interface deve falhar quando o usuário seria afetado e passar quando só a implementação mudou. Por isso a Testing Library procura elementos como uma pessoa procura: por **role** e nome acessível, pelo rótulo do campo, pelo texto. E, como a interface muda de forma assíncrona, ela separa as consultas que olham uma vez das que esperam:
 
-    A Testing Library formaliza isso com uma **prioridade de queries**: primeiro `getByRole('button', { name: 'Adicionar' })`, depois `getByLabelText`, depois texto; `data-testid` só em último caso. `getByRole` consulta a mesma informação da **accessibility tree** — se o teste não encontra o botão pelo nome, um leitor de tela provavelmente também não encontra.
+    ```javascript
+    // formulário real no jsdom; o submit acrescenta o <li> 50 ms depois ("resposta do servidor")
+    fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'comprar pão' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
+
+    screen.getByRole('listitem');                      // olha agora, uma vez
+    // Unable to find an accessible element with the role "listitem"
+    const item = await screen.findByRole('listitem');  // tenta de novo até aparecer (padrão: 1000 ms)
+    item.textContent;                                  // 'comprar pão'
+    ```
+
+    `getByRole('button', { name: 'Adicionar' })` consulta a mesma informação da accessibility tree que um leitor de tela usa: se o teste não acha o botão pelo nome, quem usa leitor de tela provavelmente também não acha. A ordem de preferência é role, depois label, depois texto, com `data-testid` só em último caso. Seletores como `.btn-primary > span:nth-child(2)` quebram a cada refatoração de CSS e continuam passando se o botão ficar inacessível.
+
+    O `findBy*` ilustra a regra para código assíncrono: espere por um **estado observável**, nunca por um `sleep` fixo. Um sleep curto demais falha de vez em quando, um longo demais deixa a suíte lenta, e essa é a principal fonte de testes intermitentes (flaky). No Playwright, ações e asserções esperam sozinhas (auto-wait) pelo mesmo motivo.
 
     Há camadas, cada uma com seu custo:
     - **Unitários** (Vitest) para lógica pura: formatação, filtros, validação.
-    - **Componente/DOM** (Testing Library sobre jsdom ou happy-dom) para interação: digitar, clicar, ver a lista mudar. O DOM é simulado, sem layout real.
-    - **End-to-end** (Playwright) num navegador de verdade, contra o app rodando: fluxo completo, rede, foco, teclado.
+    - **Componente/DOM** (Testing Library sobre jsdom) para interação; o DOM é simulado, sem layout real.
+    - **End-to-end** (Playwright) num navegador de verdade, contra o app rodando: rede, foco, teclado.
 
-    Para coisas assíncronas, espere por um **estado observável** (`findByRole`, auto-wait do Playwright), nunca por `sleep` fixo — essa é a principal fonte de testes intermitentes (*flaky*). Para a rede, controle as respostas (mock de `fetch` ou interceptação de rotas no Playwright) para testar também erros 500 e lentidão. Verificações automáticas como axe complementam, mas não substituem, o teste de teclado.
+    Controle a rede (mock de `fetch`, MSW ou interceptação de rotas no Playwright) para testar também erro 500 e lentidão. Verificações automáticas como axe complementam, mas não substituem, o teste de teclado.
   misconceptions:
     - claim: Cobertura alta de linhas garante que a interface funciona.
       correction: Cobertura mede o que executou, não o que foi verificado; um teste sem asserções sobre o que o usuário vê cobre linhas e não protege nada.

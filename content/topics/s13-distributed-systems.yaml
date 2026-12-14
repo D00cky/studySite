@@ -10,16 +10,28 @@
   related: [idempotency, latency-percentiles-diagnosis, tcp-udp-sockets]
   mathThreads: [probability]
   explanation: |
-    Num programa local, uma função ou retorna ou lança exceção. Numa chamada pela rede existe um terceiro resultado: **não sei**. Se o timeout estoura, três histórias são possíveis — a requisição se perdeu antes de chegar, o servidor processou mas a resposta se perdeu, ou o servidor ainda está processando. Do lado do cliente as três parecem idênticas. Isso é **falha parcial**: parte do sistema funciona, parte não, e você não consegue distinguir "lento" de "morto".
+    Numa chamada local, a função retorna ou lança exceção. Pela rede existe um terceiro resultado, "não sei": quando o timeout estoura, a requisição pode ter se perdido antes de chegar, o servidor pode ter processado e a resposta se perdido, ou ele ainda está processando. Do lado do cliente, as três histórias parecem idênticas. Isso é **falha parcial**: parte do sistema funciona, parte não, e "lento" não se distingue de "morto".
 
-    O **timeout** é a única ferramenta para transformar "esperar para sempre" em uma decisão. Curto demais, você desiste de chamadas que iam dar certo (e talvez já tenham surtido efeito); longo demais, threads e conexões ficam presas e o problema sobe na pilha. Uma regra prática é partir do p99 observado da dependência, e não de um número redondo.
+    ```python
+    # servidor local: grava a tarefa e só responde 1,5 s depois
+    def do_POST(self):
+        created.append(self.rfile.read(int(self.headers["Content-Length"])))
+        time.sleep(1.5)
+        self.send_response(201); self.end_headers()
+    # cliente: timeout de 1 s e um retry ingênuo
+    for tentativa in (1, 2):
+        try:
+            urlopen(Request(url, data=b'{"title":"pagar aluguel"}'), timeout=1.0); break
+        except TimeoutError as e:
+            print(f"tentativa {tentativa}: {e!r}")
+    # tentativa 1: TimeoutError('timed out')
+    # tentativa 2: TimeoutError('timed out')
+    # tarefas criadas no servidor: 2
+    ```
 
-    O **retry** tenta de novo esperando que a falha seja transitória. O perigo é a amplificação: se cada uma de três camadas tenta 3 vezes, uma falha no fundo vira até 27 chamadas. Quando o servidor está lento por sobrecarga, retries imediatos aumentam a carga justamente quando ele mais precisa de alívio. Por isso:
-    - **Backoff exponencial**: esperar `base * 2^tentativa` entre tentativas, com um teto.
-    - **Jitter**: sortear a espera (ex.: entre 0 e o valor do backoff). Sem jitter, mil clientes que falharam juntos voltam juntos, em ondas sincronizadas.
-    - **Limite e orçamento**: número máximo de tentativas, deadline total e, idealmente, um orçamento de retries (ex.: no máximo 10% das chamadas são retries).
+    O cliente viu duas falhas; o servidor criou duas tarefas. O **timeout** não diz que a operação não aconteceu, só que a resposta não chegou a tempo. Ele é indispensável (sem ele, threads e conexões ficam presas e o problema sobe na pilha), mas o valor importa: parta do p99 observado da dependência, não de um número redondo.
 
-    Só é seguro repetir o que pode ser repetido. Um `GET` pode; um `POST /tasks` que cria um registro pode criar dois se a primeira tentativa "falhou" depois de ter sido processada. É isso que motiva o próximo tópico, idempotência.
+    O **retry** aposta que a falha é transitória e traz dois perigos. O primeiro está no exemplo: só é seguro repetir o que é idempotente, e um `POST` que cria registros não é (o próximo tópico resolve isso). O segundo é amplificação: se três camadas tentam 3 vezes cada, uma falha no fundo vira até 27 chamadas, justamente quando a dependência está sobrecarregada. Por isso retries usam **backoff exponencial** (esperar `base * 2^tentativa`, com teto), **jitter** (sortear a espera entre 0 e esse valor, para que mil clientes que falharam juntos não voltem juntos) e limites: número máximo de tentativas, um prazo total e, de preferência, um orçamento (por exemplo, no máximo 10% das chamadas podem ser retries).
   misconceptions:
     - claim: Se deu timeout, a operação não aconteceu.
       correction: O timeout só diz que a resposta não chegou a tempo. O servidor pode ter processado tudo; repetir sem cuidado duplica o efeito.
@@ -107,15 +119,25 @@
   related: [queues-delivery-semantics, relational-modeling-constraints, isolation-locks]
   mathThreads: [sets]
   explanation: |
-    Uma operação é **idempotente** quando aplicá-la duas vezes tem o mesmo efeito que aplicá-la uma vez: `f(f(x)) = f(x)`. "Marcar a tarefa 42 como concluída" é idempotente; "incrementar o contador" não é; "adicionar o usuário 7 ao conjunto de curtidas" é (união de conjuntos), enquanto "somar 1 ao total de curtidas" não é.
+    Uma operação é **idempotente** quando aplicá-la duas vezes tem o mesmo efeito que aplicá-la uma vez: `f(f(x)) = f(x)`. "Marcar a tarefa 42 como concluída" é; "incrementar o contador" não é. Para tornar uma criação repetível, o cliente gera uma **chave de idempotência** (um UUID) antes da primeira tentativa, manda a mesma chave em todos os retries, e o banco garante que só uma inserção vence:
 
-    Em HTTP, `GET`, `PUT` e `DELETE` são definidos como idempotentes; `POST` não. Mas a definição do protocolo é uma promessa — quem cumpre é o seu código. Um `PUT /tasks/42 {status: done}` que também dispara um e-mail a cada chamada não é idempotente na prática.
+    ```sql
+    CREATE TABLE tasks (id bigserial PRIMARY KEY, title text NOT NULL,
+                        idempotency_key uuid UNIQUE);
+    INSERT INTO tasks (title, idempotency_key)
+    VALUES ('comprar pão', '7f9c2b1e-0d4a-4c3e-9a51-2b6f8e1d3c70')
+    ON CONFLICT (idempotency_key) DO NOTHING;
+    -- 1ª tentativa: INSERT 0 1     retry com a mesma chave: INSERT 0 0
+    -- o mesmo retry sem ON CONFLICT:
+    -- ERROR:  duplicate key value violates unique constraint "tasks_idempotency_key_key"
+    SELECT count(*) FROM tasks;   -- 1
+    ```
 
-    Para tornar uma **criação** repetível, o cliente gera uma **chave de idempotência** (um UUID) antes da primeira tentativa e envia a mesma chave em todos os retries. O servidor, na mesma transação que cria a tarefa, grava a chave numa coluna com constraint `UNIQUE`:
-    - primeira vez: o `INSERT` passa, a tarefa é criada e a resposta é guardada junto com a chave;
-    - repetição: o `INSERT` viola a constraint (ou `ON CONFLICT DO NOTHING` não insere nada) e o servidor devolve a resposta original.
+    `INSERT 0 0` diz que nenhuma linha entrou: o retry foi reconhecido como repetição. A partir daí o servidor devolve a resposta original, que por isso costuma ser guardada junto com a chave, na mesma transação que cria a tarefa.
 
-    O detalhe que importa é a **atomicidade**: verificar "a chave existe?" com um `SELECT` e depois inserir tem uma race condition — duas tentativas concorrentes passam pelo `SELECT` juntas. A constraint no banco transforma a checagem e a inserção numa só operação. Também é preciso decidir o que fazer quando a mesma chave chega com um corpo diferente (normalmente: rejeitar com erro) e por quanto tempo guardar as chaves.
+    O detalhe que importa é a **atomicidade**. Checar "a chave existe?" com um `SELECT` e depois inserir tem uma race condition: duas tentativas concorrentes passam juntas pelo `SELECT` e as duas inserem. A constraint `UNIQUE` transforma checagem e inserção numa operação só, decidida pelo banco. Ainda falta decidir o que fazer quando a mesma chave chega com um corpo diferente (normalmente, rejeitar com erro) e por quanto tempo guardar as chaves.
+
+    Em HTTP, `GET`, `PUT` e `DELETE` são definidos como idempotentes e `POST` não, mas isso é uma promessa do protocolo que o seu código precisa cumprir: um `PUT /tasks/42` que dispara um e-mail a cada chamada não é idempotente na prática. E a chave nasce no cliente porque só ele sabe que a segunda requisição é a mesma operação da primeira.
   misconceptions:
     - claim: Basta checar com SELECT se a chave já existe antes de inserir.
       correction: Entre o SELECT e o INSERT outra requisição pode passar. Só a constraint UNIQUE (ou um lock) garante que apenas uma inserção vence.
@@ -198,16 +220,25 @@
   related: [partial-failure-retries, transactions-basics, logs-metrics-traces]
   mathThreads: [logic]
   explanation: |
-    Uma fila separa quem produz trabalho de quem o executa. O ponto delicado é o **acknowledgement** (ack): o momento em que o consumidor diz "terminei, pode apagar". A ordem entre *processar* e *confirmar* define a semântica:
-    - **At-most-once**: confirma (ou apaga) antes de processar. Se o worker morrer no meio, a mensagem se perdeu. Nunca duplica, pode perder.
-    - **At-least-once**: processa e só depois confirma. Se o worker morrer depois de processar e antes do ack, a mensagem volta para a fila e é processada de novo. Nunca perde (enquanto a fila estiver de pé), pode duplicar.
+    Uma fila separa quem produz trabalho de quem o executa, e a semântica de entrega depende de um detalhe: a ordem entre processar e confirmar (o **ack**). Confirmar antes de processar é **at-most-once**: se o worker morre no meio, a mensagem se perdeu. Processar e só depois confirmar é **at-least-once**: se ele morre entre o efeito e o ack, a mensagem volta e é processada de novo. Uma tabela no PostgreSQL mostra a reentrega acontecendo:
 
-    **Exactly-once** de ponta a ponta não existe como propriedade da rede: é a mesma ambiguidade do timeout, agora entre worker e fila. O que se constrói na prática é **efeito exatamente uma vez**: entrega at-least-once + processamento idempotente (ou deduplicação por id da mensagem). Quando a fila e o efeito moram no mesmo banco, dá para fazer melhor: processar e marcar o job como feito **na mesma transação**.
+    ```sql
+    -- jobs: (1), (2), (3), todos com done = false
+    -- worker A abre uma transação e reserva um job
+    BEGIN;
+    SELECT id FROM jobs WHERE NOT done ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;   -- 1
+    -- worker B, ao mesmo tempo, com a mesma consulta
+    SELECT id FROM jobs WHERE NOT done ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;   -- 2
+    -- A morre antes do COMMIT: a conexão cai e o lock some
+    -- B roda a consulta de novo
+    SELECT id FROM jobs WHERE NOT done ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;   -- 1
+    ```
 
-    Uma tabela PostgreSQL serve de fila didática: `SELECT ... FOR UPDATE SKIP LOCKED LIMIT 1` pega um job que nenhum outro worker está segurando; o lock some se a conexão cai, e o job volta a ficar disponível. Outros detalhes que aparecem cedo:
-    - **Visibility timeout / lease**: quanto tempo um job fica reservado antes de outro worker poder pegá-lo. Curto demais gera duplicatas mesmo sem falhas.
-    - **Poison message**: um job que sempre falha volta para sempre; precisa de contador de tentativas e uma *dead letter queue*.
-    - **Ordem**: com vários consumidores e reentregas, a ordem de processamento não é a ordem de chegada.
+    `FOR UPDATE SKIP LOCKED` pula as linhas que outra transação está segurando, então dois workers não pegam o mesmo job ao mesmo tempo. O lock vive enquanto a transação de A vive; quando a conexão cai, o job 1 volta a ficar disponível. Se A tivesse mandado um e-mail antes de morrer, o e-mail sairia duas vezes.
+
+    **Exactly-once** de ponta a ponta não existe como propriedade da rede: é a mesma ambiguidade do timeout, agora entre worker e fila. O que se constrói é efeito exatamente uma vez: entrega at-least-once mais processamento idempotente (ou deduplicação pelo id da mensagem). Quando a fila e o efeito moram no mesmo banco, dá para fazer melhor: aplicar o efeito e marcar `done = true` na mesma transação.
+
+    Três detalhes aparecem cedo. O lease (ou visibility timeout) define quanto tempo um job fica reservado; curto demais, gera duplicatas mesmo sem falha. Uma poison message, que sempre falha, volta para sempre se não houver contador de tentativas e uma dead letter queue. E com vários consumidores e reentregas, a ordem de conclusão deixa de ser a ordem de chegada.
   misconceptions:
     - claim: Usar um broker que anuncia exactly-once dispensa idempotência no consumidor.
       correction: Garantias desse tipo valem dentro do sistema do broker. Quando o consumidor escreve em outro sistema (banco, API, e-mail), a falha entre o efeito e o ack continua podendo duplicar.
@@ -294,16 +325,28 @@
   related: [timeouts-caching, transactions-basics]
   mathThreads: [logic]
   explanation: |
-    Um **modelo de consistência** é um contrato: diz quais resultados de leitura são permitidos dada uma história de escritas. Quanto mais forte, menos resultados "estranhos" o cliente pode ver — e mais coordenação (e latência) o sistema paga.
+    Um modelo de consistência é um contrato: diz quais resultados de leitura são permitidos, dada uma história de escritas. O mecanismo que mais contraria a intuição é a **replicação assíncrona**: o primário confirma a escrita e só depois a envia às réplicas, então uma leitura logo em seguida numa réplica pode "voltar no tempo". Uma réplica do PostgreSQL com atraso artificial de 5 s deixa isso visível:
 
-    Do mais forte para o mais fraco, os que mais aparecem:
-    - **Linearizability**: o sistema se comporta como se houvesse uma única cópia; assim que uma escrita termina, qualquer leitura posterior (no tempo real) vê o valor novo.
-    - **Causal**: se B foi escrito depois de alguém ler A, ninguém vê B sem ver A. Respostas não aparecem antes das perguntas, mas escritas independentes podem ser vistas em ordens diferentes.
-    - **Eventual**: se as escritas pararem, as réplicas acabam convergindo. Não diz quando, nem o que você lê no meio do caminho.
+    ```sql
+    -- réplica criada com pg_basebackup -R e recovery_min_apply_delay = '5s'
+    -- no primário:
+    INSERT INTO notes (body) VALUES ('comprar pão');   -- INSERT 0 1
+    SELECT pg_current_wal_lsn();                        -- 0/30262E8
+    -- na réplica, logo em seguida:
+    SELECT count(*) FROM notes;                         -- 0
+    SELECT pg_last_wal_replay_lsn();                    -- 0/30262C0 (atrás do primário)
+    -- na réplica, 6 s depois:
+    SELECT count(*) FROM notes;                         -- 1
+    ```
 
-    Entre esses ficam garantias de sessão úteis na prática, como **read-your-writes**: o próprio usuário sempre vê o que escreveu, mesmo que os outros ainda não vejam.
+    O LSN (posição no log de escrita, o WAL) mostra o porquê: a réplica ainda não tinha aplicado o trecho que contém o `INSERT`. Em produção ninguém configura esse atraso; ele vem de carga, rede e falhas, pode ser de milissegundos ou de minutos, e precisa ser medido.
 
-    O mecanismo por trás quase sempre é **replicação assíncrona**: o primário confirma a escrita e só depois a envia às réplicas. Se a próxima leitura vai para uma réplica atrasada (ou para um cache que ainda não expirou), o usuário salva a tarefa, recarrega a página e ela "sumiu". Correções comuns: ler do primário logo após escrever, rotear a sessão sempre para a mesma réplica, ou esperar a réplica alcançar a posição do log (LSN) da escrita. Note que isso é diferente de *isolation* (o "I" de ACID), que trata de transações concorrentes num único banco; modelos de consistência tratam de cópias.
+    Do mais forte para o mais fraco, os modelos que mais aparecem:
+    - **Linearizability**: o sistema se comporta como uma única cópia; terminada uma escrita, toda leitura posterior vê o valor novo. A réplica acima viola isso.
+    - **Causal**: se B foi escrito depois de alguém ler A, ninguém vê B sem ver A. Escritas independentes podem aparecer em ordens diferentes.
+    - **Eventual**: se as escritas pararem, as réplicas convergem. Não diz quando.
+
+    Entre eles ficam garantias de sessão como **read-your-writes**: o próprio usuário sempre vê o que escreveu. Correções comuns para o "salvei e sumiu": ler do primário logo após escrever, fixar a sessão numa réplica ou esperar a réplica alcançar o LSN da escrita. Caches e CDNs produzem o mesmo efeito por outro caminho. E não confunda com isolation, o "I" de ACID, que trata de transações concorrentes num único banco; aqui o assunto são cópias.
   misconceptions:
     - claim: Consistência eventual significa que os dados ficam consistentes em poucos milissegundos.
       correction: O modelo não promete prazo nenhum. O atraso real depende de carga, rede e falhas, e precisa ser medido.

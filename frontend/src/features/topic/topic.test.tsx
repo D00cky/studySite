@@ -52,17 +52,31 @@ describe('página de tópico — conteúdo', () => {
     expect(screen.getByLabelText('O que a evidência mostra')).toHaveAttribute('placeholder', expect.stringContaining('saída'))
   })
 
-  it('tem abas de navegação com nomes em português, sem nomes de arquivo', async () => {
+  it('as abas apontam para as seções visíveis da lição, com nomes em português', async () => {
     const video = { ...topicPage.startResource!, id: 'v1', title: 'Aula', format: 'video' as const, url: 'https://www.youtube.com/watch?v=abc123XYZ_0' }
     const book = { ...topicPage.startResource!, id: 'b1', title: 'Livro', format: 'book' as const }
     setup({}, { ...topicPage, videos: [video], books: [book] })
     renderApp('/topicos/compilation-pipeline')
     const tabs = await screen.findByRole('navigation', { name: 'Nesta lição' })
     const links = within(tabs).getAllByRole('link')
-    expect(links.map((l) => l.textContent)).toEqual(['Objetivo', 'Kit', 'Comece', 'Vídeos', 'Prática', 'Livros'])
+    expect(links.map((l) => l.textContent)).toEqual(['Objetivo', 'Explicação', 'Kit', 'Comece', 'Prática', 'Para ir além'])
+    expect(within(tabs).getByRole('link', { name: 'Explicação' })).toHaveAttribute('href', '#explanation-title')
     expect(within(tabs).getByRole('link', { name: 'Kit' })).toHaveAttribute('href', '#kit-title')
-    expect(within(tabs).getByRole('link', { name: 'Prática' })).toHaveAttribute('href', '#trabalho')
-    for (const l of links) expect(document.getElementById(l.getAttribute('href')!.slice(1))).not.toBeNull()
+    expect(within(tabs).getByRole('link', { name: 'Prática' })).toHaveAttribute('href', '#practice-title')
+    expect(within(tabs).getByRole('link', { name: 'Para ir além' })).toHaveAttribute('href', '#beyond-title')
+    // Nenhuma aba cai dentro de um <details> fechado: o alvo aparece sem expandir nada.
+    for (const l of links) expect(document.getElementById(l.getAttribute('href')!.slice(1))).toBeVisible()
+  })
+
+  it('a aba "Para ir além" abre a seção recolhida', async () => {
+    const book = { ...topicPage.startResource!, id: 'b1', title: 'Livro', format: 'book' as const }
+    setup({}, { ...topicPage, books: [book] })
+    const { user } = renderApp('/topicos/compilation-pipeline')
+    const tabs = await screen.findByRole('navigation', { name: 'Nesta lição' })
+    const books = within(screen.getByRole('region', { name: 'Para ir além' })).getByRole('region', { name: 'Livros de referência' })
+    expect(books).not.toBeVisible()
+    await user.click(within(tabs).getByRole('link', { name: 'Para ir além' }))
+    expect(books).toBeVisible()
   })
 
   it('mostra onde o tópico está: área, etapa e tópico', async () => {
@@ -82,24 +96,40 @@ describe('página de tópico — conteúdo', () => {
     expect(within(trail).getAllByRole('listitem').map((i) => i.textContent)).toEqual(['Ramo', 'Fundamentos de frontend', 'O pipeline de compilação'])
   })
 
-  it('no DOM, o trabalho vem depois do essencial e antes da referência', async () => {
+  it('a coluna principal segue a ordem da lição; a referência e a navegação vêm depois do trabalho', async () => {
     const video = { ...topicPage.startResource!, id: 'v1', title: 'Aula', format: 'video' as const, url: 'https://www.youtube.com/watch?v=abc123XYZ_0' }
     const book = { ...topicPage.startResource!, id: 'b1', title: 'Livro', format: 'book' as const }
-    const extra = { ...topicPage.startResource!, id: 'x1', title: 'Material extra' }
+    const extra = { ...topicPage.startResource!, id: 'x1', title: 'Material extra', url: 'https://example.test/extra' }
     setup({}, { ...topicPage, videos: [video], books: [book], moreResources: [extra] })
     renderApp('/topicos/compilation-pipeline')
-    const work = await screen.findByRole('complementary', { name: 'Seu trabalho neste tópico' })
+    await screen.findByRole('region', { name: 'Antes de começar' })
+    const work = screen.getByRole('complementary', { name: 'Seu trabalho neste tópico' })
     const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-    for (const name of [/Kit mínimo/, 'Comece por aqui', 'Assista']) expect(before(screen.getByRole('region', { name }), work)).toBe(true)
-    for (const name of ['Livros de referência', 'Mais para aprofundar']) expect(before(work, screen.getByRole('region', { name }))).toBe(true)
-    expect(before(work, screen.getByText(/Aprofundamento/, { selector: 'summary' }))).toBe(true)
+    const lesson = ['Objetivo', 'Antes de começar', 'Explicação', /Kit mínimo/, 'Comece por aqui', 'Assista', 'Pratique e confira'].map((name) =>
+      screen.getByRole('region', { name }),
+    )
+    lesson.slice(1).forEach((region, i) => expect(before(lesson[i]!, region)).toBe(true))
+    expect(before(lesson.at(-1)!, work)).toBe(true)
+    const beyond = screen.getByRole('region', { name: 'Para ir além' })
+    expect(before(work, beyond)).toBe(true)
+    for (const name of ['Pré-requisitos', 'Este tópico libera', 'Projetos que usam este tópico']) {
+      expect(before(beyond, screen.getByRole('region', { name }))).toBe(true)
+    }
+    // Prática e verificação ficam juntas, recolhidas, na seção de prática.
+    const practice = lesson.at(-1)!
+    expect(within(practice).getAllByText(/\S/, { selector: 'summary' }).map((s) => s.textContent)).toEqual([
+      'Exercício: Parar em cada etapa', 'Experimento: Comparar níveis de otimização', 'Equívocos comuns', 'Perguntas para explicar', 'Como saber que terminei',
+    ])
   })
 
-  it('a explicação começa aberta e a previsão do exercício aparece uma vez só', async () => {
+  it('a explicação é uma seção sempre visível, não recolhível, e a previsão do exercício aparece uma vez só', async () => {
     setup()
     renderApp('/topicos/compilation-pipeline')
-    const summary = await screen.findByText('Explicação', { selector: 'summary' })
-    expect(summary.closest('details')).toHaveAttribute('open')
+    const explanation = await screen.findByRole('region', { name: 'Explicação' })
+    expect(within(explanation).getByRole('heading', { level: 2, name: 'Explicação' })).toBeInTheDocument()
+    expect(within(explanation).getByText('Compilar não é executar.')).toBeVisible()
+    expect(explanation.closest('details')).toBeNull()
+    expect(screen.queryByText('Explicação', { selector: 'summary' })).not.toBeInTheDocument()
     await screen.findByLabelText('Sua previsão')
     expect(screen.getAllByText(/escreva que arquivo será gerado/)).toHaveLength(1)
   })
@@ -150,7 +180,7 @@ describe('página de tópico — título da aba', () => {
 })
 
 describe('página de tópico — drill-down 80/20', () => {
-  it('mostra o kit mínimo como um script de terminal, antes do resto da lição', async () => {
+  it('mostra o kit mínimo como um script de terminal, antes do recurso inicial', async () => {
     setup()
     renderApp('/topicos/compilation-pipeline')
     const kit = await screen.findByRole('region', { name: /Kit mínimo/ })
@@ -163,43 +193,115 @@ describe('página de tópico — drill-down 80/20', () => {
     expect(kit.compareDocumentPosition(startResource) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('mapeia o aprofundamento para depois, com quando usar e recurso', async () => {
+  it('mapeia o aprofundamento para depois, dentro de "Para ir além", com quando usar e recurso', async () => {
     setup()
     renderApp('/topicos/compilation-pipeline')
-    const summary = await screen.findByText(/Aprofundamento/, { selector: 'summary' })
-    const details = summary.closest('details')!
-    expect(details).not.toHaveAttribute('open')
-    expect(within(details).getByText('Link-time optimization (LTO)')).toBeInTheDocument()
-    expect(within(details).getByText(/builds de produção/)).toBeInTheDocument()
-    expect(within(details).getByRole('link', { name: /Overall Options/ })).toHaveAttribute('href', topicPage.startResource!.url)
-    expect(within(details).getByText('Formato ELF por dentro')).toBeInTheDocument()
+    const beyond = await screen.findByRole('region', { name: 'Para ir além' })
+    const deep = within(beyond).getByRole('region', { name: 'Aprofundamento' })
+    expect(deep).not.toBeVisible()
+    expect(within(deep).getByText('Link-time optimization (LTO)')).toBeInTheDocument()
+    expect(within(deep).getByText(/builds de produção/)).toBeInTheDocument()
+    expect(within(deep).getByRole('link', { name: /Overall Options/ })).toHaveAttribute('href', topicPage.startResource!.url)
+    expect(within(deep).getByText('Formato ELF por dentro')).toBeInTheDocument()
+  })
+
+  it('renderiza código inline no título de um ponto do aprofundamento, sem crases cruas', async () => {
+    const point = { title: 'Ponto de entrada (`_start` antes de `main`)', why: 'Ao estudar loaders.', resource: topicPage.startResource!.id }
+    setup({}, { ...topicPage, topic: { ...topicPage.topic, deepDive: [point] } })
+    renderApp('/topicos/compilation-pipeline')
+    const beyond = await screen.findByRole('region', { name: 'Para ir além' })
+    const deep = within(beyond).getByRole('region', { name: 'Aprofundamento' })
+    expect(within(deep).getByText('_start', { selector: 'code' })).toBeInTheDocument()
+    expect(deep).not.toHaveTextContent('`')
   })
 })
 
-describe('página de tópico — mais para aprofundar', () => {
-  it('reúne, recolhidos, vídeos e materiais extras da biblioteca', async () => {
-    const extraVideo = { ...topicPage.startResource!, id: 'ben-eater-x', title: 'Ben Eater — Assembly', author: 'Ben Eater', format: 'video' as const, url: 'https://www.youtube.com/watch?v=abc123XYZ_0' }
-    const extraDoc = { ...topicPage.startResource!, id: 'univesp-x', title: 'UNIVESP — Compiladores', author: 'UNIVESP', language: 'pt-BR' as const }
-    setup({}, { ...topicPage, moreVideos: [extraVideo], moreResources: [extraDoc] })
-    renderApp('/topicos/compilation-pipeline')
-    const region = await screen.findByRole('region', { name: 'Mais para aprofundar' })
-    const videos = within(region).getByText(/Mais vídeos \(1\)/, { selector: 'summary' }).closest('details')!
-    expect(videos).not.toHaveAttribute('open')
-    expect(within(videos).getByText('Ben Eater — Assembly')).toBeInTheDocument()
-    const docs = within(region).getByText(/Leituras e materiais \(1\)/, { selector: 'summary' }).closest('details')!
-    expect(within(docs).getByText('UNIVESP — Compiladores')).toBeInTheDocument()
+describe('página de tópico — para ir além', () => {
+  const res = topicPage.startResource!
+  const video = (id: string, title: string) => ({ ...res, id, title, author: 'Canal', format: 'video' as const, url: `https://www.youtube.com/watch?v=${id}`, section: undefined })
+  const book = { ...res, id: 'b1', title: 'Livro de compiladores', format: 'book' as const }
+  const summaryOf = (beyond: HTMLElement) => within(beyond).getByRole('heading', { level: 2, name: 'Para ir além' }).closest('summary')!
+
+  it('reúne numa única seção fechada o aprofundamento, os livros, mais vídeos, as leituras e os cursos, com contagens no resumo', async () => {
+    const curated = { ...res, id: 'akita-hello', title: 'Hello World como você nunca viu', url: 'https://example.test/akita', section: undefined }
+    const extraVideo = { ...video('ben-eater-x', 'Ben Eater — Assembly'), author: 'Ben Eater' }
+    const extraDoc = { ...res, id: 'univesp-x', title: 'UNIVESP — Compiladores', author: 'UNIVESP', url: 'https://example.test/univesp', language: 'pt-BR' as const }
+    setup({}, {
+      ...topicPage,
+      videos: [video('v1', 'Aula 1'), video('v2', 'Aula 2'), video('v3', 'Aula 3')],
+      books: [book],
+      moreVideos: [extraVideo],
+      deeperResources: [curated],
+      moreResources: [extraDoc],
+    })
+    server.use(http.get('/api/curriculum/courses', () => HttpResponse.json([course])))
+    const { user } = renderApp('/topicos/compilation-pipeline')
+    const beyond = await screen.findByRole('region', { name: 'Para ir além' })
+    const summary = summaryOf(beyond)
+    await waitFor(() => expect(summary).toHaveTextContent('Para ir além — 2 aprofundamentos, 1 livro, 2 vídeos, 2 leituras e 1 curso'))
+    expect(summary.closest('details')).not.toHaveAttribute('open')
+
+    const parts = ['Aprofundamento', 'Livros de referência', 'Cursos que cobrem este tópico'].map((name) => within(beyond).getByRole('region', { name }))
+    for (const part of parts) expect(part).not.toBeVisible()
+    // Vídeos e leituras extras: os escolhidos pela lição primeiro, depois os da biblioteca.
+    const videos = within(beyond).getByText('Mais vídeos (2)', { selector: 'summary' }).closest('details')!
+    expect(within(videos).getAllByRole('listitem').map((li) => within(li).getByText(/^(Aula|Ben)/, { selector: 'strong' }).textContent)).toEqual(['Aula 3', 'Ben Eater — Assembly'])
+    const docs = within(beyond).getByText('Leituras e materiais (2)', { selector: 'summary' }).closest('details')!
+    expect(within(docs).getAllByText(/^(Hello|UNIVESP)/, { selector: 'strong' }).map((s) => s.textContent)).toEqual(['Hello World como você nunca viu', 'UNIVESP — Compiladores'])
+    // O antigo bloco "Mais recursos" não existe mais fora daqui.
+    expect(screen.queryByRole('region', { name: 'Mais recursos' })).not.toBeInTheDocument()
+
+    await user.click(summary)
+    for (const part of parts) expect(part).toBeVisible()
   })
 
-  it('não mostra a seção quando a biblioteca não tem nada além da lição', async () => {
-    setup()
+  it('"Assista" mostra no máximo 2 vídeos', async () => {
+    setup({}, { ...topicPage, videos: [video('v1', 'Aula 1'), video('v2', 'Aula 2'), video('v3', 'Aula 3')] })
     renderApp('/topicos/compilation-pipeline')
-    await screen.findByRole('heading', { level: 1 })
-    expect(screen.queryByRole('region', { name: 'Mais para aprofundar' })).not.toBeInTheDocument()
+    const watch = await screen.findByRole('region', { name: 'Assista' })
+    expect(within(watch).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(watch).queryByText('Aula 3')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Para ir além' })).getByText('Aula 3')).toBeInTheDocument()
+  })
+
+  it('cada recurso aparece uma vez: repetição da biblioteca, leitura que é o próprio curso e vídeo citado no aprofundamento', async () => {
+    const lab = { ...res, id: 'n2t-06-lab', title: 'Nand2Tetris — Project 6', url: 'https://www.nand2tetris.org/project06', section: 'Project 6: The Assembler', format: 'lab' as const }
+    const labCopy = { ...lab, id: 'n2t-06-course', title: 'From Nand to Tetris — Project 6', format: 'course' as const }
+    const coursePage = { ...res, id: 'cs50-page', title: 'CS50x (página do curso)', url: course.url, section: undefined }
+    const loader = video('loader', 'Lecture 13.5: Loader')
+    setup({}, {
+      ...topicPage,
+      topic: { ...topicPage.topic, deepDive: [...topicPage.topic.deepDive, { title: 'Loader', why: 'Ao depurar o carregamento.', resource: 'loader' }] },
+      deepDiveResources: [res, loader],
+      videos: [video('v1', 'Aula 1'), video('v2', 'Aula 2'), loader],
+      moreResources: [lab, labCopy, coursePage],
+    })
+    server.use(http.get('/api/curriculum/courses', () => HttpResponse.json([course])))
+    renderApp('/topicos/compilation-pipeline')
+    const beyond = await screen.findByRole('region', { name: 'Para ir além' })
+    await within(beyond).findByRole('region', { name: 'Cursos que cobrem este tópico' })
+    await waitFor(() => expect(summaryOf(beyond)).toHaveTextContent('Para ir além — 3 aprofundamentos, 1 leitura e 1 curso'))
+    const docs = within(beyond).getByText('Leituras e materiais (1)', { selector: 'summary' }).closest('details')!
+    expect(within(docs).getByText('Nand2Tetris — Project 6')).toBeInTheDocument()
+    expect(screen.queryByText('From Nand to Tetris — Project 6')).not.toBeInTheDocument()
+    expect(screen.queryByText('CS50x (página do curso)')).not.toBeInTheDocument()
+    // O vídeo citado no aprofundamento fica lá, com o link, e não vira mais um cartão de vídeo.
+    expect(within(within(beyond).getByRole('region', { name: 'Aprofundamento' })).getByRole('link', { name: /Lecture 13.5: Loader/ })).toBeInTheDocument()
+    expect(within(beyond).queryByText(/^Mais vídeos/, { selector: 'summary' })).not.toBeInTheDocument()
+    expect(screen.getAllByText('Lecture 13.5: Loader')).toHaveLength(1)
+  })
+
+  it('sem nada além da lição, a seção e a aba não aparecem', async () => {
+    setup({}, { ...topicPage, topic: { ...topicPage.topic, deepDive: [] }, deepDiveResources: [] })
+    renderApp('/topicos/compilation-pipeline')
+    const tabs = await screen.findByRole('navigation', { name: 'Nesta lição' })
+    expect(screen.queryByRole('region', { name: 'Para ir além' })).not.toBeInTheDocument()
+    expect(within(tabs).queryByRole('link', { name: 'Para ir além' })).not.toBeInTheDocument()
   })
 })
 
 describe('página de tópico — cursos que cobrem o tópico', () => {
-  it('lista os cursos do tópico, compactos, na parte de referência', async () => {
+  it('lista os cursos do tópico, compactos, dentro de "Para ir além"', async () => {
     let asked: string | null = null
     setup()
     server.use(
@@ -215,7 +317,9 @@ describe('página de tópico — cursos que cobrem o tópico', () => {
     expect(link).toHaveAttribute('href', 'https://cs50.harvard.edu/x/')
     expect(within(region).getByText(/Harvard · Inglês · Auditoria grátis/)).toBeInTheDocument()
     expect(within(region).getByRole('link', { name: 'Ver todos os cursos' })).toHaveAttribute('href', '/cursos')
-    // Fica com a referência, depois da área de trabalho, junto de "Mais para aprofundar".
+    // Fica dentro de "Para ir além", recolhida, depois da área de trabalho.
+    expect(screen.getByRole('region', { name: 'Para ir além' })).toContainElement(region)
+    expect(region).not.toBeVisible()
     const work = screen.getByRole('complementary', { name: 'Seu trabalho neste tópico' })
     expect(work.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
@@ -330,7 +434,7 @@ describe('página de tópico — registros', () => {
     )
     const { user } = renderApp('/topicos/compilation-pipeline')
     const start = await screen.findByRole('region', { name: 'Comece por aqui' })
-    const more = screen.getByRole('region', { name: 'Mais para aprofundar' })
+    const more = screen.getByRole('region', { name: 'Para ir além' })
     await user.click(within(more).getByRole('link', { name: /^Abrir recurso: Material extra/ }))
     expect(bodies).toEqual([{ resourceId: 'x1', topicId: 'compilation-pipeline', kind: 'opened' }])
     expect(await within(more).findByText('Abertura registrada. Abrir não conta como estudo concluído.')).toHaveAttribute('role', 'status')

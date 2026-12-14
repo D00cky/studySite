@@ -10,21 +10,28 @@
   related: [joins-aggregation, transactions-basics, input-validation]
   mathThreads: [sets, logic]
   explanation: |
-    No modelo relacional, uma **tabela** (relação) é um **conjunto de tuplas** com os mesmos atributos. Cada linha descreve um fato ("a tarefa 7 pertence ao usuário 3 e está aberta"). Modelar é decidir quais fatos existem e onde cada um vive **uma vez só**: se o nome do usuário aparecer em toda tarefa, atualizar o nome vira atualizar milhares de linhas — e esquecer uma cria contradição.
+    No modelo relacional, uma tabela é um conjunto de linhas com os mesmos atributos, e cada linha registra um fato ("a tarefa 7 pertence ao usuário 3"). **Constraints** são predicados que o banco verifica em toda escrita, venha ela da aplicação, de um script de migração ou de alguém no psql.
 
-    **Chaves** identificam linhas. A **primary key** é única e não nula; uma **foreign key** diz que o valor de uma coluna precisa existir na chave de outra tabela. Relacionamentos:
-    - **1:N** (um usuário, muitas tarefas): a FK fica no lado N (`tasks.user_id`).
-    - **N:N** (tarefas e etiquetas): uma **tabela de associação** (`task_tags(task_id, tag_id)`) com chave primária composta.
+    ```sql
+    CREATE TABLE users (id int PRIMARY KEY, email text UNIQUE);
+    CREATE TABLE tasks (id int PRIMARY KEY, user_id int NOT NULL REFERENCES users,
+                        priority int CHECK (priority BETWEEN 1 AND 5));
+    INSERT INTO tasks VALUES (1, 99, 3);
+    -- ERROR:  insert or update on table "tasks" violates foreign key constraint "tasks_user_id_fkey"
+    -- DETAIL:  Key (user_id)=(99) is not present in table "users".
+    INSERT INTO users VALUES (1, NULL), (2, NULL);
+    -- INSERT 0 2
+    INSERT INTO tasks VALUES (1, 1, 7);
+    -- ERROR:  new row for relation "tasks" violates check constraint "tasks_priority_check"
+    INSERT INTO tasks VALUES (1, 1, NULL);
+    -- INSERT 0 1
+    ```
 
-    **Constraints** são predicados lógicos que o banco verifica em toda escrita:
-    - `NOT NULL` — o atributo sempre existe.
-    - `UNIQUE` — não há duas linhas com o mesmo valor (ex.: e-mail do usuário).
-    - `CHECK (priority BETWEEN 1 AND 5)` — predicado sobre a própria linha.
-    - `FOREIGN KEY ... ON DELETE CASCADE | RESTRICT` — integridade referencial e o que fazer quando o pai some.
+    A **foreign key** recusou uma tarefa de um usuário que não existe, e o `CHECK` recusou prioridade 7. As duas linhas que passaram mostram a armadilha da **lógica de três valores**: `NULL` significa "desconhecido", e `NULL = NULL` não é verdadeiro, é `NULL`. Um `CHECK` só rejeita quando o predicado é falso; com `priority` nula, `NULL BETWEEN 1 AND 5` dá `NULL` e a linha passa. Pelo mesmo motivo, `UNIQUE` aceitou dois e-mails nulos (no PostgreSQL 15+, `UNIQUE NULLS NOT DISTINCT` muda isso). Quando o valor é obrigatório, combine com `NOT NULL`.
 
-    Atenção à **lógica de três valores** do SQL: `NULL` significa "desconhecido", e `NULL = NULL` não é verdadeiro, é `NULL`. Um `CHECK` só rejeita quando o predicado é **falso** — se der `NULL`, passa. Por isso `UNIQUE` aceita vários `NULL` e `CHECK (due_date > created_at)` não impede `due_date` nulo; combine com `NOT NULL` quando o valor for obrigatório.
+    Modelar é decidir onde cada fato vive, uma vez só. Se o nome do usuário estiver copiado em toda tarefa, renomeá-lo é atualizar milhares de linhas, e esquecer uma cria contradição. Os relacionamentos seguem dois moldes: em **1:N** (um usuário, muitas tarefas), a FK fica no lado N (`tasks.user_id`); em **N:N** (tarefas e etiquetas), uma tabela de associação `task_tags(task_id, tag_id)` com chave primária composta. A FK também decide o que acontece quando o pai some: `ON DELETE CASCADE` apaga os filhos, `RESTRICT` impede a remoção.
 
-    A pergunta-guia da modelagem: **que estados inválidos esse esquema torna impossíveis?** Cada invariante que você consegue expressar como constraint deixa de depender da disciplina de quem escreve o código.
+    A pergunta-guia da modelagem: que estados inválidos esse esquema torna impossíveis? Cada invariante expressa como constraint deixa de depender da disciplina de quem escreve o código.
   misconceptions:
     - claim: Validação na aplicação já basta; constraints no banco são redundantes.
       correction: Scripts, migrações, outros serviços e bugs escrevem no banco sem passar pela sua validação, e duas requisições concorrentes passam ambas na checagem da aplicação. Só a constraint é garantida em toda escrita.
@@ -112,18 +119,27 @@
   related: [query-plans, indexes, pagination]
   mathThreads: [sets, logic, combinatorics]
   explanation: |
-    Um join é, conceitualmente, um **produto cartesiano filtrado**: `A CROSS JOIN B` tem `|A| × |B|` linhas, e `A JOIN B ON cond` mantém só os pares em que `cond` é verdadeira. O banco não executa assim (usa índices, hash e merge), mas o **resultado** é definido assim — e é esse modelo que permite prever cardinalidade.
+    Um join é, por definição, um **produto cartesiano filtrado**: `A JOIN B ON cond` contém os pares de linhas de A e B em que `cond` é verdadeira. O banco não executa assim, mas o resultado é esse, e é esse modelo que permite prever quantas linhas saem e quanto uma soma vai inflar.
 
-    Para prever o número de linhas, olhe as chaves:
-    - Join por FK em direção ao pai (`tasks JOIN users ON tasks.user_id = users.id`): cada tarefa casa com exatamente um usuário → **mesmo número de linhas de tasks**.
-    - Join em direção aos filhos (`users JOIN tasks`): cada usuário aparece **uma vez por tarefa**; usuários sem tarefas somem.
-    - Dois joins em direção a filhos diferentes (tarefas e comentários de um usuário): as linhas se **multiplicam** — 3 tarefas × 4 comentários = 12 linhas. Uma `SUM` ou `COUNT` em cima disso conta errado (*fan-out*).
+    ```sql
+    -- ana tem 3 tarefas e 4 comentários; bia não tem nenhum dos dois
+    SELECT u.name, count(*) AS linhas, count(t.id) AS tarefas,
+           count(DISTINCT t.id) AS tarefas_distintas
+    FROM users u
+    LEFT JOIN tasks t    ON t.user_id = u.id
+    LEFT JOIN comments c ON c.user_id = u.id
+    GROUP BY u.name ORDER BY u.name;
+    --  name | linhas | tarefas | tarefas_distintas
+    -- ------+--------+---------+-------------------
+    --  ana  |     12 |      12 |                 3
+    --  bia  |      1 |       0 |                 0
+    ```
 
-    `LEFT JOIN` preserva todas as linhas da esquerda, preenchendo as colunas da direita com `NULL` quando não há par. Um filtro na tabela da direita colocado no `WHERE` elimina esses NULL e transforma, sem aviso, o LEFT JOIN num INNER; no `ON`, ele preserva as linhas.
+    Os dois joins em direção a filhos diferentes geraram 3 × 4 = 12 linhas para a ana. Qualquer `count` ou `sum` sobre isso conta errado (é o **fan-out**), e só `count(DISTINCT t.id)` recuperou o 3. Não há mensagem de erro, só um número errado no relatório. A correção usual é agregar cada filho numa subconsulta antes de juntar.
 
-    **Agregação** agrupa linhas por chave (`GROUP BY user_id`) e reduz cada grupo a um valor (`count`, `sum`, `avg`, `max`). A ordem lógica é: `FROM/JOIN` → `WHERE` (filtra linhas) → `GROUP BY` → `HAVING` (filtra grupos) → `SELECT` → `ORDER BY` → `LIMIT`. `count(*)` conta linhas; `count(coluna)` ignora NULL — com LEFT JOIN, `count(tasks.id)` dá 0 para quem não tem tarefas, enquanto `count(*)` dá 1.
+    Para prever cardinalidade, olhe as chaves. Um join pela FK em direção ao pai (`tasks JOIN users`) mantém o número de linhas de `tasks`; em direção aos filhos, cada pai se repete uma vez por filho, e pais sem filhos somem num `INNER JOIN`. O `LEFT JOIN` os preserva, preenchendo a direita com `NULL`: por isso a bia aparece com `count(*) = 1` (a linha existe) e `count(t.id) = 0` (`count(coluna)` ignora `NULL`). Um filtro sobre a tabela da direita posto no `WHERE` descarta esses `NULL` e transforma o `LEFT JOIN` num `INNER` sem aviso; no `ON`, ele preserva as linhas.
 
-    Operações de conjuntos fecham o quadro: `UNION` (remove duplicatas), `UNION ALL`, `INTERSECT`, `EXCEPT`. Lembre que SQL trabalha, na prática, com **multiconjuntos** (bags): linhas repetidas são permitidas até você pedir `DISTINCT`.
+    A ordem lógica de avaliação explica onde cada filtro age: `FROM/JOIN` → `WHERE` (filtra linhas) → `GROUP BY` → `HAVING` (filtra grupos) → `SELECT` → `ORDER BY` → `LIMIT`. E SQL trabalha com **multiconjuntos**: linhas repetidas são permitidas até você pedir `DISTINCT`, e `UNION` remove duplicatas enquanto `UNION ALL` não.
   misconceptions:
     - claim: Um JOIN nunca aumenta o número de linhas da tabela principal.
       correction: Join em direção ao lado N de um relacionamento repete a linha principal uma vez por par; dois desses joins multiplicam as linhas.
@@ -210,17 +226,24 @@
   related: [isolation-locks, race-conditions-synchronization, idempotency]
   mathThreads: [logic]
   explanation: |
-    Uma **transação** agrupa comandos numa unidade: `BEGIN; ... COMMIT;` aplica tudo, `ROLLBACK` descarta tudo. As propriedades **ACID**:
-    - **Atomicidade**: ou todos os efeitos acontecem, ou nenhum. Se o processo morrer antes do COMMIT, o banco desfaz o que foi feito.
-    - **Consistência**: ao fim, as constraints continuam verdadeiras — a transação leva de um estado válido a outro.
-    - **Isolamento**: transações simultâneas não veem os estados intermediários umas das outras (em graus diferentes, conforme o nível de isolamento).
-    - **Durabilidade**: depois do COMMIT confirmado, o dado sobrevive a um crash (o PostgreSQL grava no WAL antes de confirmar).
+    Uma **transação** agrupa comandos numa unidade: `BEGIN; ... COMMIT;` aplica tudo e `ROLLBACK` descarta tudo. No PostgreSQL, cada linha alterada ganha uma versão nova marcada com o id da transação; o `COMMIT` torna todas visíveis de uma vez, e o `ROLLBACK` (ou um crash) faz com que nenhuma seja.
 
-    No psql, **sem `BEGIN` cada comando é sua própria transação** (autocommit). Dentro de uma transação, um erro coloca a transação no estado *aborted*: todo comando seguinte falha com `current transaction is aborted` até você dar ROLLBACK. `SAVEPOINT` permite desfazer só uma parte.
+    ```sql
+    BEGIN;
+    UPDATE tasks SET user_id = 2 WHERE id = 7;                 -- UPDATE 1
+    INSERT INTO task_events (task_id, kind) VALUES (7, NULL);
+    -- ERROR:  null value in column "kind" of relation "task_events" violates not-null constraint
+    SELECT user_id FROM tasks WHERE id = 7;
+    -- ERROR:  current transaction is aborted, commands ignored until end of transaction block
+    ROLLBACK;
+    SELECT user_id FROM tasks WHERE id = 7;                    -- 1: o UPDATE foi desfeito
+    ```
 
-    O exemplo canônico do domínio de tarefas: "mover uma tarefa para outro usuário e registrar o evento em `task_events`". Sem transação, um crash entre os dois comandos deixa a tarefa movida sem histórico. Com transação, ou as duas coisas existem ou nenhuma.
+    O cenário é mover a tarefa 7 para outro usuário e registrar o evento. O `INSERT` violou uma constraint, e a partir daí a transação ficou abortada: todo comando falha com `current transaction is aborted` até o `ROLLBACK`, que desfez também o `UPDATE`, mesmo já executado. Sem `BEGIN`, o psql está em **autocommit** (cada comando é sua própria transação), e o mesmo par deixaria a tarefa movida sem evento registrado. Para desfazer só uma parte, existe `SAVEPOINT`.
 
-    Com dois terminais você vê o isolamento: o que o terminal A alterou e ainda não confirmou é **invisível** para B (o PostgreSQL nunca mostra dados não confirmados). Se B tentar alterar a **mesma linha**, ele **espera** o lock de A até o COMMIT ou ROLLBACK. Atomicidade não resolve tudo, porém: duas transações que leem um valor, calculam e escrevem por cima podem perder uma atualização (*lost update*) — use `UPDATE ... SET x = x + 1` atômico ou `SELECT ... FOR UPDATE`; os níveis de isolamento vêm no tópico de isolamento e locks.
+    Essas são as propriedades **ACID**. Atomicidade: tudo ou nada, inclusive se o processo morrer antes do `COMMIT`. Consistência: as constraints valem ao fim, de um estado válido para outro. Isolamento: transações simultâneas não veem os estados intermediários umas das outras. Durabilidade: depois do `COMMIT` confirmado, o dado sobrevive a um crash, porque o PostgreSQL grava no WAL antes de confirmar.
+
+    Com dois terminais você vê o isolamento: o que A alterou e não confirmou é invisível para B, e se B tentar alterar a mesma linha, espera o lock de A até o `COMMIT` ou `ROLLBACK`. Atomicidade, porém, não resolve tudo. Duas transações que leem um valor, calculam na aplicação e gravam por cima perdem uma atualização (*lost update*); use `UPDATE ... SET x = x + 1`, `SELECT ... FOR UPDATE` ou um nível de isolamento mais forte, assunto do tópico de isolamento e locks.
   misconceptions:
     - claim: Cada comando no psql já está numa transação, então não preciso de BEGIN.
       correction: Cada comando é atômico sozinho, mas uma operação de várias etapas só é tudo-ou-nada se estiver entre BEGIN e COMMIT.
