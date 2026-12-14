@@ -9,13 +9,40 @@
   prerequisites: [dynamic-allocation-ownership, complexity-analysis]
   related: [hash-tables, dynamic-arrays, stack-heap-lifetime]
   explanation: |
-    O `javac` não gera código de máquina: gera **bytecode** para a JVM, uma máquina de pilha. Em tempo de execução a JVM interpreta esse bytecode e o **JIT** compila os trechos quentes para código nativo. O `javap -c` mostra o bytecode de qualquer classe — é o equivalente Java a olhar o assembly que o gcc produziu.
+    O `javac` não gera código de máquina: gera bytecode para a JVM, que o interpreta e, nos trechos quentes, compila para código nativo com o JIT. No caminho, o compilador faz bastante coisa escondida, e duas ferramentas do JDK deixam ver: `jshell` para testar uma hipótese em segundos e `javap` para ler o que foi gerado.
 
-    Em Java há **tipos primitivos** (`int`, `long`, `double`), guardados por valor na stack ou dentro de objetos, e **referências** para objetos que vivem na heap. Uma referência é parecida com um ponteiro de C, mas sem aritmética e sem `free`: o **garbage collector** recupera objetos inalcançáveis. Isso elimina use-after-free e double free, mas não vazamentos lógicos (uma lista estática que só cresce). **Autoboxing** converte `int` em `Integer` automaticamente — e `Integer == Integer` compara referências, não valores.
+    ```java
+    // jshell -q
+    jshell> Integer a = 127, b = 127;
+    jshell> a == b
+    $3 ==> true
+    jshell> Integer c = 128, d = 128;
+    jshell> c == d
+    $6 ==> false
+    jshell> c.equals(d)
+    $7 ==> true
+    ```
 
-    **Records** (`record Task(long id, String title, boolean done) {}`) são classes imutáveis com construtor, acessores, `equals`, `hashCode` e `toString` gerados; `javap -p` mostra exatamente o que foi gerado. As **coleções** são as estruturas que você implementou em C: `ArrayList` é um vetor dinâmico, `HashMap` é uma tabela hash com buckets (e depende de `equals`/`hashCode` coerentes), `ArrayDeque` é um buffer circular.
+    `Integer` é um objeto, e `==` entre referências compara identidade, não valor. O **autoboxing** converte `int` em `Integer` chamando `Integer.valueOf`, que devolve objetos de um cache para valores de -128 a 127; por isso 127 "é igual" e 128 não é. Compare objetos com `equals`. A mesma conversão escondida explica outro clássico: desembrulhar um `Integer` nulo lança `NullPointerException` numa linha sem nenhum ponto.
 
-    **Exceções** substituem códigos de retorno: *checked* (o compilador obriga a tratar, como `IOException`) e *unchecked* (`RuntimeException`, erros de programação). `try-with-resources` fecha recursos como o `free` disciplinado que fazíamos em C. **Streams** expressam pipelines (`filter`, `map`, `collect`) avaliados de forma preguiçosa só quando uma operação terminal roda. O `jshell` deixa testar cada uma dessas hipóteses em segundos.
+    ```bash
+    $ javap -p Task.class        # Task.java: record Task(long id, String title) {}
+    Compiled from "Task.java"
+    final class Task extends java.lang.Record {
+      private final long id;
+      private final java.lang.String title;
+      Task(long, java.lang.String);
+      public final java.lang.String toString();
+      public final int hashCode();
+      public final boolean equals(java.lang.Object);
+      public long id();
+      public java.lang.String title();
+    }
+    ```
+
+    Um **record** é uma classe final e imutável, e o compilador gerou construtor, acessores, `equals`, `hashCode` e `toString`. `javap -c` desce mais um nível e mostra o bytecode de cada método, o equivalente a olhar o assembly que o gcc produziu.
+
+    Há **tipos primitivos** (`int`, `long`, `double`), guardados por valor, e **referências** para objetos na heap. Uma referência lembra um ponteiro de C, mas sem aritmética e sem `free`: o garbage collector recupera objetos inalcançáveis, o que elimina use-after-free e double free, mas não vazamentos lógicos, como uma lista estática que só cresce. As coleções são estruturas que você já implementou em C: `ArrayList` é um vetor dinâmico, `HashMap` é uma tabela hash (e depende de `equals` e `hashCode` coerentes), `ArrayDeque` é um buffer circular. O compilador obriga a tratar exceções checked (como `IOException`); `try-with-resources` fecha recursos como o `free` disciplinado de C; e streams (`filter`, `map`, `collect`) só executam quando uma operação terminal roda.
   misconceptions:
     - claim: Java passa objetos por referência.
       correction: Java passa tudo por valor; para objetos, o valor copiado é a referência. Reatribuir o parâmetro não afeta quem chamou, mas alterar o objeto sim.
@@ -95,15 +122,32 @@
   prerequisites: [java-fundamentals, http-protocol]
   related: [input-validation, authorization, timeouts-caching]
   explanation: |
-    Uma API HTTP, sem framework, é: abrir um socket, ler a linha de requisição e os headers, escolher o código pelo método e caminho, ler o corpo, converter JSON em objetos, executar a regra, serializar a resposta com status e headers e escrever de volta. O Spring Boot automatiza cada etapa — e é útil saber qual peça faz o quê.
+    Sem framework, uma API HTTP é: aceitar a conexão, ler a requisição, escolher o código pelo método e pelo caminho, converter o corpo JSON em objeto, executar a regra e serializar a resposta. O Spring Boot automatiza cada etapa, e cada uma tem um erro característico:
 
+    ```bash
+    $ curl -si -X POST $API/tasks --data '{"title":"estudar"}' | head -1    # curl manda form-urlencoded
+    HTTP/1.1 415
+    $ curl -si -X POST $API/tasks -H 'Content-Type: application/json' --data '{"title":"estudar"}'
+    HTTP/1.1 201
+    Location: /tasks/1
+    Content-Type: application/json
+
+    {"id":1,"title":"estudar"}
+    $ curl -si -X POST $API/tasks -H 'Content-Type: application/json' --data '{"title":""}' | head -1
+    HTTP/1.1 400                    # @Valid + @NotBlank no record de entrada
+    $ curl -si $API/tasks/99 | head -1
+    HTTP/1.1 404                    # ResponseEntity.of(Optional.empty())
+    ```
+
+    O 415 veio dos **HttpMessageConverters**: `curl --data` declarou `application/x-www-form-urlencoded`, e nenhum conversor sabe transformar isso no record `NewTask` que o método `@PostMapping` espera. Com `Content-Type: application/json`, o Jackson converte o corpo, o método roda e devolve `ResponseEntity.created(...)`, que vira 201 com `Location`. O 400 vem da validação; o 404, da sua decisão de devolver vazio.
+
+    As peças por trás:
     - **Servidor embutido** (Tomcat): aceita conexões e mantém um pool de threads; cada requisição ocupa uma thread enquanto é processada.
-    - **DispatcherServlet**: recebe todas as requisições e consulta os *handler mappings* para achar o método `@GetMapping`/`@PostMapping` certo.
-    - **HttpMessageConverters** (Jackson): transformam o corpo JSON em records e vice-versa, escolhidos pelos headers `Content-Type` e `Accept`.
-    - **Container de IoC**: cria seus objetos (*beans*) e injeta dependências pelo construtor. É só construção de objetos feita por outro — você poderia fazer `new TaskService(new TaskRepository(...))` à mão.
-    - **Auto-configuração**: classes condicionais (`@ConditionalOnClass`, `@ConditionalOnMissingBean`) que criam beans se uma biblioteca está no classpath e você não definiu o seu. Rodar com `--debug` imprime o *conditions evaluation report*.
+    - **DispatcherServlet**: recebe todas as requisições e consulta os handler mappings para achar o método certo pelo verbo e pelo caminho.
+    - **Container de IoC**: cria seus objetos (beans) e injeta dependências pelo construtor. É só construção de objetos feita por outro; daria para escrever `new TaskController(new TaskRepository(...))` à mão.
+    - **Auto-configuração**: classes condicionais (`@ConditionalOnClass`, `@ConditionalOnMissingBean`) criam beans quando uma biblioteca está no classpath e você não definiu o seu; rodar com `--debug` imprime o conditions evaluation report, que diz o que foi configurado e por quê.
 
-    O que o Spring **não** decide por você: o desenho dos recursos e status HTTP, validação de entrada (`@Valid` só funciona se você declarar as restrições), regras de autorização, timeouts para serviços externos e o formato de erro. Uma API boa responde `201` com `Location` ao criar, `400` com detalhes para entrada inválida, `404` para recurso inexistente e nunca devolve stack trace ao cliente.
+    O que o Spring não decide por você: o desenho dos recursos e dos status, as restrições de validação (`@Valid` só age se o record declarar `@NotBlank` e afins), as regras de autorização, os timeouts para serviços externos e o formato do erro, que deve explicar o problema sem nunca expor stack trace ao cliente.
   misconceptions:
     - claim: Spring Boot é uma linguagem ou um servidor diferente de Java.
       correction: É um conjunto de bibliotecas Java que configura um servidor (Tomcat) e o Spring Framework por convenção; tudo pode ser inspecionado e substituído.
@@ -185,13 +229,29 @@
   prerequisites: [spring-web-backend, transactions-basics]
   related: [query-plans, isolation-locks, input-validation, indexes]
   explanation: |
-    **JDBC** é a interface padrão do Java para bancos relacionais. O driver do PostgreSQL abre uma conexão TCP, autentica e fala o protocolo do Postgres. As peças são poucas: `Connection` (uma sessão no servidor), `PreparedStatement` (SQL com parâmetros `?`) e `ResultSet` (um cursor sobre as linhas). Todos são recursos e precisam ser fechados — `try-with-resources` é obrigatório.
+    JDBC é a interface padrão do Java para bancos relacionais. O driver do PostgreSQL abre uma conexão TCP, autentica e fala o protocolo do Postgres; você trabalha com três peças, `Connection` (uma sessão no servidor), `PreparedStatement` (SQL com parâmetros `?`) e `ResultSet` (um cursor sobre as linhas), todas recursos que precisam ser fechados com `try-with-resources`. O exemplo junta as duas decisões que mais importam, parâmetros e transação:
 
-    **PreparedStatement** envia o SQL e os valores separadamente; o valor nunca é interpretado como SQL. Concatenar strings (`"... WHERE title = '" + t + "'"`) é a porta de entrada clássica para **SQL injection**.
+    ```java
+    c.setAutoCommit(false);                                // a partir daqui, eu fecho a transação
+    try (PreparedStatement ps = c.prepareStatement("INSERT INTO tasks (title) VALUES (?)")) {
+        ps.setString(1, "x'); DROP TABLE tasks; --");      // vai como valor, nunca como SQL
+        ps.executeUpdate();
+        ps.setString(1, "um título longo demais para a regra");
+        ps.executeUpdate();                                // viola CHECK (length(title) <= 20)
+        c.commit();
+    } catch (SQLException e) {
+        System.out.println("erro: " + e.getMessage().lines().findFirst().get());
+        c.rollback();                                      // desfaz as duas inserções
+    }
+    // erro: ERROR: new row for relation "tasks" violates check constraint "tasks_title_check"
+    // SELECT count(*) FROM tasks  ->  linhas: 0
+    ```
 
-    Por padrão a conexão está em **autocommit**: cada comando é uma transação. Para agrupar operações, use `setAutoCommit(false)`, `commit()` e `rollback()` no `catch`. No Spring, `@Transactional` faz isso via um **proxy** em volta do bean — chamar um método transacional de dentro da mesma classe não passa pelo proxy e não abre transação.
+    O texto com `DROP TABLE` não derrubou nada: o **PreparedStatement** envia o SQL e os valores separadamente, e o valor nunca é interpretado como SQL. A primeira inserção funcionou, a segunda violou a constraint, e o `rollback` desfez as duas. Sem `setAutoCommit(false)`, cada comando seria uma transação própria (**autocommit**) e a primeira linha teria ficado gravada.
 
-    Abrir conexão é caro (TCP, autenticação, processo no servidor), então aplicações usam um **pool** (HikariCP no Spring Boot): um número fixo de conexões reaproveitadas. Se todas estão ocupadas, a próxima requisição espera até um timeout. O esquema evolui por **migrações versionadas** (Flyway: `V1__create_tasks.sql`, `V2__add_due_date.sql`), aplicadas em ordem e registradas numa tabela de histórico, para que todo ambiente tenha o mesmo banco. Abstrações como JdbcClient ou JPA reduzem código repetido, mas o SQL e o plano de execução continuam existindo — e o `EXPLAIN` continua sendo a ferramenta para entendê-los.
+    No Spring, `@Transactional` faz esse `commit`/`rollback` por você, através de um **proxy** em volta do bean. A armadilha: chamar um método transacional de dentro da mesma classe não passa pelo proxy e não abre transação nenhuma.
+
+    Abrir conexão é caro (TCP, autenticação, um processo no servidor), então aplicações usam um **pool** (HikariCP no Spring Boot) com um número fixo de conexões reaproveitadas; se todas estão ocupadas, a próxima requisição espera até um timeout, e uma transação longa segura uma conexão o tempo todo. O esquema evolui por migrações versionadas (Flyway: `V1__create_tasks.sql`, `V2__add_due_date.sql`), aplicadas em ordem e registradas numa tabela de histórico. JdbcClient ou JPA reduzem código repetido, mas o SQL e o plano de execução continuam existindo, e o `EXPLAIN` continua sendo a ferramenta para entendê-los.
   misconceptions:
     - claim: Escapar aspas manualmente é suficiente contra SQL injection.
       correction: Há muitas formas de escapar errado; parâmetros de PreparedStatement separam código e dado por construção.
@@ -274,13 +334,27 @@
   prerequisites: [jdbc-postgresql, interfaces-testing]
   related: [authorization, architecture-ci, isolation-locks]
   explanation: |
-    Testes unitários isolam lógica pura e rodam em milissegundos. Mas a maior parte do comportamento de um backend está em **fronteiras**: o SQL que o Postgres aceita ou rejeita, constraints, transações, serialização JSON e a configuração de segurança. Esses só se verificam com **testes de integração**.
+    A maior parte do comportamento de um backend mora em fronteiras: o SQL que o PostgreSQL aceita ou rejeita, constraints, transações, serialização e regras de acesso. Isso só se verifica com testes de integração contra a coisa real, e o **Testcontainers** torna isso barato: durante o teste, ele usa a API do Docker para subir um container (`postgres:17`), espera o banco aceitar conexões, entrega a URL JDBC e remove tudo no final.
 
-    **Testcontainers** é uma biblioteca que, durante o teste, usa a API do Docker para subir um container real (ex.: `postgres:17`), esperar até ele aceitar conexões, entregar a URL JDBC ao teste e destruí-lo no final. Com Spring Boot, `@ServiceConnection` liga o DataSource ao container automaticamente. Você testa contra o mesmo banco de produção, com as mesmas migrações Flyway — em vez de H2, que aceita SQL diferente e não tem os mesmos tipos e locks.
+    ```java
+    @Testcontainers
+    class TaskAccessTest {
+        @Container static PostgreSQLContainer db = new PostgreSQLContainer("postgres:17");
+        // @BeforeAll: CREATE TABLE tasks (...) e INSERT (42, owner_id 9, 'consulta médica')
+        // find(id, user): SELECT title FROM tasks WHERE id = ? AND owner_id = ?
+        @Test void donoLeASuaTarefa() throws SQLException { assertEquals("consulta médica", find(42, 9)); }
+        @Test void outroUsuarioNaoEnxergaATarefa() throws SQLException { assertNull(find(42, 7)); }
+    }
+    // Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.478 s
+    // alguém "simplifica" a consulta para WHERE id = ? e roda de novo:
+    // TaskAccessTest.outroUsuarioNaoEnxergaATarefa:23 expected: <null> but was: <consulta médica>
+    ```
 
-    Testes de integração precisam de **isolamento de dados**: cada teste prepara o que precisa e não depende da ordem de execução. Opções: transação com rollback no fim, truncar tabelas, ou dados com ids únicos. Reutilizar um container entre testes economiza tempo; compartilhar estado entre testes gera falhas intermitentes.
+    A classe inteira, incluindo subir o container, levou 2,5 segundos. E quem pegou a regressão foi o **teste negativo**: o caminho feliz passa igual com ou sem o filtro por dono. Para autorização, escreva a matriz explicitamente (anônimo, dono e outro usuário, para cada operação) e verifique 401, 403 ou 404; falha de controle de acesso é o primeiro item do OWASP Top 10.
 
-    Na camada HTTP, `MockMvc` (ou um cliente HTTP real com `@SpringBootTest(webEnvironment = RANDOM_PORT)`) exercita roteamento, validação e serialização. Para **autorização**, escreva a matriz explicitamente: anônimo, dono e outro usuário × cada operação, verificando 401, 403 ou 404. Testes negativos ("Bia não consegue apagar a tarefa do Ana") são os que pegam falhas de controle de acesso — a categoria mais comum no OWASP Top 10.
+    Com Spring Boot, `@ServiceConnection` liga o DataSource ao container sem configuração manual, e as mesmas migrações Flyway de produção rodam no teste. É a diferença para um banco em memória como o H2, que aceita SQL diferente e não tem os mesmos tipos, constraints e locks: um teste verde no H2 pode esconder uma query que o PostgreSQL rejeita.
+
+    Testes de integração precisam de **isolamento de dados**: cada teste prepara o que precisa e não depende da ordem de execução. As saídas comuns são transação com rollback no fim, truncar tabelas ou criar dados com ids únicos. Reaproveitar o container entre testes economiza tempo; compartilhar estado entre testes gera falhas intermitentes. Na camada HTTP, `MockMvc` (ou um cliente real com `@SpringBootTest(webEnvironment = RANDOM_PORT)`) exercita roteamento, validação, serialização e a configuração de segurança.
   misconceptions:
     - claim: H2 em memória é bom o bastante para testar o acesso a dados.
       correction: Dialeto, tipos, constraints e locking diferem do PostgreSQL; testes passam e produção quebra.

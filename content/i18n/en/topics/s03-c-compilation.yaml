@@ -8,13 +8,34 @@
   objective: Write C programs with explicit types and functions, explaining declaration, definition, pass-by-value parameters and return values.
   whyItMatters: C exposes what higher-level languages hide (type sizes, copies of values, implicit conversions). That clarity helps you understand Java, JavaScript and the operating system itself.
   explanation: |
-    In C, every value has a **type** that defines how many bytes it takes and how its bits are interpreted. `int`, `long`, `char`, `double` and the fixed-width types from `<stdint.h>` (`int32_t`, `uint8_t`) are the most common. `sizeof(type)` tells you the size on your platform.
+    In C, every value has a **type** fixed at compile time, which says how many bytes it takes and how its bits are interpreted. The compiler uses types to pick instructions, convert values and check calls, which is why it needs to know a function's signature before its first use.
 
-    A **declaration** tells the compiler that something exists and what its type is (`int add(int a, int b);`). A **definition** provides the body. The compiler must see the declaration before the use; that is why headers exist.
+    ```c
+    #include <stdio.h>
+    int dobra(int n);                /* declaration: signature known before use */
+    int main(void) {
+        int x = 21;
+        int r = dobra(x);            /* passes a copy of x */
+        int y = 3.9;                 /* implicit conversion: stores 3 */
+        printf("x=%d r=%d y=%d sizeof(long)=%zu\n", x, r, y, sizeof(long));
+        return 3;                    /* becomes the process exit code */
+    }
+    int dobra(int n) { n = n * 2; return n; }   /* definition: changes only the copy */
+    ```
 
-    Parameters are passed **by value**: the function receives a copy. Changing the parameter does not change the caller's variable. The return value of `main` becomes the process's exit code.
+    ```shell
+    $ gcc -Wall -Wextra -o tipos tipos.c && ./tipos; echo "exit=$?"
+    x=21 r=42 y=3 sizeof(long)=8
+    exit=3
+    $ gcc -Wall -Wextra -Wconversion -c tipos.c 2>&1 | grep warning
+    tipos.c:6:13: warning: conversion from 'double' to 'int' changes value from '3.8999999999999999e+0' to '3' [-Wfloat-conversion]
+    ```
 
-    Implicit conversions happen silently: `int x = 3.9;` stores 3. Always compile with `-Wall -Wextra` so the compiler points out these traps.
+    Line 2 is a **declaration**: it says `dobra` exists, takes an `int` and returns an `int`. The **definition**, with the body, only appears at the end of the file, and everything works because the declaration came before the call. Headers (`.h`) exist for exactly this: collecting declarations that several files need to see.
+
+    `dobra` changed `n`, but `x` stayed 21. Parameters are passed **by value**: the function receives a copy, and changing the copy does not affect the caller. To change the original variable you have to pass its address, which is the subject of pointers. The `return 3` in `main` became the exit code the shell showed in `$?`.
+
+    The traps are in conversions and sizes. `int y = 3.9` compiled without a warning under `-Wall -Wextra` and silently stored 3; only `-Wconversion` flagged it. And `sizeof(long)` is 8 on this x86-64 Linux but 4 on 64-bit Windows: the standard only guarantees minimum sizes. When the width matters, use `int32_t`, `uint64_t` and friends from `<stdint.h>`.
   misconceptions:
     - claim: int is always 32 bits.
       correction: The standard only guarantees a minimum. Use `sizeof` or the `<stdint.h>` types when the size matters.
@@ -80,11 +101,35 @@
   objective: Organize data with arrays and structs, explaining their memory layout and what happens when an array is passed to a function.
   whyItMatters: Database records, network packets and kernel data structures are structs. Knowing how arrays and structs occupy memory explains padding, expensive copies and why out-of-bounds indices corrupt data.
   explanation: |
-    An **array** is a contiguous sequence of elements of the same type. `int v[5]` reserves `5 * sizeof(int)` consecutive bytes. C **does not check bounds**: `v[5]` accesses memory that does not belong to the array, and the result is undefined.
+    An **array** is a contiguous block of elements of the same type, with no extra fields: `int v[5]` is 5 `int`s in a row, and `v[i]` is computed as "start address + i × element size". A **struct** stores fields of different types in declaration order, and the compiler places each field at an address that is a multiple of its type's alignment.
 
-    When you pass an array to a function, it "decays" into a pointer to its first element. The function does not know the size; that is why C functions take the size as a separate parameter.
+    ```c
+    #include <stdio.h>
+    #include <stddef.h>
+    struct r1 { char ativo; double saldo; int id; };
+    struct r2 { double saldo; int id; char ativo; };
+    void f(int v[]) { printf("na função: %zu\n", sizeof v); }   /* here v is int * */
+    int main(void) {
+        int v[5] = {0};
+        printf("no main: %zu\n", sizeof v);                    /* 5 * sizeof(int) */
+        f(v);
+        printf("r1: %zu (saldo no offset %zu)  r2: %zu\n",
+               sizeof(struct r1), offsetof(struct r1, saldo), sizeof(struct r2));
+    }
+    ```
 
-    A **struct** groups fields of different types. The compiler may insert **padding** between fields to align them, so `sizeof(struct)` can be larger than the sum of the fields. Structs are copied in full when passed by value.
+    ```shell
+    $ gcc -Wall -Wextra -o layout layout.c 2>&1 | grep warning
+    layout.c:5:53: warning: 'sizeof' on array function parameter 'v' will return size of 'int *' [-Wsizeof-array-argument]
+    $ ./layout
+    no main: 20
+    na função: 8
+    r1: 24 (saldo no offset 8)  r2: 16
+    ```
+
+    The numbers are from x86-64 Linux, where `int` is 4 bytes and `double` and pointers are 8. Because the array does not store its own size, passing it to a function hands over only the address of the first element: the array **decays** to a pointer. Inside `f`, `sizeof v` measured the pointer (8), not the 20 bytes, and gcc warned. That is why C functions take a pointer and a length together, as in `void f(const int *v, size_t n)`. There is no bounds checking either: `v[5]` computes an address past the end and reads or writes whatever is there, with no guaranteed error.
+
+    The two structs have the same fields and different sizes. In `r1`, the `double` must start at a multiple of 8, so the compiler inserts 7 bytes of **padding** after `ativo`, plus 4 at the end so that each `saldo` stays aligned in an array of `r1`. In `r2`, the larger fields come first and only 3 bytes are left over. Across a million records, that is the difference between 24 and 16 MB. And structs passed by value are copied whole.
   misconceptions:
     - claim: C warns me when I access an index outside the array.
       correction: Not at run time. Tools like AddressSanitizer help detect it.
@@ -151,13 +196,33 @@
   objective: Explain what the preprocessor does with `#include`, `#define` and conditional compilation, by inspecting its output.
   whyItMatters: Badly organized headers cause "redefinition" errors, macros cause subtle bugs and build flags enable different code in each environment. Knowing how to read the preprocessor's output turns these errors into problems you can diagnose.
   explanation: |
-    Before compiling, the **preprocessor** transforms the file's text. It does not understand C; it works on text and tokens.
+    Before the compiler runs, the **preprocessor** runs, and it only manipulates text: it pastes files in, replaces names with snippets and deletes conditional blocks. It has no idea what a C type or expression is; its output, the **translation unit**, is what the compiler actually reads.
 
-    `#include "x.h"` pastes the contents of `x.h` in place of the directive. `#define N 10` replaces `N` with `10` in the rest of the file. `#ifdef DEBUG ... #endif` keeps or removes sections depending on definitions, which can come from the command line with `-DDEBUG`.
+    ```c
+    #define N 10
+    #define DOBRO(x) x * 2
+    int tamanho = N;
+    int conta = DOBRO(1 + 2);
+    #ifdef DEBUG
+    int debug = 1;
+    #endif
+    ```
 
-    The result is a single **translation unit**: what the compiler actually sees. `gcc -E file.c` shows that result.
+    ```shell
+    $ gcc -E -P macro.c          # -E: stop after the preprocessor; -P: no line markers
+    int tamanho = 10;
+    int conta = 1 + 2 * 2;
+    $ gcc -E -P -DDEBUG macro.c
+    int tamanho = 10;
+    int conta = 1 + 2 * 2;
+    int debug = 1;
+    ```
 
-    Headers usually have **include guards** (`#ifndef X_H / #define X_H / ... #endif`) so they are not pasted twice. Macros with parameters are text substitution: `#define TWICE(x) x*2` turns `TWICE(1+2)` into `1+2*2`.
+    `DOBRO(1 + 2)` became `1 + 2 * 2`, which is 5, not 6: the macro pasted the argument's text without parentheses, and multiplication precedence did the rest. A **macro** is text substitution, with no types and no evaluation of the arguments first; the safe form is `((x) * 2)`, and even then an argument like `i++` is evaluated twice if the macro uses `x` twice. When you can, prefer a `static inline` function.
+
+    The `#ifdef DEBUG` block only exists in the output when `DEBUG` is defined, here from the command line with `-DDEBUG`. That is how debug and production builds end up compiling different code from the same file.
+
+    `#include "util.h"` does the same thing at scale: it pastes the whole header in place of the directive. A hello world with `#include <stdio.h>` turns into hundreds of lines of declarations; run `gcc -E` on it to see. Since a header can be included twice through different paths, each one has an **include guard** (`#ifndef UTIL_H`, `#define UTIL_H`, `#endif`) that makes the second copy empty. And `#include` brings in no compiled code: only declarations; the definitions arrive at link time.
   misconceptions:
     - claim: "#include imports an already compiled library."
       correction: It only pastes the header's text (declarations). The compiled code comes in at the linking stage.
@@ -172,7 +237,7 @@
       - Run `gcc -E hello.c | wc -l` and compare it with your estimate.
       - Find the declaration of `printf` in the output.
       - Create `util.h` with a function declaration and an include guard; include it twice and see that there is no error.
-      - Remove the guard and observe the error (if the header has a type definition).
+      - Remove the guard and observe the error (it shows up if the header defines a struct, for example).
     checks:
       - You can locate the declaration of printf in the preprocessor's output.
       - You can explain the role of the include guard.
@@ -223,16 +288,30 @@
   objective: Separate and observe each stage (preprocessing, compilation to assembly, assembly into an object file, linking and execution) and explain what each one produces.
   whyItMatters: Telling a compile error from a link error and a runtime error saves hours. The same model explains bytecode in Java, bundlers in JavaScript and container images.
   explanation: |
-    `gcc program.c -o program` looks like a single step, but it is four:
+    `gcc soma.c -o soma` looks like a single step, but it chains four stages: the **preprocessor** expands includes and macros, the **compiler** translates C into assembly, the assembler produces machine code in an **object file**, and the **linker** combines object files and libraries into an executable. You can stop at each stage and look at what it produces.
 
-    1. **Preprocessing** (`gcc -E`): resolves `#include` and macros → translation unit.
-    2. **Compilation** (`gcc -S`): translates C into **assembly** for your architecture → `.s` file.
-    3. **Assembly** (`gcc -c`): turns assembly into machine code in an **object file** `.o`, which still has unresolved references (such as `printf`).
-    4. **Linking**: combines object files and libraries, resolves the symbols and produces the **executable**.
+    ```shell
+    $ gcc -E soma.c -o soma.i && gcc -S soma.c && gcc -c soma.c && gcc soma.o -o soma
+    $ file soma.i soma.s soma.o soma | cut -d, -f1
+    soma.i: C source
+    soma.s: assembler source
+    soma.o: ELF 64-bit LSB relocatable
+    soma:   ELF 64-bit LSB pie executable
+    $ nm soma.o                  # T: defined here; U: someone else must define it
+    0000000000000014 T main
+                     U printf
+    0000000000000000 T soma
+    $ gcc -c sem_main.c && gcc sem_main.o -o sem_main
+    /usr/bin/ld: /usr/lib/gcc/x86_64-pc-linux-gnu/16/../../../../lib/Scrt1.o: in function `_start':
+    (.text+0x1b): undefined reference to `main'
+    collect2: error: ld returned 1 exit status
+    ```
 
-    Compiling is not running. A function defined outside `main` is compiled normally and becomes code in the `.o`, but it only runs if someone calls it. A file without `main` compiles with `-c` without errors; only linking an executable requires a `main`.
+    Here (gcc on x86-64 Linux), `soma.c` defines `soma` and a `main` that calls it and prints with `printf`; `sem_main.c` has only a `quadrado` function. `-E` stopped after preprocessing (`.i`, still C), `-S` after translation to assembly (`.s`, text) and `-c` after assembling (`.o`). `file` shows that the `.o` is already ELF machine code, but "relocatable": a piece, not a program. `nm` explains why: `soma` and `main` are defined, but `printf` is a reference that only the linker resolves, by finding the definition in libc.
 
-    **Execution** is a separate phase: the operating system loads the executable, creates a process and starts running from the entry point.
+    `soma` was compiled and is in the `.o` even though it is a function outside `main`: compiling translates all the code in the file, and whether it runs depends on someone calling it. Likewise, `sem_main.c` compiled with `-c` without complaint. The error only came at link time: the startup code (`_start`, in `Scrt1.o`) calls `main`, and nobody defined it.
+
+    The message already tells you the stage. Errors with file, line and column (`soma.c:3:5: error`) come from the compiler; `undefined reference` and `multiple definition` come from the linker (`ld`). And none of this runs the program: execution is a separate phase, when the operating system loads the executable into a process and starts at the entry point.
   misconceptions:
     - claim: Compiling a program also runs it.
       correction: Compiling produces a file. Running it is a separate step, carried out by the operating system when you execute the binary.
@@ -302,13 +381,31 @@
   objective: Build a program from several files and a library, explaining defined and undefined symbols, static and dynamic linking, and the most common errors.
   whyItMatters: Errors like "undefined reference" and "multiple definition", and shared-library failures at deploy time, come from linking. The same dependency model reappears in Java modules and npm packages.
   explanation: |
-    Each object file has a **symbol table**: names it **defines** (functions and global variables with a body) and names it **uses without defining** (undefined). `nm` shows this: `T` for defined code, `U` for undefined.
+    Every object file carries a **symbol table**: the names it defines (functions and global variables with a body) and the ones it uses without defining. The **linker** combines object files and must match each used symbol with exactly one definition; whatever is left unmatched becomes an error.
 
-    The **linker** combines object files and tries to match each undefined symbol with exactly one definition. If it finds none: *undefined reference*. If it finds two: *multiple definition*.
+    ```shell
+    $ gcc -c main.c ops.c && nm main.o ops.o
+    main.o:
+    0000000000000000 T main
+                     U printf
+                     U soma
 
-    Libraries can come in two ways. **Static** ones (`.a`) have their code copied into the executable. **Dynamic** ones (`.so`) stay outside; the executable records only the dependency, and the *dynamic loader* loads the library when the program starts. `ldd` lists those dependencies.
+    ops.o:
+    0000000000000000 b conta
+    0000000000000000 T soma
+    $ gcc main.o -o calc               # forgot ops.o
+    /usr/bin/ld: main.o: in function `main':
+    main.c:(.text+0xf): undefined reference to `soma'
+    collect2: error: ld returned 1 exit status
+    $ gcc main.o ops.o -o calc && ./calc
+    5
+    ```
 
-    `static` on a global function limits the symbol to its own file, avoiding name collisions.
+    In the example (gcc on x86-64 Linux), `main.c` includes `ops.h` and calls `soma(2, 3)`; `ops.c` defines `soma` and a counter `static int conta`. The header let `main.c` compile, but it brought no code: in `main.o`, `soma` and `printf` show up as `U` (undefined). `T` marks defined code, and lowercase letters, like the `b` on `conta`, mark local symbols, invisible to other files. That is what `static` does: two files can each have their own `conta` without colliding.
+
+    Without `ops.o`, the linker found no definition for `soma`: **undefined reference**, naming the file and function that made the call. The mirror error, **multiple definition**, appears when two object files define the same global symbol. Neither is a syntax error: the code can be correct while the list of pieces is incomplete.
+
+    `printf` stayed `U` because it comes from a library. A static library (`.a`) is a bundle of object files, and the linker copies into the executable only those that resolve pending symbols. A dynamic library (`.so`) stays outside: the executable records the dependency and the *dynamic loader* loads the library when the process starts. That is how libc reaches the program; `ldd ./calc` lists these dependencies, and a `.so` missing on the deploy machine is an error that only shows up at run time.
   misconceptions:
     - claim: If the header was included, the function will work.
       correction: The header only declares. Without the object file or library that has the definition, the linker complains.

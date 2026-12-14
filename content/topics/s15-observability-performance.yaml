@@ -9,15 +9,29 @@
   prerequisites: [http-protocol, processes-streams-exit-codes]
   related: [spring-web-backend, latency-percentiles-diagnosis, health-checks-rollback, partial-failure-retries]
   explanation: |
-    Os três sinais respondem perguntas diferentes:
+    Os três sinais respondem perguntas diferentes: logs dizem o que aconteceu num evento específico, métricas dizem como o sistema se comporta no agregado, traces dizem por onde uma requisição passou e onde gastou tempo. O que permite saltar de um para outro é um identificador comum, o `trace_id`, gravado em cada linha de **log estruturado**:
 
-    - **Logs**: *o que aconteceu neste evento específico?* Um registro por evento, com contexto. Em produção, prefira **logs estruturados** (uma linha JSON com campos como `level`, `msg`, `task_id`, `trace_id`, `duration_ms`) em vez de frases livres: assim dá para filtrar e agregar com `jq` ou um sistema de busca, e não com regex frágil.
-    - **Métricas**: *como o sistema está se comportando no agregado?* Números baratos agregados no próprio processo — contadores (`http_requests_total`), gauges (`queue_depth`) e histogramas (`http_request_duration_seconds`). Uma métrica custa o mesmo com 10 ou 10 milhões de requisições; por isso serve para alertas e dashboards, mas perde o detalhe de cada evento.
-    - **Traces**: *por onde esta requisição passou e onde gastou tempo?* Um trace é uma árvore de **spans** (operações com início, fim e atributos). O `trace_id` é propagado entre serviços (no HTTP, pelo cabeçalho `traceparent` do W3C Trace Context), e cada span filho aponta para o pai.
+    ```bash
+    # app.log: uma linha JSON por evento (dados sintéticos)
+    $ jq -c 'select(.status >= 500) | {route, duration_ms, trace_id}' app.log
+    {"route":"GET /tasks","duration_ms":1243,"trace_id":"4bf92f3577b34da6a3ce929d0e0e4736"}
+    $ jq -c 'select(.trace_id == "4bf92f3577b34da6a3ce929d0e0e4736") | {level, msg}' app.log
+    {"level":"warn","msg":"db pool wait"}
+    {"level":"error","msg":"request"}
+    # o mesmo id viaja entre serviços no header do W3C Trace Context:
+    # traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+    ```
 
-    O mecanismo que une os três é o **contexto**: se o log de uma requisição carrega o mesmo `trace_id` do span, você salta do alerta (métrica) para os traces lentos e deles para os logs exatos. O **OpenTelemetry** padroniza API, SDK e formato de exportação (OTLP) para os três sinais, de modo que o código não fica preso a um fornecedor.
+    A primeira consulta acha a requisição que falhou; a segunda junta tudo o que aconteceu dentro dela e mostra a causa provável, um aviso de espera no pool de conexões logo antes do erro. Com frases livres no lugar de JSON, isso exigiria regex frágil.
 
-    Cuidados de engenharia: **cardinalidade** (nunca use `task_id` ou `user_id` como label de métrica — cada valor vira uma série nova), **custo** (amostragem de traces) e **segurança** (logs não podem conter senhas, tokens ou dados pessoais desnecessários). Monitore primeiro os sintomas que o usuário sente — latência, tráfego, erros e saturação — e use o resto para chegar à causa.
+    As **métricas** são números agregados no próprio processo: contadores (`http_requests_total`), gauges (`queue_depth`) e histogramas (`http_request_duration_seconds`). Custam o mesmo com 10 ou 10 milhões de requisições, por isso servem para alertas e dashboards, mas perdem o detalhe de cada evento. Um **trace** é uma árvore de spans (operações com início, fim e atributos) em que cada span filho aponta para o pai. O **OpenTelemetry** padroniza API, SDK e formato de exportação (OTLP) para os três sinais, sem prender o código a um fornecedor.
+
+    O fluxo típico: o alerta vem de uma métrica, o trace localiza a etapa lenta, o log explica o evento. Três cuidados de engenharia:
+    - **Cardinalidade**: nunca use `task_id` ou `user_id` como label de métrica, porque cada valor vira uma série nova.
+    - Custo: traces costumam ser amostrados.
+    - Segurança: logs não podem conter senhas, tokens ou dados pessoais desnecessários.
+
+    Monitore primeiro o que o usuário sente (latência, tráfego, erros e saturação) e use o resto para chegar à causa.
   misconceptions:
     - claim: Quanto mais log, melhor a observabilidade.
       correction: Volume sem estrutura e sem correlação só aumenta custo e ruído. Logs estruturados com campos de contexto e trace_id valem mais que muitas frases soltas.
@@ -102,17 +116,26 @@
   prerequisites: [cpu-memory-caches, complexity-analysis]
   related: [latency-percentiles-diagnosis, java-fundamentals, hash-tables, systems-io-performance]
   explanation: |
-    **Profiling** responde *onde* o tempo é gasto. Um profiler por amostragem como o `perf` interrompe o programa centenas de vezes por segundo e anota a pilha de chamadas naquele instante. Funções que aparecem em muitas amostras consomem muita CPU. O custo é baixo e não exige mudar o código — mas precisa de símbolos (`-g`, frame pointers) para mostrar nomes legíveis.
+    Profiling responde onde o tempo vai; benchmark responde quanto algo custa e se uma mudança melhorou. Os dois esbarram no mesmo fato: o tempo de um trecho de código não é constante. Cache, frequência da CPU, outros processos e, na JVM, o JIT mudam o resultado de uma execução para outra, como mostra o mesmo laço medido oito vezes:
 
-    Um **flame graph** empilha essas amostras: cada caixa é uma função, a largura é a proporção de amostras em que ela (ou algo que ela chamou) estava na pilha, e o eixo vertical é a profundidade da chamada. O eixo x **não** é tempo; é ordenado alfabeticamente para juntar pilhas iguais. Procure as "mesas largas" no topo: é ali que a CPU está de fato. Para Java, o JIT gera código em tempo de execução, então use um profiler que entende a JVM (async-profiler, JFR) ou o mapa de símbolos do perf.
+    ```java
+    static long soma(int[] v) { long s = 0; for (int x : v) s += x * 31L % 7; return s; }
+    // main: v com 5 milhões de ints, oito rodadas
+    for (int rodada = 1; rodada <= 8; rodada++) {
+        long t0 = System.nanoTime();
+        total += soma(v);                 // usar o resultado evita dead code elimination
+        System.out.printf("rodada %d: %5.1f ms%n", rodada, (System.nanoTime() - t0) / 1e6);
+    }
+    // tempos observados em duas execuções seguidas de java Warmup.java (ms):
+    // execução 1: 11.9  12.3  8.3  5.9  5.9  5.9  6.0  5.9
+    // execução 2: 17.5   9.8  7.0  6.9  7.1  6.9  7.1  6.7
+    ```
 
-    **Benchmarks** respondem *quanto* algo custa e se uma mudança melhorou. Os erros clássicos:
-    - medir uma única execução (ruído de cache, frequência da CPU, outros processos);
-    - não aquecer: na JVM, as primeiras iterações rodam interpretadas antes do JIT compilar;
-    - **dead code elimination**: o compilador remove cálculos cujo resultado ninguém usa e você mede o nada;
-    - comparar médias sem olhar a variação.
+    As primeiras rodadas são lentas porque rodam interpretadas ou com código pouco otimizado, até o **JIT** compilar o método quente; medir só a primeira daria o dobro do tempo real. E a segunda execução estabilizou num patamar diferente da primeira: uma medição isolada não diz nada sem a variação. Se o resultado de `soma` fosse descartado, o compilador poderia eliminar o cálculo inteiro (**dead code elimination**) e você mediria o nada.
 
-    O **JMH** existe para isso: separa warmup de medição, roda em forks da JVM, oferece `Blackhole` para consumir resultados e reporta erro estatístico. Em C, o equivalente manual é repetir muitas vezes, descartar as primeiras rodadas, usar `clock_gettime(CLOCK_MONOTONIC)` e reportar mediana e dispersão. Regra de ouro: **perfile para achar o gargalo, faça benchmark para confirmar a melhoria**, e ancore tudo na complexidade esperada — um O(n²) não vira O(n) com micro-otimizações.
+    O **JMH** existe para isso: separa warmup de medição, roda em forks da JVM, oferece `Blackhole` para consumir resultados e reporta erro estatístico. Em C, o equivalente manual é repetir muitas vezes, descartar as primeiras rodadas, usar `clock_gettime(CLOCK_MONOTONIC)` e reportar mediana e dispersão.
+
+    Antes de medir, ache o gargalo. Um **profiler por amostragem** (`perf`, async-profiler, JFR) interrompe o programa centenas de vezes por segundo e anota a pilha de chamadas; funções que aparecem em muitas amostras consomem muita CPU. Num **flame graph**, a largura de cada caixa é a proporção de amostras em que a função estava na pilha, e o eixo x não é tempo. Regra de ouro: perfile para achar o gargalo, faça benchmark para confirmar a melhoria e lembre que um O(n²) não vira O(n) com micro-otimização.
   misconceptions:
     - claim: No flame graph, quanto mais à esquerda, mais cedo a função rodou.
       correction: O eixo x não é tempo; as pilhas são ordenadas para agrupar iguais. Largura é proporção de amostras.
@@ -198,16 +221,24 @@
   related: [indexes, bounded-queues, timeouts-caching, isolation-locks]
   mathThreads: [probability]
   explanation: |
-    Latência não é um número, é uma **distribuição**. O **p99** é o valor abaixo do qual estão 99% das requisições: 1 em cada 100 é mais lenta que ele. Distribuições de latência costumam ter **cauda longa** — a maioria rápida, algumas muito lentas (GC, lock, cache frio, retry, disco). A média mistura tudo e não corresponde à experiência de ninguém; a mediana (p50) mostra o caso típico; p95/p99/máximo mostram a cauda.
+    Latência não é um número, é uma distribuição, e quase toda distribuição de latência tem cauda longa: a maioria das requisições é rápida e algumas são muito lentas (GC, lock, cache frio, retry, disco). A média mistura as duas populações e descreve uma requisição que não existe:
 
-    A cauda importa mais do que parece. Se uma página faz 20 chamadas independentes ao serviço, a chance de pelo menos uma cair acima do p99 é `1 - 0,99^20 ≈ 18%`. O p99 do serviço vira a experiência comum do usuário. Por isso SLOs são escritos em percentis ("99% das requisições abaixo de 300 ms").
+    ```python
+    lat = sorted([20] * 970 + [300] * 20 + [2000] * 10)   # ms: 97% rápidas, cauda de 3%
+    p = lambda q: lat[int(q * len(lat)) - 1]               # percentil pela posição
+    print(f"média {statistics.mean(lat):.0f} ms | p50 {p(0.50)} | p95 {p(0.95)} | p99 {p(0.99)} | máx {max(lat)}")
+    print(f"página com 20 chamadas: {1 - 0.99**20:.1%} chance de pegar ao menos uma acima do p99")
+    # média 45 ms | p50 20 | p95 20 | p99 300 | máx 2000
+    # página com 20 chamadas: 18.2% chance de pegar ao menos uma acima do p99
+    ```
 
-    Medir também tem armadilhas:
-    - **Percentis não se somam nem se tiram média**: a média dos p99 de 10 servidores não é o p99 do conjunto. Agregue histogramas e calcule o percentil depois.
-    - **Coordinated omission**: um gerador de carga que espera a resposta antes de mandar a próxima requisição para de medir justamente quando o sistema trava, e esconde a cauda. Geradores de taxa constante (como `wrk2`) e registro em histogramas (HdrHistogram) evitam isso.
-    - Latência cresce de forma não linear com a **utilização**: perto de 100%, filas crescem e a cauda explode.
+    Nenhuma requisição levou 45 ms. O **p99** é o valor abaixo do qual estão 99% das requisições: 1 em cada 100 é mais lenta que ele. E a cauda pesa mais do que parece: se uma página faz 20 chamadas independentes ao serviço, quase uma em cada cinco visitas sofre o p99. Por isso SLOs são escritos em percentis ("99% das requisições abaixo de 300 ms").
 
-    **Diagnóstico** vai do sintoma à causa por hipóteses testáveis: confirme o sintoma (qual percentil, qual rota, desde quando — compare com deploys), localize com traces (handler? banco? fila?), verifique recursos com o **USE method** (utilização, saturação e erros de CPU, memória, disco, rede, pool de conexões) e desça às ferramentas específicas — `EXPLAIN ANALYZE` para a query, `perf`/flame graph para CPU, `jstack` para threads bloqueadas. Cada passo elimina hipóteses; anote o que descartou e por quê.
+    Duas armadilhas de medição:
+    - Percentis não se somam nem se tira média deles: a média dos p99 de 10 servidores não é o p99 do conjunto. Agregue histogramas e calcule o percentil no fim.
+    - **Coordinated omission**: um gerador de carga que espera cada resposta antes de mandar a próxima para de medir justamente quando o sistema trava. Geradores de taxa constante (como `wrk2`) e histogramas como o HdrHistogram evitam isso.
+
+    Quando a latência sobe, o **diagnóstico** vai do sintoma à causa por hipóteses testáveis: confirme o sintoma (qual percentil, qual rota, desde quando, comparando com deploys), localize com traces (handler, banco ou fila?), verifique recursos com o **USE method** (utilização, saturação e erros de CPU, memória, disco, rede e pool de conexões) e desça às ferramentas específicas: `EXPLAIN ANALYZE` para a query, profiler para CPU, `jstack` para threads bloqueadas. Perto de 100% de utilização as filas crescem e a cauda explode, então saturação é suspeita frequente. Anote cada hipótese descartada e por quê.
   misconceptions:
     - claim: Se a latência média está boa, os usuários estão satisfeitos.
       correction: A média esconde a cauda. Com muitas chamadas por página, quase todo usuário acaba sentindo o p99.

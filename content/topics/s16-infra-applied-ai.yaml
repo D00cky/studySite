@@ -9,17 +9,26 @@
   prerequisites: [processes-syscalls, filesystems, architecture-ci]
   related: [health-checks-rollback, secrets-threat-modeling, filesystem-permissions]
   explanation: |
-    Um **container** não é uma máquina virtual: é um **processo comum do Linux** que o kernel enxerga de forma restrita. Dois mecanismos fazem quase todo o trabalho:
+    Um container não é uma máquina virtual: é um processo comum do Linux que o kernel enxerga de forma restrita. **Namespaces** mudam o que o processo vê (PIDs, pontos de montagem, interfaces de rede, hostname, usuários) e **cgroups** limitam o que ele usa (memória, CPU, número de processos). Os dois aparecem em poucos comandos:
 
-    - **Namespaces** mudam o que o processo *vê*: no namespace `pid`, ele é o PID 1 e não enxerga outros processos; no `mnt`, tem sua própria árvore de diretórios; no `net`, suas próprias interfaces e portas; no `uts`, seu próprio hostname; no `user`, o root dentro pode ser um usuário comum fora.
-    - **cgroups** limitam e contabilizam o que o processo *usa*: memória máxima, cotas de CPU, número de processos. Estourar o limite de memória faz o kernel matar o processo (OOM kill) — e isso aparece como exit code 137.
+    ```bash
+    $ docker run --rm postgres:17 sh -c 'echo "PID deste shell: $$"; hostname'
+    PID deste shell: 1          # namespace pid: lá dentro, o shell é o PID 1
+    5059bcd5d123                # namespace uts: hostname próprio
+    $ docker run --name oom -m 64m --memory-swap 64m postgres:17 tail /dev/zero; echo "exit=$?"
+    exit=137                    # 128 + 9: o processo morreu com SIGKILL
+    $ docker inspect -f 'OOMKilled={{.State.OOMKilled}} ExitCode={{.State.ExitCode}}' oom
+    OOMKilled=true ExitCode=137
+    ```
 
-    A **imagem** é um filesystem em camadas somente leitura, mais metadados (comando, variáveis, usuário). Cada instrução do Dockerfile gera uma camada; a ordem importa para o cache — copie o `pom.xml` e baixe dependências antes de copiar o código. Um **multi-stage build** compila numa imagem com JDK e copia só o `.jar` para uma imagem com JRE, reduzindo tamanho e superfície de ataque.
+    A imagem do PostgreSQL só emprestou um `sh` e um `tail`; nenhum banco rodou. No segundo comando, `tail` lê `/dev/zero`, que nunca tem quebra de linha, e acumula tudo na memória até estourar o limite de 64 MiB do cgroup e o kernel matar o processo. É o mesmo 137 que aparece quando um serviço passa do limite de memória do container, por exemplo uma JVM com `-Xmx` maior que o limite.
 
-    Pontos de engenharia que aparecem em todo deploy:
-    - Rode como **usuário não-root** (`USER`), e não coloque segredos na imagem — camadas antigas guardam tudo que já foi copiado.
-    - O processo principal é o PID 1 e recebe `SIGTERM` no `docker stop`; se ele não tratar o sinal, é morto com `SIGKILL` após o timeout. Use a forma exec (`ENTRYPOINT ["java", "-jar", "app.jar"]`) para o sinal chegar ao Java.
-    - **Imagem imutável e versionada** (tag com o commit, não só `latest`) é o que permite reproduzir e voltar uma versão. Configuração vem do ambiente, não da imagem.
+    A **imagem** é um filesystem em camadas somente leitura, mais metadados (comando, variáveis, usuário). Cada instrução do Dockerfile gera uma camada, e a ordem importa para o cache: copie o `pom.xml` e baixe as dependências antes de copiar o código. Um multi-stage build compila numa imagem com JDK e copia só o `.jar` para uma com JRE, reduzindo tamanho e superfície de ataque.
+
+    Pontos que aparecem em todo deploy:
+    - Rode como usuário não-root (`USER`) e nunca copie segredos para a imagem: camadas antigas guardam tudo o que já foi copiado.
+    - O processo principal é o PID 1 e recebe `SIGTERM` no `docker stop`; se não tratar o sinal, leva `SIGKILL` depois do timeout. A forma exec (`ENTRYPOINT ["java", "-jar", "app.jar"]`) faz o sinal chegar ao Java.
+    - Imagem **imutável e versionada** (tag com o commit, não só `latest`) é o que permite reproduzir e voltar uma versão. A configuração vem do ambiente, não da imagem.
   misconceptions:
     - claim: Um container é uma máquina virtual leve com seu próprio kernel.
       correction: Containers compartilham o kernel do host. São processos isolados por namespaces e limitados por cgroups.
@@ -105,20 +114,28 @@
   prerequisites: [containers-deployment, logs-metrics-traces]
   related: [partial-failure-retries, timeouts-caching, relational-modeling-constraints, latency-percentiles-diagnosis]
   explanation: |
-    Há perguntas diferentes que o orquestrador faz ao processo, e cada uma leva a uma ação diferente:
+    O orquestrador faz perguntas diferentes ao processo, e cada resposta leva a uma ação diferente. O Docker sozinho só registra a resposta; quem age sobre ela é o orquestrador (Kubernetes, Swarm, o balanceador). Um arquivo fazendo papel de "dependência" mostra os estados:
 
-    - **Liveness** — *o processo está vivo ou travado?* Se falhar, o orquestrador **reinicia** o container. Deve checar só o próprio processo (o servidor HTTP responde, não há deadlock). Se o liveness depender do banco, uma queda do banco faz todas as instâncias reiniciarem em loop — piorando o incidente.
-    - **Readiness** — *posso mandar tráfego agora?* Se falhar, a instância sai do balanceamento, mas não é morta. Aqui faz sentido checar dependências essenciais (conexão com PostgreSQL, migrações aplicadas) e também sinalizar "estou desligando" durante o shutdown gracioso.
-    - **Startup** — *ainda estou iniciando?* Dá tempo à JVM subir sem que o liveness a mate antes.
+    ```bash
+    $ docker run -d --name api --health-cmd 'test -f /tmp/pronto' --health-interval 2s \
+        --health-retries 3 --health-timeout 1s postgres:17 sh -c 'sleep 3; touch /tmp/pronto; sleep 600'
+    $ docker ps --filter name=^api$ --format '{{.Names}}  {{.Status}}'    # repetido ao longo do tempo
+    api  Up 1 second (health: starting)
+    api  Up 6 seconds (healthy)
+    $ docker exec api rm /tmp/pronto      # a "dependência" cai
+    api  Up 14 seconds (unhealthy)        # depois de 3 falhas seguidas
+    $ docker inspect -f '{{.State.Status}} {{.State.Health.Status}} FailingStreak={{.State.Health.FailingStreak}} RestartCount={{.RestartCount}}' api
+    running unhealthy FailingStreak=3 RestartCount=0
+    ```
 
-    Todo check precisa de **timeout** curto, ser barato e ter um limiar de falhas (uma falha isolada não deve derrubar nada). No Docker, `HEALTHCHECK` marca o container como `unhealthy`; no Kubernetes, `livenessProbe`, `readinessProbe` e `startupProbe` têm `periodSeconds`, `timeoutSeconds` e `failureThreshold`.
+    O container ficou `unhealthy` e continuou rodando, sem reinício: o estado é só informação até alguém decidir o que fazer com ele. O Kubernetes separa essa decisão em probes:
+    - **Liveness**: o processo está vivo ou travado? Se falhar, o container é reiniciado. Deve checar só o próprio processo; se depender do banco, uma queda do banco reinicia todas as instâncias em loop e piora o incidente.
+    - **Readiness**: posso receber tráfego agora? Se falhar, a instância sai do balanceamento, mas continua viva. Aqui cabe checar dependências essenciais e sinalizar "estou desligando" no shutdown.
+    - **Startup**: ainda estou subindo? Protege uma JVM lenta de ser morta pelo liveness antes de terminar de subir.
 
-    **Rollback** é voltar à versão anterior conhecida. Ele só é rápido e seguro se:
-    - a versão anterior existe como **imagem imutável** com tag (não um `latest` sobrescrito);
-    - as **migrações de banco são compatíveis** com as duas versões (padrão *expand/contract*: primeiro adiciona a coluna nova sem quebrar a antiga, depois migra o código, só no fim remove o antigo);
-    - há um **critério de decisão** — taxa de erro ou p99 acima do SLO após o deploy — e o procedimento foi **ensaiado** antes de ser necessário.
+    Todo check precisa ser barato, ter timeout curto e um limiar de falhas, como o `--health-retries 3` acima.
 
-    Estratégias como *rolling update* e *canary* limitam o estrago: a versão nova recebe parte do tráfego, as métricas são comparadas com a antiga, e a decisão de seguir ou voltar é tomada por dados.
+    **Rollback** é voltar à última versão conhecida, e só é rápido se a versão anterior existir como imagem imutável com tag, se as migrações de banco forem compatíveis com as duas versões (padrão **expand/contract**: adiciona a coluna nova sem quebrar a antiga, migra o código e só no fim remove o antigo) e se houver um critério de decisão ensaiado antes, como taxa de erro ou p99 acima do SLO depois do deploy. Rolling update e canary limitam o estrago: a versão nova recebe parte do tráfego, e as métricas decidem se ela segue.
   misconceptions:
     - claim: O health check deve testar todas as dependências para ser completo.
       correction: No liveness, isso causa reinícios em cascata quando uma dependência cai. Dependências entram no readiness; o liveness checa só o próprio processo.
@@ -205,13 +222,26 @@
   related: [input-validation, idempotency, logs-metrics-traces, secrets-threat-modeling]
   mathThreads: [probability]
   explanation: |
-    Do ponto de vista do código, um modelo de linguagem é uma **dependência externa não determinística**: a mesma entrada pode gerar saídas diferentes, ele pode demorar, falhar ou responder algo plausível e errado. A engenharia é a mesma de qualquer chamada remota não confiável, com algumas camadas extras.
+    Do ponto de vista do código, um modelo de linguagem é uma **dependência externa não determinística**: a mesma entrada pode gerar saídas diferentes, e ele pode demorar, falhar ou responder algo plausível e errado. A engenharia é a de qualquer chamada remota não confiável: definir o formato esperado, validar na fronteira e ter um caminho para quando a validação falha.
 
-    **Structured outputs**: em vez de pedir texto livre e torcer, defina um **JSON Schema** para a resposta (ex.: para "transforme esta frase em tarefa": `title` string obrigatória, `priority` em `["low","medium","high"]`, `due_date` no formato data ou `null`). Alguns runtimes — inclusive modelos locais via Ollama — conseguem **restringir a geração** ao schema. Mesmo assim, **valide no cliente**: o schema garante forma, não conteúdo (`due_date` pode ser uma data inventada), e você pode trocar de provedor ou modelo. Validação no cliente é a fronteira de confiança, como em qualquer entrada externa.
+    ```python
+    def valida(texto, hoje=date(2026, 3, 10)):          # "hoje" fixo, como num teste
+        d = json.loads(texto)                             # JSONDecodeError é subclasse de ValueError
+        if d.get("priority") not in ("low", "medium", "high"): raise ValueError("priority fora do enum")
+        if d.get("due_date") and date.fromisoformat(d["due_date"]) < hoje: raise ValueError("prazo no passado")
+        return d
+    # quatro respostas gravadas num stub, sem chamar modelo nenhum; ValueError leva ao fallback:
+    # '{"title": "comprar pão", "priority": "low", "due_date": "2026-03-11"}'  -> ok
+    # '{"title": "comprar pão", "priority": "urgente", "due_date": null}'      -> fallback: priority fora do enum
+    # 'Claro! Aqui está sua tarefa: {"title": ...'                             -> fallback: Expecting value: line 1 column 1 (char 0)
+    # '{"title": "comprar pão", "priority": "low", "due_date": "2024-03-11"}'  -> fallback: prazo no passado
+    ```
 
-    **Fallback** define o que acontece quando a resposta falha: timeout, JSON inválido, schema violado, regra de negócio violada. Opções em ordem de custo: uma nova tentativa com limite (e o erro de validação no prompt), um caminho determinístico mais simples (um parser por regras que extrai só o título), ou degradar para o usuário preencher à mão. O caminho de falha precisa ser **testado** e **medido** (contador de fallbacks por motivo).
+    Com **structured outputs**, você define um JSON Schema para a resposta (aqui, `priority` num enum e `due_date` como data ou `null`), e alguns runtimes, inclusive modelos locais via Ollama, conseguem restringir a geração a esse schema. Mesmo assim, valide no cliente: o schema garante forma, não conteúdo (a quarta resposta tem formato perfeito e uma data impossível), e você pode trocar de modelo ou de provedor amanhã. A validação no cliente é a fronteira de confiança, como em qualquer entrada externa.
 
-    **Avaliação (evals)** é o conjunto de testes da funcionalidade: um arquivo de casos com entrada e expectativas verificáveis por código (campo `priority` correto, data correta para "amanhã" dado um "hoje" fixo, nenhum campo inventado), incluindo casos difíceis e adversariais (prompt injection no texto da tarefa). Como a saída é probabilística, rode cada caso várias vezes e reporte **taxa de acerto**; uma mudança de prompt ou de modelo só entra se não piorar o conjunto. Para o exercício básico não é preciso API paga: use um modelo local pequeno (Ollama) ou um **stub** que devolve respostas gravadas — incluindo respostas quebradas de propósito — para exercitar validação e fallback de forma determinística.
+    O **fallback** define o que acontece quando a validação falha: uma nova tentativa com limite (incluindo o erro no prompt), um caminho determinístico mais simples (um parser por regras que extrai só o título) ou deixar o usuário preencher. Esse caminho precisa ser testado e medido, por exemplo com um contador de fallbacks por motivo.
+
+    **Avaliação** (evals) é a suíte de testes da funcionalidade: casos com entrada e expectativas verificáveis por código ("amanhã", dado um "hoje" fixo, vira a data certa; nenhum campo inventado), incluindo casos adversariais como prompt injection no texto da tarefa. Como a saída é probabilística, cada caso roda várias vezes e o resultado é uma taxa de acerto; uma mudança de prompt ou de modelo só entra se não piorar o conjunto. Nada disso exige API paga: um stub com respostas gravadas, inclusive quebradas de propósito, exercita validação e fallback de forma determinística.
   misconceptions:
     - claim: Se a API garante structured output, não preciso validar a resposta.
       correction: A garantia cobre a forma, e só naquele provedor e modo. Conteúdo, regras de negócio e trocas de modelo continuam exigindo validação no cliente.

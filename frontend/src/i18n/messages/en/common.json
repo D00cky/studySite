@@ -155,7 +155,7 @@
     "intro": "With this you can get started and handle most day-to-day work; the rest comes with time"
   },
   "deepDive": {
-    "summary": "Going deeper — for later ({count})",
+    "title": "Going deeper",
     "intro": "Subjects worth it once the essentials are solid or when a problem calls for them.",
     "when": "When: "
   },

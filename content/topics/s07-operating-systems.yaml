@@ -9,18 +9,35 @@
   prerequisites: [processes-streams-exit-codes, stack-heap-lifetime]
   related: [file-descriptors, signals, virtual-memory]
   explanation: |
-    Um **processo** é um programa em execução: um espaço de endereçamento próprio, registradores, uma tabela de descritores abertos e metadados do kernel (pid, pai, credenciais). Seu programa não acessa hardware diretamente; ele pede ao kernel por meio de **syscalls**. Uma syscall é uma instrução especial que troca a CPU de modo usuário para modo kernel, executa o código do kernel e volta com um resultado (ou `-1` e `errno`).
+    Seu programa não acessa hardware: para abrir um arquivo, criar um processo ou escrever no terminal ele faz uma **syscall**, uma instrução que troca a CPU para modo kernel, executa o pedido e volta com um resultado (ou `-1` e `errno`). Criar um **processo** no Unix são duas syscalls separadas: `fork()` duplica o processo atual e `execve()` troca o programa que ele está rodando.
 
-    Criar um processo no Unix é feito em duas etapas separadas:
+    ```c
+    #include <stdio.h>
+    #include <unistd.h>
+    #include <sys/wait.h>
+    int main(void) {
+        pid_t pid = fork();              /* retorna duas vezes */
+        if (pid == 0) {                  /* filho: troca de programa, mesmo pid */
+            execlp("sh", "sh", "-c", "echo \"filho $$\"; exit 3", (char *)NULL);
+            _exit(127);                  /* só chega aqui se o exec falhar */
+        }
+        int st;
+        waitpid(pid, &st, 0);            /* pai: colhe o status (sem isso, zumbi) */
+        printf("pai %d colheu %d: exit %d\n", getpid(), pid, WEXITSTATUS(st));
+    }
+    ```
 
-    - `fork()` duplica o processo atual. Retorna **duas vezes**: `0` no filho e o pid do filho no pai. A memória é copiada logicamente (na prática, com copy-on-write) e os descritores são herdados.
-    - `execve()` substitui o programa do processo atual por outro. O pid continua o mesmo; código, heap e stack são trocados. Se exec retorna, ele falhou.
+    ```bash
+    $ gcc fork.c -o fork && ./fork
+    filho 2615811
+    pai 2615810 colheu 2615811: exit 3
+    ```
 
-    Separar as duas etapas é o que permite ao shell ajustar o filho (redirecionar descritores, mudar diretório, tratar sinais) **entre** o fork e o exec.
+    O `fork` retornou duas vezes: `0` no filho, que entrou no `if`, e o pid do filho no pai. O filho chamou `exec` e virou um `sh`, mas o `$$` impresso pelo shell é o mesmo pid que o pai recebeu do `fork`: exec troca código, heap e stack, não o processo. Se exec retorna, ele falhou; daí o `_exit(127)`, o mesmo código que o shell usa para "comando não encontrado".
 
-    O pai chama `wait`/`waitpid` para colher o status do filho. Até ser colhido, um filho que terminou vira **zumbi**: não roda mais, mas sua entrada na tabela de processos guarda o exit code. Se o pai morre antes, o filho é adotado pelo PID 1 (init/systemd), que o colhe.
+    Separar as duas etapas é o que permite ao shell ajustar o filho entre elas: redirecionar descritores, mudar de diretório, tratar sinais. A cópia feita pelo `fork` é lógica: com **copy-on-write**, uma página só é duplicada quando alguém escreve nela, por isso o fork de um processo grande é rápido.
 
-    `strace -f` mostra essa conversa com o kernel em tempo real; `/proc/<pid>/` mostra o estado de um processo vivo (status, maps, fd).
+    O `waitpid` colheu o exit code (3). Até ser colhido, um filho que terminou vira **zumbi**: não roda mais, mas ocupa uma entrada na tabela de processos guardando o status. Um servidor que cria filhos e nunca chama `wait` acumula zumbis. Se o pai morre antes, o filho é adotado pelo PID 1 (ou por um processo marcado como *subreaper*), que deve colhê-lo; num container cujo PID 1 é a sua aplicação, ninguém faz isso por ela. `strace -f` mostra essas syscalls em tempo real, e `/proc/<pid>/` mostra o estado de um processo vivo.
   misconceptions:
     - claim: fork cria um processo novo do zero, que começa a executar no main.
       correction: O filho é uma cópia do pai e continua do ponto em que fork retornou, com as mesmas variáveis e descritores.
@@ -104,17 +121,28 @@
   prerequisites: [processes-syscalls]
   related: [filesystems, signals, tcp-udp-sockets]
   explanation: |
-    Para um processo, um **descritor de arquivo** é só um inteiro pequeno: um índice na sua tabela de descritores. Cada entrada aponta para uma **open file description** no kernel, que guarda o offset atual e as flags, e que por sua vez aponta para o arquivo, pipe, terminal ou socket. Por convenção, `0` é stdin, `1` é stdout e `2` é stderr.
+    Para um processo, um **descritor de arquivo** é só um inteiro: o índice de uma tabela que o kernel mantém por processo. Cada entrada aponta para uma open file description (offset e flags), que aponta para um arquivo, pipe, terminal ou socket. Por convenção, `0` é stdin, `1` é stdout e `2` é stderr, e o programa lê e escreve nesses números sem saber para onde eles apontam.
 
-    `open` devolve sempre o **menor descritor livre**. `dup2(old, new)` faz `new` apontar para a mesma open file description de `old` (fechando `new` antes, se preciso). É isso que o shell faz em `cmd > saida.txt`: no filho, entre fork e exec, abre o arquivo e faz `dup2(fd, 1)`. O programa executado escreve em "1" sem saber que é um arquivo.
+    ```bash
+    $ find /proc/self/fd -mindepth 1 -printf '%f -> %l\n' < /dev/null 2> /dev/null | cat
+    0 -> /dev/null
+    1 -> pipe:[8511847]
+    2 -> /dev/null
+    3 -> /proc/2615815/fd
+    $ TIMEFORMAT='real %Rs'                       # bash: mostrar só o tempo real
+    $ time { (echo oi; sleep 3 &) | cat; }        # o sleep herdou a ponta de escrita
+    oi
+    real 3.001s
+    $ time { (echo oi; sleep 3 > /dev/null &) | cat; }
+    oi
+    real 0.001s
+    ```
 
-    Um **pipe** é um buffer no kernel com duas pontas: `pipe(fds)` devolve `fds[0]` para leitura e `fds[1]` para escrita. Para `a | b`, o shell cria o pipe, faz dois forks, liga o stdout de `a` à ponta de escrita e o stdin de `b` à ponta de leitura, e **fecha as pontas que não usa**. Detalhes do mecanismo:
+    Na primeira linha, o shell montou a tabela do `find` antes do `exec`: abriu `/dev/null`, criou o pipe e usou `dup2` para pô-los nas posições 0, 1 e 2. O `3` é o diretório que o próprio `find` abriu, porque `open` devolve sempre o **menor descritor livre**. Redirecionar `cmd > saida.txt` é isso: no filho, entre fork e exec, abrir o arquivo e fazer `dup2(fd, 1)`.
 
-    - `read` num pipe vazio bloqueia; só retorna `0` (EOF) quando **todas** as pontas de escrita estiverem fechadas — em todos os processos.
-    - `write` num pipe cheio bloqueia (backpressure); escrever num pipe sem leitores gera `SIGPIPE`.
-    - Descritores são herdados por fork e preservados por exec, a menos que tenham `O_CLOEXEC`.
+    Um **pipe** é um buffer no kernel com uma ponta de leitura e outra de escrita. `read` num pipe vazio bloqueia e só devolve `0` (EOF) quando **todas** as pontas de escrita estiverem fechadas, em todos os processos. É o que o segundo comando mostra: o `cat` recebeu `oi` na hora, mas esperou 3 segundos pelo EOF, porque o `sleep` em segundo plano herdou o stdout (a ponta de escrita) e só o fechou ao terminar. Com o stdout do `sleep` redirecionado, o pipeline acaba na hora.
 
-    Esquecer de fechar uma ponta de escrita é a causa clássica de um pipeline que nunca termina.
+    Descritores são herdados pelo fork e sobrevivem ao exec, a menos que tenham `O_CLOEXEC`. Daí vêm as duas falhas clássicas: o pipeline que nunca termina porque alguém esqueceu uma ponta de escrita aberta, e o `too many open files` num servidor que não fecha o que abre. Na outra direção, `write` num pipe cheio bloqueia (backpressure) e escrever num pipe sem leitores gera `SIGPIPE`.
   misconceptions:
     - claim: Redirecionar com > é algo que o programa executado faz.
       correction: É o shell que reorganiza os descritores no filho antes do exec; o programa só escreve no fd 1.
@@ -198,17 +226,40 @@
   prerequisites: [processes-syscalls]
   related: [file-descriptors, health-checks-rollback]
   explanation: |
-    Um **sinal** é uma notificação assíncrona que o kernel entrega a um processo. Ele pode vir de outro processo (`kill(pid, SIGTERM)`), do terminal (Ctrl+C gera `SIGINT` para o **grupo de processos** em primeiro plano) ou do próprio kernel (`SIGSEGV` num acesso inválido, `SIGPIPE` ao escrever num pipe sem leitor, `SIGCHLD` quando um filho termina).
+    Um **sinal** é uma notificação assíncrona que o kernel entrega a um processo: vem de outro processo (`kill`), do terminal (Ctrl+C envia `SIGINT` ao grupo de processos em primeiro plano) ou do próprio kernel (`SIGSEGV`, `SIGPIPE`, `SIGCHLD`). O kernel marca o sinal como pendente e, quando o processo volta ao modo usuário, desvia a execução para o handler, no meio do que quer que ele estivesse fazendo.
 
-    Para cada sinal, o processo tem uma **disposição**: ação padrão (terminar, gerar core, parar, ignorar), ignorar (`SIG_IGN`) ou executar um **handler**. `SIGKILL` e `SIGSTOP` não podem ser tratados nem ignorados — é por isso que `kill -9` sempre funciona e nunca dá chance de limpeza.
+    ```c
+    #include <errno.h>
+    #include <signal.h>
+    #include <stdio.h>
+    #include <string.h>
+    #include <unistd.h>
+    static volatile sig_atomic_t parar = 0;
+    static void on_term(int sig) { (void)sig; parar = 1; }    /* só marca a flag */
+    int main(void) {
+        struct sigaction sa = { .sa_handler = on_term };       /* sem SA_RESTART */
+        sigaction(SIGTERM, &sa, NULL);
+        char buf[64];
+        ssize_t n = read(0, buf, sizeof buf);                  /* bloqueia no stdin */
+        printf("read=%zd (%s), parar=%d\n", n, strerror(errno), parar);
+        return 0;
+    }
+    ```
 
-    Mecanismo da entrega: o kernel marca o sinal como **pendente**; quando o processo volta ao modo usuário, o kernel desvia a execução para o handler e depois retoma de onde parou. Consequências práticas:
+    ```bash
+    $ sleep 9 | ./sig &                 # stdin é um pipe vazio: o read bloqueia
+    $ kill -TERM $(pgrep -x sig)
+    read=-1 (Interrupted system call), parar=1
+    $ sleep 9 | ./sig &
+    $ kill -KILL $(pgrep -x sig); wait $!; echo "status $?"
+    status 137
+    ```
 
-    - O handler pode interromper o código **em qualquer ponto**, inclusive dentro de `printf` ou `malloc`. Por isso só funções *async-signal-safe* devem ser chamadas nele; o padrão seguro é apenas setar uma flag `volatile sig_atomic_t` e tratar no laço principal.
-    - Uma syscall bloqueada (como `read`) pode retornar `-1` com `errno == EINTR`, a menos que o handler seja instalado com `SA_RESTART`.
-    - Sinais iguais pendentes não se acumulam: dois `SIGCHLD` podem virar um, então o handler deve colher filhos em laço com `waitpid(-1, ..., WNOHANG)`.
+    Com `SIGTERM`, o handler rodou, marcou a flag, e o `read` bloqueado voltou com `-1` e `errno == EINTR`. O programa retomou o controle e poderia fechar arquivos e sair em ordem: é assim que um servidor faz desligamento gracioso. Com `SIGKILL`, nada disso acontece: o processo morre sem executar mais nenhuma linha, e o shell reporta 137 (128 + 9). `SIGKILL` e `SIGSTOP` não podem ser tratados nem ignorados.
 
-    Prefira `sigaction` a `signal`: o comportamento é portátil e você controla flags e máscaras. Disposições "ignorar" sobrevivem ao exec; handlers não (o código deles deixa de existir).
+    Para cada sinal, o processo tem uma **disposição**: ação padrão (terminar, gerar core, parar, ignorar), ignorar (`SIG_IGN`) ou rodar um handler. Como o handler interrompe o código em qualquer ponto, inclusive dentro de `printf` ou `malloc`, ele só pode chamar funções **async-signal-safe**. O padrão seguro é o do exemplo: marcar uma flag `volatile sig_atomic_t` e tratar no laço principal. Instalado com `SA_RESTART`, o handler faria o `read` ser reiniciado em vez de devolver `EINTR`.
+
+    Mais duas armadilhas. Sinais iguais pendentes não se acumulam: dois `SIGCHLD` podem virar um, então colha filhos em laço com `waitpid(-1, ..., WNOHANG)`. E handlers não sobrevivem ao `exec`, enquanto "ignorar" sobrevive. Prefira `sigaction` a `signal`, cujo comportamento varia entre sistemas.
   misconceptions:
     - claim: kill sempre mata o processo.
       correction: kill envia um sinal (SIGTERM por padrão), que o processo pode tratar ou ignorar. Só SIGKILL e SIGSTOP são incondicionais.
@@ -290,23 +341,31 @@
   stage: s07-operating-systems
   title: Sistemas de arquivos
   status: authored
-  objective: Explicar inodes, diretórios, links e durabilidade (fsync).
+  objective: Mostrar com stat, ln e rm que nome e inode são coisas separadas e salvar um arquivo de forma durável com fsync e rename.
   whyItMatters: Bancos de dados e logs dependem de garantias de escrita em disco. Perder dados após queda de energia, arquivos corrompidos pela metade e "disco cheio" com espaço livre (inodes esgotados) se explicam por este modelo.
   prerequisites: [file-descriptors, filesystem-permissions]
   related: [transactions-basics, virtual-memory]
   explanation: |
-    Um sistema de arquivos estilo Unix separa **nome** de **arquivo**. O arquivo em si é um **inode**: uma estrutura com tipo, permissões, dono, tamanho, timestamps, contagem de links e ponteiros para os blocos de dados. O inode não guarda o nome.
+    Um sistema de arquivos estilo Unix separa nome de arquivo. O arquivo é um **inode** (tipo, permissões, dono, tamanho, timestamps, contagem de links e ponteiros para os blocos de dados), e um **diretório** é só uma lista de pares nome → número de inode. O inode não sabe como se chama.
 
-    Um **diretório** é um arquivo especial cujo conteúdo é uma lista de pares (nome → número de inode). Abrir `/home/ana/tarefas.txt` significa ler o diretório raiz, achar `home`, ler esse diretório, e assim por diante até o inode final. Consequências:
+    ```bash
+    $ echo v1 > a; ln a b; ln -s a c
+    $ stat -c '%n inode=%i links=%h tipo=%F' a b c
+    a inode=47461080 links=2 tipo=regular file
+    b inode=47461080 links=2 tipo=regular file
+    c inode=47461081 links=1 tipo=symbolic link
+    $ exec 3< a; rm a b          # apaga os dois nomes; o fd 3 continua aberto
+    $ cat c
+    cat: c: No such file or directory
+    $ cat <&3
+    v1
+    ```
 
-    - **Hard link** (`ln a b`) é só mais uma entrada apontando para o mesmo inode; a contagem de links sobe.
-    - `rm` chama `unlink`: remove a entrada e decrementa a contagem. Os blocos só são liberados quando a contagem chega a zero **e** nenhum processo tem o arquivo aberto.
-    - **Symlink** é um arquivo pequeno que contém um caminho; pode apontar para algo que não existe.
-    - `rename` dentro do mesmo sistema de arquivos é **atômico**: quem olha vê o nome antigo ou o novo, nunca um meio-termo.
+    `a` e `b` são o mesmo inode com dois nomes: um **hard link** é só mais uma entrada de diretório, e a contagem de links subiu para 2. O symlink `c` é outro inode, um arquivo pequeno que contém o caminho `a`. Depois do `rm`, o symlink aponta para um nome que não existe mais, mas os dados continuam legíveis pelo descritor 3. `rm` chama `unlink`, que remove a entrada e decrementa a contagem; os blocos só são liberados quando ela chega a zero e nenhum processo mantém o arquivo aberto. É por isso que um log apagado continua ocupando disco até o processo que escreve nele ser reiniciado.
 
-    **Durabilidade**: `write` normalmente só copia os dados para o *page cache* na RAM e retorna. O kernel grava no disco depois. Se a energia cair antes, os dados somem. `fsync(fd)` força dados e metadados daquele arquivo até o dispositivo; para que um arquivo novo ou renomeado sobreviva, também é preciso `fsync` no diretório. Journaling (ext4) garante que a estrutura do sistema de arquivos fique consistente após uma queda, mas não que seus dados mais recentes estejam lá.
+    A outra metade é **durabilidade**. `write` normalmente só copia os dados para o *page cache* na RAM e retorna; o kernel grava no disco depois, e uma queda de energia antes disso perde os dados. `fsync(fd)` força dados e metadados daquele arquivo até o dispositivo. Journaling (ext4) mantém a estrutura do sistema de arquivos consistente após uma queda, mas não garante que seus dados mais recentes estejam lá.
 
-    O padrão seguro para salvar um arquivo: escrever num temporário, `fsync` nele, `rename` sobre o original, `fsync` no diretório.
+    Como `rename` dentro do mesmo sistema de arquivos é **atômico** (quem olha vê o nome antigo ou o novo, nunca um meio-termo), o padrão seguro para salvar é: escrever num temporário, `fsync` nele, `rename` sobre o original e `fsync` no diretório, porque a entrada nova também precisa chegar ao disco.
   misconceptions:
     - claim: Quando write retorna, os dados estão no disco.
       correction: Estão no page cache. Só fsync (ou fdatasync/O_SYNC) garante que chegaram ao dispositivo.
@@ -385,25 +444,35 @@
   stage: s07-operating-systems
   title: Memória virtual
   status: authored
-  objective: Explicar espaços de endereçamento, paginação, TLB e page faults.
+  objective: Medir com /proc e contadores de page faults quando páginas virtuais ganham memória física, e explicar o papel da tabela de páginas e da TLB.
   whyItMatters: Explica isolamento entre processos, uso real de memória e o custo de acessos aleatórios. Também explica o OOM killer, por que RSS e VSZ diferem e por que um fork de um processo enorme é rápido.
   prerequisites: [stack-heap-lifetime, cpu-memory-caches]
   related: [processes-syscalls, threads-basics, memory-allocators]
   mathThreads: [combinatorics]
   explanation: |
-    Cada processo vê um **espaço de endereçamento virtual** próprio: os endereços que você imprime com `%p` não são endereços da RAM. A cada acesso, a MMU (hardware) traduz o endereço virtual para um físico usando a **tabela de páginas** do processo, mantida pelo kernel. Dois processos podem usar o mesmo endereço virtual apontando para lugares físicos diferentes — isso é isolamento.
+    Cada processo vê um **espaço de endereçamento virtual** próprio. A cada acesso, a MMU traduz o endereço virtual para um físico usando a **tabela de páginas** do processo, mantida pelo kernel, em unidades de páginas (tipicamente 4 KiB). Uma página virtual só ganha um frame de RAM quando é tocada pela primeira vez.
 
-    A tradução é feita em **páginas** (tipicamente 4 KiB). Um endereço virtual se divide em número da página virtual (VPN) e deslocamento dentro da página. A tabela mapeia VPN → número do frame físico, mais bits de permissão (leitura, escrita, execução, usuário) e um bit de "presente". Em x86-64 a tabela tem vários níveis, para não ocupar memória com regiões vazias.
+    ```python
+    import mmap, re, resource
+    def mem():
+        s = open("/proc/self/status").read()
+        size, rss = (int(re.search(k + r":\s+(\d+)", s)[1]) // 1024 for k in ("VmSize", "VmRSS"))
+        faults = resource.getrusage(resource.RUSAGE_SELF).ru_minflt
+        return f"VmSize={size} MiB VmRSS={rss} MiB minor_faults={faults}"
+    m = mmap.mmap(-1, 1 << 30)            # reserva 1 GiB de endereços virtuais
+    print("reservado:", mem())
+    for i in range(0, 256 << 20, 4096):   # toca 256 MiB: um byte por página de 4 KiB
+        m[i] = 1
+    print("tocado:   ", mem())
+    # reservado: VmSize=1042 MiB VmRSS=10 MiB minor_faults=1392
+    # tocado:    VmSize=1042 MiB VmRSS=267 MiB minor_faults=66928
+    ```
 
-    Consultar a tabela na memória a cada acesso seria caríssimo, então a CPU guarda traduções recentes na **TLB**. Acessos com boa localidade quase sempre acertam na TLB; acessos aleatórios em áreas grandes geram TLB misses e cada um custa caminhar pela tabela.
+    Reservar 1 GiB levou o `VmSize` (tamanho virtual) a mais de 1 GiB, mas o `VmRSS` (memória física em uso) ficou em 10 MiB: nenhum frame foi alocado. Tocar 256 MiB gerou 65.536 **page faults** a mais, exatamente 256 MiB / 4 KiB, um por página, e o RSS subiu 257 MiB. É por isso que um `malloc` grande retorna na hora e que VSZ e RSS diferem tanto no `ps`.
 
-    Um **page fault** acontece quando a tradução não é válida. O kernel decide o que fazer:
+    Esses foram *minor faults*: o kernel mapeou uma página zerada sem ler disco, como também acontece no copy-on-write depois de um `fork`. Um *major fault* precisa ler do disco (arquivo mapeado, swap) e custa ordens de grandeza mais. Se o endereço não está mapeado ou a permissão é violada, o kernel manda `SIGSEGV`.
 
-    - **Minor fault**: a página pode ser mapeada sem ler disco (primeira escrita numa página de `malloc`, copy-on-write após fork).
-    - **Major fault**: é preciso ler do disco (arquivo mapeado, swap).
-    - **Acesso inválido**: endereço não mapeado ou permissão violada → `SIGSEGV`.
-
-    Por isso `malloc` de 1 GB retorna rápido e quase não aumenta o **RSS** (memória física em uso): as páginas só ganham frames quando são tocadas. `/proc/<pid>/maps` mostra as regiões virtuais; `/proc/<pid>/status` mostra VmSize e VmRSS.
+    Cada entrada da tabela mapeia número de página virtual → frame físico, com bits de presente, leitura, escrita, execução e usuário. Dois processos podem usar o mesmo endereço virtual apontando para frames diferentes, e assim um não enxerga a memória do outro: isso é isolamento. Consultar a tabela (que em x86-64 tem vários níveis) a cada acesso seria caro, então a CPU guarda traduções recentes na **TLB**. Acessos com boa localidade quase sempre acertam nela; acessos aleatórios numa área grande geram TLB misses, e cada um custa uma caminhada pela tabela. `/proc/<pid>/maps` mostra as regiões virtuais de um processo.
   misconceptions:
     - claim: Os endereços impressos com %p são posições na RAM.
       correction: São endereços virtuais; a MMU os traduz para endereços físicos que o processo não vê.

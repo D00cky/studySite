@@ -10,15 +10,24 @@
   related: [interfaces-testing, architecture-ci]
   mathThreads: [logic, graphs]
   explanation: |
-    Uma necessidade ("quero ver tarefas atrasadas") vira **requisito verificável** quando alguém consegue escrever um teste que passa ou falha: "Dada uma tarefa com prazo ontem e não concluída, quando listo atrasadas, então ela aparece; uma tarefa concluída nunca aparece." O formato *Given / When / Then* força a dizer o estado inicial, a ação e o resultado observável. Requisitos não funcionais também precisam de número: "rápido" não é verificável; "listar 20 tarefas em menos de 100 ms com 1 milhão de linhas" é.
+    Um requisito só serve quando alguém consegue escrever um teste que passa ou falha contra ele, e uma divisão em módulos só é boa quando cada decisão que pode mudar fica escondida num lugar só. A segunda parte aparece no grafo de dependências entre pacotes, que o `jdeps` (vem com o JDK) desenha a partir do bytecode compilado:
 
-    **Modularidade** é dividir o sistema para que cada decisão que pode mudar fique escondida dentro de um módulo (*information hiding*). No projeto de tarefas, exemplos de decisões: formato de armazenamento (arquivo, PostgreSQL), regra de "atrasada", formato de saída (CLI, JSON HTTP). Se a regra de atraso está espalhada em SQL, no controller e no frontend, mudá-la exige caçar todos os lugares.
+    ```bash
+    $ jdeps -verbose:package -e 'tarefas\..*' out    # só as setas entre pacotes do projeto
+       tarefas.http          -> tarefas.domain          out
+       tarefas.persistence   -> tarefas.domain          out
+    # alguém escreve "new JdbcTaskRepository()" dentro de tarefas.domain e recompila:
+    $ jdeps -verbose:package -e 'tarefas\..*' out
+       tarefas.domain        -> tarefas.persistence     out
+       tarefas.http          -> tarefas.domain          out
+       tarefas.persistence   -> tarefas.domain          out
+    ```
 
-    Dois termos ajudam a avaliar a divisão:
-    - **Coesão**: o que está junto muda junto pelo mesmo motivo.
-    - **Acoplamento**: quanto um módulo precisa saber do outro para funcionar. Dependa de interfaces pequenas, não de detalhes internos.
+    No primeiro grafo, tudo aponta para o domínio (`Task`, a regra de "atrasada"): trocar PostgreSQL por arquivo mexe só em `persistence`. No segundo, uma linha criou o ciclo domain ↔ persistence, e agora a regra de negócio não compila nem é testada sem a infraestrutura. É a ideia de **information hiding**: cada módulo esconde uma decisão (armazenamento, formato de saída, regra de prazo) e os outros dependem só de uma interface pequena, como `TaskRepository`.
 
-    As dependências formam um **grafo dirigido**; ciclos ("domínio depende de persistência que depende de domínio") são sinal de divisão errada. Uma regra comum: o núcleo de domínio (`Task`, regras de prazo) não depende de nada de infraestrutura; persistência e HTTP dependem do núcleo. Em Java isso aparece como pacotes (ou módulos Maven) e pode ser verificado com ferramentas como `jdeps`, assim como em C você via dependências entre `.o` no linker.
+    Dois critérios ajudam a julgar a divisão: **coesão** (o que está junto muda junto, pelo mesmo motivo) e **acoplamento** (quanto um módulo precisa saber do outro). Ciclos no grafo são o sinal mais barato de acoplamento errado.
+
+    Do lado dos requisitos, o formato **Given / When / Then** obriga a dizer estado inicial, ação e resultado observável: "dada uma tarefa com prazo ontem e não concluída, quando listo as atrasadas, então ela aparece; uma concluída nunca aparece". Requisito não funcional também precisa de número: "rápido" não se testa, "listar 20 tarefas em menos de 100 ms com 1 milhão de linhas" se testa. A armadilha é achar que requisito bom é texto longo; ele fica bom quando vira exemplo, e o exemplo vira teste.
   misconceptions:
     - claim: Requisito bem escrito é um texto longo e detalhado.
       correction: Requisito bom é verificável. Um exemplo concreto com entrada e saída esperada vale mais que parágrafos de descrição.
@@ -100,16 +109,28 @@
   related: [refactoring, architecture-ci]
   mathThreads: [sets, logic]
   explanation: |
-    Um teste automatizado é um programa que coloca o sistema num estado, executa uma ação e verifica um resultado observável — o mesmo Given/When/Then dos requisitos. Ele só é útil se **puder falhar**: um teste que você nunca viu vermelho pode não estar testando nada.
+    Um teste automatizado põe o sistema num estado, executa uma ação e verifica um resultado observável, o mesmo Given/When/Then dos requisitos. Para ser estável, tudo de que o código depende precisa ser explícito: um `OverdueRule` que chama `LocalDate.now()` por conta própria dá um resultado diferente a cada dia, enquanto um que recebe um `Clock` no construtor pode ser testado com o tempo congelado.
 
-    Código é testável quando suas dependências são **explícitas e substituíveis**. Um `TaskService` que chama `LocalDate.now()` e abre uma conexão JDBC por conta própria é difícil de testar; um que recebe um `Clock` e uma interface `TaskRepository` no construtor pode ser testado com um relógio fixo e um repositório em memória (um **fake**). Isso é injeção de dependência — não precisa de framework, um construtor basta.
+    ```java
+    class OverdueRuleTest {
+        // "agora" fixo: o resultado não depende do dia em que o teste roda
+        Clock hoje = Clock.fixed(Instant.parse("2026-03-10T12:00:00Z"), ZoneOffset.UTC);
+        OverdueRule rule = new OverdueRule(hoje);
 
-    Tipos de teste, pelo que verificam:
-    - **Unitário**: uma unidade de comportamento, sem I/O, rápido (milissegundos). Ex.: "tarefa com prazo ontem e não concluída está atrasada".
-    - **Integração**: a unidade conversando com algo real — SQL contra um PostgreSQL de verdade (por exemplo com Testcontainers), serialização JSON, migrações. Pega erros que fakes escondem.
-    - Poucos testes ponta a ponta, que exercitam o sistema pela interface externa.
+        @Test void prazoOntemEstaAtrasada()   { assertTrue(rule.isOverdue(LocalDate.parse("2026-03-09"), false)); }
+        @Test void prazoHojeNaoEstaAtrasada() { assertFalse(rule.isOverdue(LocalDate.parse("2026-03-10"), false)); }
+        @Test void concluidaNuncaAtrasa()     { assertFalse(rule.isOverdue(LocalDate.parse("2026-03-09"), true)); }
+    }
+    // com um bug (isAfter no lugar de isBefore), ./mvnw test mostra:
+    // [ERROR]   OverdueRuleTest.prazoOntemEstaAtrasada:8 expected: <true> but was: <false>
+    // [ERROR] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0
+    ```
 
-    Para escolher casos, **particione** o espaço de entrada (prazo no passado, hoje, futuro, ausente; tarefa concluída ou não) e teste as **fronteiras** (exatamente meia-noite). Teste pela interface pública e verifique comportamento, não detalhes internos: testes acoplados à implementação quebram em toda refatoração e deixam de dar confiança. No Java, JUnit (`@Test`, `assertEquals`, `assertThrows`, `@ParameterizedTest`) roda com `./mvnw test`.
+    Só um dos três casos pegou o bug; os outros dois passam com a regra errada. Por isso os casos se escolhem **particionando** a entrada (prazo no passado, hoje, futuro, ausente; concluída ou não) e testando as **fronteiras** (exatamente hoje). E um teste que você nunca viu vermelho pode não estar testando nada.
+
+    Receber `Clock` e uma interface `TaskRepository` pelo construtor é **injeção de dependência**, e não exige framework. No teste unitário, o repositório pode ser um fake em memória: rápido, sem I/O, e você verifica o resultado em vez da sequência de chamadas. O **teste de integração** usa a coisa real (PostgreSQL via Testcontainers, serialização JSON, migrações) e pega o que o fake esconde, como uma constraint `NOT NULL` ou um tipo que o banco recusa.
+
+    A armadilha é testar a implementação: testes que conferem detalhes internos (quais métodos foram chamados, em que ordem) quebram em toda refatoração sem que o comportamento tenha mudado, e o time para de confiar neles.
   misconceptions:
     - claim: Cobertura de 100% significa que o código está correto.
       correction: Cobertura mede linhas executadas, não comportamentos verificados. Um teste sem asserção cobre linhas e não detecta nada.
@@ -193,13 +214,28 @@
   related: [requirements-modularity, architecture-ci]
   mathThreads: [logic]
   explanation: |
-    **Refatorar** é mudar a estrutura interna sem mudar o comportamento observável. A definição é estrita: se o comportamento muda, não é refatoração — é outra mudança, que deve ser feita separadamente. Misturar as duas no mesmo commit torna impossível saber qual causou uma regressão.
+    **Refatorar** é mudar a estrutura interna sem mudar o comportamento observável. O mecanismo é uma sequência de passos pequenos com nome e receita conhecidos (Rename, Extract Function, Move Function, Introduce Parameter Object), cada um terminando com o código compilando e os testes verdes. Se um passo deixa algo vermelho, você desfaz com `git restore .` e tenta um passo menor, em vez de depurar no meio do caminho.
 
-    O mecanismo é uma sequência de **passos pequenos e seguros**, cada um deixando o código compilando e os testes verdes: renomear uma variável, extrair um método (*Extract Function*), mover um método para a classe que tem os dados, substituir um condicional por polimorfismo. Cada passo tem nome e receita conhecida (o catálogo de Fowler), e IDEs como IntelliJ automatizam muitos deles. Se um passo deixa testes vermelhos, você desfaz e tenta um passo menor, em vez de depurar.
+    Com um commit por passo, o histórico vira ferramenta de busca. Abaixo, um commit chamado "Troca laço por pipeline" mudou comportamento sem ninguém perceber, e `git bisect run` achou qual foi:
 
-    Os testes são a rede de segurança. Quando o código não tem testes, o primeiro passo é escrever **testes de caracterização**: registrar o que o código faz hoje (mesmo que pareça estranho), para detectar qualquer mudança acidental. Testes que verificam comportamento pela interface pública sobrevivem à refatoração; testes acoplados a detalhes internos quebram junto e atrapalham.
+    ```bash
+    $ git bisect start HEAD HEAD~8      # HEAD está ruim; 8 commits atrás estava bom
+    Bisecting: 3 revisions left to test after this (roughly 2 steps)
+    $ git bisect run ./teste.sh         # teste.sh: normaliza("  pão ") tem de continuar "  pão "
+    running './teste.sh'
+    Bisecting: 1 revision left to test after this (roughly 1 step)
+    running './teste.sh'
+    Bisecting: 0 revisions left to test after this (roughly 0 steps)
+    running './teste.sh'
+    8adead461f14f70bc7057ce095442ef195f13de1 is the first 'bad' commit
+    $ git show 8adead4 | grep '^[-+] '
+    -    return titulo
+    +    return titulo.strip()
+    ```
 
-    O Git completa o ciclo: um commit por passo (`git commit -m "Extrai validação de título"`) cria pontos de retorno. Se algo quebrou e você não sabe onde, `git bisect` faz uma busca binária nos commits — e com `git bisect run ./mvnw -q test` ela é automática. Bons momentos para refatorar: antes de uma mudança ("deixe a mudança fácil, depois faça a mudança fácil") e logo depois de fazer passar um teste.
+    Foram três execuções do teste para oito commits: o bisect faz busca binária, e o número de passos cresce com o logaritmo do intervalo. Isso só ajuda se cada commit for pequeno e compilar. Um commit que mistura refatoração e funcionalidade aponta o culpado, mas não diz qual das cinquenta mudanças dentro dele é a responsável; por isso refatoração e mudança de comportamento vão em commits separados.
+
+    Os testes são a rede de segurança. Quando o código não tem nenhum, o primeiro passo é escrever **testes de caracterização**: registrar o que ele faz hoje, mesmo que pareça estranho (aqui, preservar os espaços do título), para que qualquer mudança acidental fique vermelha. A armadilha é o teste acoplado à implementação: ele quebra em passos legítimos, e alguém "conserta" o teste em vez de investigar. Bons momentos para refatorar: logo antes de uma mudança ("deixe a mudança fácil, depois faça a mudança fácil") e logo depois de um teste passar.
   misconceptions:
     - claim: Refatorar é reescrever do zero de um jeito melhor.
       correction: Reescrita troca comportamento conhecido por desconhecido de uma vez. Refatoração é incremental e cada passo preserva o comportamento verificado por testes.
@@ -281,13 +317,26 @@
   related: [refactoring, requirements-modularity]
   mathThreads: [graphs]
   explanation: |
-    **Arquitetura** são as decisões caras de mudar: banco de dados, divisão em módulos ou serviços, formato da API, como autenticar. Um **ADR** (*Architecture Decision Record*) é um arquivo curto e numerado no próprio repositório (`docs/adr/0001-postgresql-como-armazenamento.md`) com **contexto**, **decisão**, **status** e **consequências** — inclusive as ruins. ADRs não são editados quando a decisão muda: um novo ADR substitui o anterior, preservando a história.
+    Um pipeline de CI é uma sequência de processos, e o runner decide se cada passo passou olhando uma coisa só: o **exit code**. Zero é sucesso; qualquer outro valor interrompe o job e pinta o check de vermelho. Por isso um script que engole um código de erro produz build verde com teste falhando:
 
-    **Integração contínua** é integrar o trabalho de todos com frequência no ramo principal, com cada integração verificada por um build automatizado. O servidor de CI faz o que deveria ser feito na máquina de cada um, mas num ambiente limpo e reprodutível: baixa o código, instala a versão fixa do JDK, compila e roda os testes. Se funciona só na sua máquina, a CI mostra.
+    ```bash
+    $ cat ci.sh
+    ./testes.sh | tee build.log           # testes.sh imprime o resultado e sai com 1
+    echo "empacotando..."
+    $ bash ci.sh; echo "exit=$?"
+    Tests run: 12, Failures: 1
+    empacotando...
+    exit=0                                # o job ficaria verde
+    $ bash ci-pipefail.sh; echo "exit=$?"  # o mesmo script com set -euo pipefail na primeira linha
+    Tests run: 12, Failures: 1
+    exit=1
+    ```
 
-    O mecanismo que liga tudo é o **exit code**: cada passo do pipeline é um processo; código diferente de zero marca o passo como falho e interrompe o job. `./mvnw -B verify` sai com erro se a compilação ou um teste falham — por isso um script de CI precisa propagar erros (`set -euo pipefail` em bash) em vez de engoli-los.
+    Duas regras do bash explicam o resultado: o status de um pipeline é o do último comando (o `tee`, que deu certo), e um script segue em frente depois de um comando que falha. `set -e` para no primeiro erro, `-o pipefail` faz o pipeline falhar se qualquer parte falhar e `-u` trata variável não definida como erro. O `./mvnw -B verify` já sai com código diferente de zero quando a compilação ou um teste falha; o perigo está no que você põe em volta dele.
 
-    **Falhar cedo** significa ordenar os passos do mais barato e mais provável de falhar para o mais caro: formatação e compilação, testes unitários, testes de integração, empacotamento. Os jobs e suas dependências formam um grafo; passos independentes podem rodar em paralelo. No GitHub Actions isso fica num arquivo `.github/workflows/ci.yml` disparado em `push` e `pull_request`. Junte isso a proteção do ramo principal (merge só com CI verde) e a cuidados de segurança: `permissions: contents: read`, actions com versão fixa e segredos nunca impressos nos logs.
+    **Integração contínua** é a prática de integrar o trabalho de todos no ramo principal com frequência, cada integração verificada por esse build automatizado num ambiente limpo (JDK fixo, dependências baixadas do zero). Ordene os passos para **falhar cedo**: compilação e testes unitários antes dos de integração e do empacotamento. No GitHub Actions isso mora em `.github/workflows/ci.yml`, disparado em `push` e `pull_request`, com o ramo principal protegido (merge só com check verde) e `permissions: contents: read`.
+
+    A outra metade é registrar as decisões caras de mudar: banco, divisão em módulos, formato da API. Um **ADR** é um arquivo curto e numerado no repositório, como `docs/adr/0001-postgresql-como-armazenamento.md`, com contexto, decisão, status e consequências, inclusive as ruins. Quando a decisão muda, um ADR novo substitui o antigo e o porquê fica preservado.
   misconceptions:
     - claim: CI é ter um servidor que roda o build.
       correction: CI é a prática de integrar com frequência e consertar o build quebrado imediatamente. Um servidor que fica vermelho por dias sem ninguém agir não é integração contínua.

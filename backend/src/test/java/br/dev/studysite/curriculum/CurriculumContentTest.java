@@ -169,6 +169,48 @@ class CurriculumContentTest {
         assertThat(curriculum.policies().practiceMethod()).isNotNull();
     }
 
+    // Linguagens registradas em frontend/src/components/Markdown.tsx (sem auto-detecção).
+    static final java.util.Set<String> HIGHLIGHTED = java.util.Set.of(
+            "bash", "c", "diff", "go", "http", "java", "javascript", "json", "makefile", "python", "shell", "sql",
+            "typescript", "yaml");
+    static final java.util.regex.Pattern FENCE =
+            java.util.regex.Pattern.compile("(?m)^```([a-z]*)\\n(.*?)^```", java.util.regex.Pattern.DOTALL);
+    static final java.util.regex.Pattern BOLD = java.util.regex.Pattern.compile("\\*\\*[^*]+\\*\\*");
+
+    @Test
+    void everyExplanationIsOneFocusedLessonWithAWorkedExample() {
+        // A explicação é a aula: cabe numa leitura (nem rasa nem paredão), destaca poucos termos e
+        // mostra o mecanismo num exemplo concreto em bloco de código, curto e com destaque de sintaxe.
+        List<String> problems = new java.util.ArrayList<>();
+        for (Topic t : curriculum.topics()) {
+            String text = t.explanation();
+            java.util.regex.Matcher fence = FENCE.matcher(text);
+            int blocks = 0;
+            while (fence.find()) {
+                blocks++;
+                if (!fence.group(1).isEmpty() && !HIGHLIGHTED.contains(fence.group(1))) {
+                    problems.add(t.id() + ": linguagem sem destaque '" + fence.group(1) + "'");
+                }
+                long lines = fence.group(2).lines().count();
+                if (lines > 15) problems.add(t.id() + ": bloco de código com " + lines + " linhas (máx. 15)");
+            }
+            if (blocks == 0) problems.add(t.id() + ": sem exemplo em bloco de código");
+            int prose = FENCE.matcher(text).replaceAll("").strip().length();
+            if (prose < 900 || prose > 1800) problems.add(t.id() + ": texto com " + prose + " caracteres (900 a 1800)");
+            long bold = BOLD.matcher(text).results().count();
+            if (bold > 6) problems.add(t.id() + ": " + bold + " trechos em negrito (máx. 6)");
+        }
+        assertThat(problems).as("explicações fora do padrão").isEmpty();
+    }
+
+    @Test
+    void kitTermsArePlainTextBecauseTheyRenderAsCodeAndAreCopied() {
+        // O termo do kit já aparece como código e vai inteiro para o botão Copiar: crase de markdown
+        // apareceria crua na tela e iria junto para a área de transferência.
+        assertThat(curriculum.topics()).allSatisfy(t -> assertThat(t.kit())
+                .allSatisfy(k -> assertThat(k.term()).as("kit de %s", t.id()).doesNotContain("`")));
+    }
+
     @Test
     void everyTopicHasAtLeastOneVideo() {
         assertThat(curriculum.topics()).allSatisfy(t ->

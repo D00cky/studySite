@@ -54,7 +54,7 @@ export function Kit({ items, compact = false, langOf = noFallback }: { items: Ki
   )
 }
 
-/** Camada 2: aprofundamento para depois — mapeado, não escondido. */
+/** Camada 2: aprofundamento para depois — mapeado, não escondido. Fica dentro de "Para ir além" (h2). */
 export function DeepDive({
   points,
   resources,
@@ -68,36 +68,34 @@ export function DeepDive({
   if (points.length === 0) return null
   const byId = new Map(resources.map((r) => [r.id, r]))
   return (
-    <details className="deep-dive">
-      <summary>{t('common.deepDive.summary', { count: points.length })}</summary>
-      <div className="details-body">
-        <p className="hint">{t('common.deepDive.intro')}</p>
-        <ul className="list-plain">
-          {points.map((p, i) => {
-            const r = p.resource ? byId.get(p.resource) : undefined
-            return (
-              <li key={p.title}>
-                <strong lang={langOf(`deepDive[${i}].title`)}>{p.title}</strong>
+    <section className="deep-dive" aria-labelledby="deep-dive-title">
+      <h3 id="deep-dive-title">{t('common.deepDive.title')}</h3>
+      <p className="hint">{t('common.deepDive.intro')}</p>
+      <ul className="list-plain">
+        {points.map((p, i) => {
+          const r = p.resource ? byId.get(p.resource) : undefined
+          return (
+            <li key={p.title}>
+              <strong lang={langOf(`deepDive[${i}].title`)}><InlineMarkdown text={p.title} /></strong>
+              <div className="small">
+                <span className="muted">{t('common.deepDive.when')}</span>
+                <span lang={langOf(`deepDive[${i}].why`)}>
+                  <InlineMarkdown text={p.why} />
+                </span>
+              </div>
+              {r && (
                 <div className="small">
-                  <span className="muted">{t('common.deepDive.when')}</span>
-                  <span lang={langOf(`deepDive[${i}].why`)}>
-                    <InlineMarkdown text={p.why} />
-                  </span>
+                  <a href={r.url} target="_blank" rel="noopener noreferrer">
+                    {r.title}
+                    <span className="visually-hidden"> {t('common.newTab')}</span>
+                  </a>{' '}
+                  <span className="muted">— {r.author}</span>
                 </div>
-                {r && (
-                  <div className="small">
-                    <a href={r.url} target="_blank" rel="noopener noreferrer">
-                      {r.title}
-                      <span className="visually-hidden"> {t('common.newTab')}</span>
-                    </a>{' '}
-                    <span className="muted">— {r.author}</span>
-                  </div>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      </div>
-    </details>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }

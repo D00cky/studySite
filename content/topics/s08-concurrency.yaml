@@ -9,17 +9,35 @@
   prerequisites: [processes-syscalls, virtual-memory]
   related: [race-conditions-synchronization, bounded-queues, low-level-concurrency]
   explanation: |
-    Uma **thread** é um fluxo de execução dentro de um processo. Todas as threads de um processo compartilham o **mesmo espaço de endereçamento**: código, variáveis globais, heap e descritores de arquivo. Cada thread tem só o que é necessário para executar de forma independente:
+    Uma **thread** é um fluxo de execução dentro de um processo. Todas as threads compartilham o mesmo espaço de endereçamento (código, variáveis globais, heap e descritores de arquivo), e cada uma tem só o mínimo para executar sozinha: sua **stack**, seus registradores (incluindo o contador de programa), seu id, sua máscara de sinais e seu `errno`.
 
-    - sua própria **stack** (variáveis locais e chamadas de função);
-    - seus registradores, incluindo o contador de programa;
-    - um id de thread, máscara de sinais e `errno` próprio.
+    ```c
+    #include <pthread.h>
+    #include <stdio.h>
+    int global = 0;                                  /* uma cópia para o processo todo */
+    void *f(void *arg) {
+        int local = *(int *)arg;                     /* na stack desta thread */
+        printf("thread %d: &local=%p &global=%p\n", local, (void *)&local, (void *)&global);
+        return NULL;
+    }
+    int main(void) {
+        pthread_t t[2]; int ids[2] = {1, 2};         /* um endereço por thread */
+        for (int i = 0; i < 2; i++) pthread_create(&t[i], NULL, f, &ids[i]);
+        for (int i = 0; i < 2; i++) pthread_join(t[i], NULL);
+    }
+    ```
 
-    No Linux, threads e processos são criados pela mesma syscall, `clone`; a diferença está nas flags que dizem o que compartilhar. Cada thread é agendada pelo kernel de forma independente e pode rodar em núcleos diferentes ao mesmo tempo (**paralelismo**) ou ser intercalada num único núcleo (**concorrência**). Você não controla a ordem.
+    ```bash
+    $ gcc -pthread threads.c -o threads && ./threads
+    thread 1: &local=0x7f47687fee44 &global=0x558cea3bd034
+    thread 2: &local=0x7f4767ffde44 &global=0x558cea3bd034
+    ```
 
-    Com pthreads: `pthread_create(&t, NULL, funcao, arg)` inicia `funcao(arg)` numa nova thread; `pthread_join(t, &ret)` espera ela terminar. Cuidado com o argumento: passar o endereço de uma variável local do laço que cria as threads faz todas lerem o mesmo endereço, que muda enquanto elas começam.
+    As duas threads imprimiram o mesmo endereço para `global` e endereços diferentes para `local`. As duas stacks ficaram a `0x801000` bytes uma da outra: 8 MiB, o tamanho padrão da stack de thread (que a glibc tira do `ulimit -s`), mais uma página de guarda de 4 KiB. Uma escrita em `global` ou num objeto do heap é vista pela outra thread; uma variável local, não, a menos que alguém passe o endereço dela.
 
-    Comparação útil: criar processos dá isolamento (um crash não derruba os outros) ao custo de comunicação explícita; threads comunicam-se por memória compartilhada, o que é rápido mas exige sincronização. Em Java, `new Thread(...)` e os pools de `ExecutorService` usam threads do sistema por baixo.
+    É aí que mora a armadilha clássica. Se o laço passasse `&i` em vez de `&ids[i]`, as duas threads leriam o mesmo endereço, que continua mudando enquanto elas começam, e poderiam ver o mesmo valor. Por isso o exemplo dá um endereço próprio a cada thread.
+
+    No Linux, threads e processos nascem da mesma syscall, `clone`; as flags dizem o que compartilhar. Cada thread é agendada pelo kernel de forma independente, em núcleos diferentes ao mesmo tempo (**paralelismo**) ou intercalada num núcleo só (**concorrência**), numa ordem que você não controla. Comparadas a processos, threads conversam por memória compartilhada, o que é rápido mas exige sincronização, e um crash derruba todas. Em Java, `new Thread(...)` e os pools de `ExecutorService` usam threads do sistema por baixo.
   misconceptions:
     - claim: Cada thread tem sua própria cópia das variáveis globais e da heap.
       correction: Globais e heap são compartilhadas; só a stack (locais) e os registradores são por thread.
@@ -104,17 +122,38 @@
   related: [deadlocks, bounded-queues, isolation-locks]
   mathThreads: [logic, proofs]
   explanation: |
-    `contador++` parece uma operação, mas a CPU faz três: **ler** o valor para um registrador, **somar** 1 e **escrever** de volta. Se duas threads leem o mesmo valor antes de qualquer uma escrever, um incremento se perde. Isso é uma **race condition**: o resultado depende da intercalação. Em C, um acesso concorrente sem sincronização em que pelo menos um é escrita é uma **data race** — comportamento indefinido, e o compilador pode até reordenar ou eliminar acessos.
+    `contador++` parece uma operação, mas a CPU faz três: lê o valor para um registrador, soma 1 e escreve de volta. Se duas threads leem o mesmo valor antes de qualquer uma escrever, um incremento se perde. Isso é uma **race condition**: o resultado depende da intercalação.
 
-    O trecho que acessa o dado compartilhado é a **seção crítica**. Um **mutex** garante exclusão mútua: só uma thread por vez entre `pthread_mutex_lock` e `pthread_mutex_unlock`. O lock também funciona como barreira de memória: o que uma thread escreveu antes do unlock é visto por quem fizer lock depois.
+    ```c
+    long contador = 0;
+    pthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER;
+    int usar_lock;                              /* main: usar_lock = argc > 1 */
+    void *soma(void *x) {                       /* main cria duas threads com soma */
+        for (int i = 0; i < 1000000; i++) {
+            if (usar_lock) pthread_mutex_lock(&m);
+            contador++;                         /* ler, somar 1, escrever */
+            if (usar_lock) pthread_mutex_unlock(&m);
+        }
+        return x;
+    }
+    ```
 
-    Às vezes a thread precisa **esperar uma condição** (ex.: "a fila tem um item"). Ficar em laço consultando desperdiça CPU. Uma **variável de condição** resolve:
+    ```bash
+    $ gcc -pthread corrida.c -o corrida && ./corrida; ./corrida; ./corrida
+    contador = 1058631
+    contador = 1081725
+    contador = 1214099
+    $ ./corrida lock
+    contador = 2000000
+    ```
 
-    - `pthread_cond_wait(&cv, &m)` libera o mutex e dorme **atomicamente**; ao acordar, readquire o mutex.
-    - Quem muda o estado chama `pthread_cond_signal` (acorda uma) ou `broadcast` (acorda todas), com o mutex em mãos.
-    - Sempre reavalie a condição em **`while`**, não `if`: pode haver *wakeups* espúrios ou outra thread pode ter consumido o item antes.
+    Sem lock, 2 milhões de incrementos viraram pouco mais de 1 milhão, e um número diferente a cada execução. Em C, dois acessos concorrentes sem sincronização em que pelo menos um é escrita formam uma **data race**: comportamento indefinido. Com otimização, o compilador pode manter o valor num registrador e mudar o resultado de novo; não é só uma conta errada, é um programa sem significado definido.
 
-    Raciocinar sobre correção é raciocinar sobre **invariantes**: uma propriedade (ex.: `0 <= count <= cap`) que vale sempre que ninguém está segurando o lock. Cada seção crítica pode quebrá-la temporariamente, mas deve restaurá-la antes do unlock. Ferramentas como ThreadSanitizer e Helgrind detectam data races que os testes raramente pegam.
+    O trecho que toca o dado compartilhado é a **seção crítica**, e o **mutex** garante que só uma thread por vez esteja nela. O lock também funciona como barreira de memória: o que uma thread escreveu antes do unlock é visto por quem fizer lock depois.
+
+    Quando a thread precisa esperar uma condição ("a fila tem um item"), girar consultando desperdiça CPU. Uma **variável de condição** resolve: `pthread_cond_wait(&cv, &m)` libera o mutex e dorme atomicamente e, ao acordar, readquire o mutex; quem muda o estado chama `signal` ou `broadcast`. Reavalie sempre a condição num `while`, não num `if`: há wakeups espúrios, e outra thread pode ter consumido o item antes.
+
+    Raciocinar sobre correção é raciocinar sobre **invariantes**, como `0 <= count <= cap`: valem sempre que ninguém segura o lock, podem ser quebrados dentro da seção crítica e precisam ser restaurados antes do unlock. ThreadSanitizer (`-fsanitize=thread`) encontra data races que os testes raramente pegam.
   misconceptions:
     - claim: Se o teste passou 100 vezes, não há race condition.
       correction: Races dependem da intercalação; podem aparecer só sob carga, em outra máquina ou com outra otimização. Use ferramentas como TSan e raciocine sobre invariantes.
@@ -198,20 +237,37 @@
   related: [isolation-locks, bounded-queues, transactions-basics]
   mathThreads: [graphs]
   explanation: |
-    Um **deadlock** acontece quando um grupo de threads espera, para sempre, por recursos que outras threads do grupo seguram. O exemplo mínimo: a thread A trava `m1` e quer `m2`; a thread B trava `m2` e quer `m1`. Nenhuma avança.
+    Um **deadlock** acontece quando um grupo de threads espera, para sempre, por recursos que outras threads do grupo seguram. O caso mínimo são dois locks adquiridos em ordens opostas.
 
-    São necessárias **quatro condições ao mesmo tempo** (Coffman):
+    ```c
+    /* deadlock.c também tem os includes, m1 e m2 e um main que cria as duas threads */
+    void *a(void *x) {
+        pthread_mutex_lock(&m1); puts("A: tenho m1, quero m2"); sleep(1);
+        pthread_mutex_lock(&m2); puts("A: terminei"); return x;
+    }
+    void *b(void *x) {
+        pthread_mutex_lock(&m2); puts("B: tenho m2, quero m1"); sleep(1);   /* ordem invertida */
+        pthread_mutex_lock(&m1); puts("B: terminei"); return x;
+    }
+    ```
 
-    - **Exclusão mútua**: o recurso só pode ser usado por um de cada vez.
-    - **Segurar e esperar**: quem já tem um recurso espera por outro sem soltá-lo.
-    - **Sem preempção**: ninguém tira o recurso à força.
-    - **Espera circular**: existe um ciclo de threads, cada uma esperando a próxima.
+    ```bash
+    $ timeout 3 ./deadlock; echo "status $?"
+    A: tenho m1, quero m2
+    B: tenho m2, quero m1
+    status 124
+    $ gdb -q -batch -ex run -ex 'thread apply all bt' ./deadlock    # Ctrl+C quando travar
+    #1  0x00007ffff7c9b984 in pthread_mutex_lock () from /usr/lib/libc.so.6
+    #2  0x0000555555555224 in b (x=0x0) at deadlock.c:11
+    #1  0x00007ffff7c9b984 in pthread_mutex_lock () from /usr/lib/libc.so.6
+    #2  0x00005555555551cc in a (x=0x0) at deadlock.c:7
+    ```
 
-    Modele como um **grafo de espera**: um vértice por thread e uma aresta T1 → T2 quando T1 espera um lock que T2 segura. Há deadlock exatamente quando o grafo tem um **ciclo**. Prevenir é quebrar uma das condições; a técnica mais prática é quebrar a espera circular com uma **ordem global de locks** (ex.: sempre travar a tarefa de menor id primeiro). Se todos adquirem em ordem crescente, uma aresta só vai de quem segura um lock menor para quem segura um maior, e nenhum ciclo pode se formar.
+    Cada thread pegou seu primeiro lock, dormiu e pediu o segundo, que a outra segurava. O processo ficou parado, sem erro, sem log e com 0% de CPU (as threads dormem esperando o lock), até o `timeout` matá-lo com status 124. O trecho do backtrace é o diagnóstico: as duas threads presas no segundo `pthread_mutex_lock`, uma em `a` e outra em `b`. Num serviço em produção, o equivalente é tirar um dump das threads (`gdb -p <pid>` em C, `jstack` em Java).
 
-    Outras saídas: `pthread_mutex_trylock` com recuo (quebra "segurar e esperar", mas pode gerar *livelock*), timeouts, ou reduzir o código executado com lock. Bancos de dados detectam o ciclo e abortam uma das transações — por isso aplicações devem estar prontas para repetir uma transação.
+    São necessárias quatro condições ao mesmo tempo (Coffman): exclusão mútua, segurar e esperar, sem preempção e **espera circular**. Modele com um **grafo de espera**, com uma aresta T1 → T2 quando T1 espera um lock que T2 segura. Há deadlock exatamente quando o grafo tem ciclo; aqui, A → B → A.
 
-    Diagnóstico: o processo fica parado com ~0% de CPU. `gdb -p <pid>` com `thread apply all bt` mostra cada thread presa em `pthread_mutex_lock` (ou `__lll_lock_wait`); Helgrind avisa sobre ordens de lock inconsistentes **mesmo quando o deadlock não aconteceu** naquela execução.
+    Prevenir é quebrar uma das condições, e a técnica mais prática é uma **ordem global de locks**. Se `b` também travasse `m1` antes de `m2`, nenhum ciclo poderia se formar, porque toda aresta iria de quem segura um lock menor para quem quer um maior. Outras saídas: `pthread_mutex_trylock` com recuo (que pode virar *livelock*), timeouts, ou menos código executado com lock. Bancos de dados detectam o ciclo e abortam uma das transações, por isso a aplicação precisa saber repetir uma transação.
   misconceptions:
     - claim: Deadlock sempre aparece nos testes se existir.
       correction: Depende de uma intercalação específica; pode ocorrer uma vez em milhões de execuções. Ferramentas de ordem de lock acham o risco sem precisar travar.
@@ -290,18 +346,30 @@
   related: [deadlocks, queues-delivery-semantics, profiling-benchmarks]
   mathThreads: [probability]
   explanation: |
-    No padrão **produtor-consumidor**, threads produtoras colocam tarefas numa fila e threads consumidoras (workers) as retiram e processam. A fila desacopla a velocidade de quem produz da de quem consome.
+    No padrão **produtor-consumidor**, produtores põem tarefas numa fila e workers as retiram e processam; a fila desacopla quem produz de quem consome. Numa **fila limitada**, de capacidade fixa, o produtor bloqueia quando ela enche. Esse bloqueio é o **backpressure**: a velocidade de quem consome passa a ditar a de quem produz.
 
-    Uma **fila limitada** (bounded) tem capacidade fixa — tipicamente um buffer circular com `head`, `tail` e `count`. O limite é o mecanismo de **backpressure**: quando a fila enche, o produtor **bloqueia** em vez de acumular trabalho até esgotar a memória. Uma fila ilimitada sob carga contínua só adia o problema.
+    ```python
+    import queue, threading, time
+    q, t0 = queue.Queue(maxsize=2), time.monotonic()
+    def worker():                                    # processa 1 item a cada 0,1 s
+        while q.get() is not None: time.sleep(0.1)   # None é a poison pill
+    threading.Thread(target=worker).start()
+    for i in range(5):
+        q.put(i)                                     # bloqueia enquanto a fila está cheia
+        print(f"put {i} em {time.monotonic() - t0:.1f}s")
+    q.put(None)
+    # put 0 em 0.0s
+    # put 1 em 0.0s
+    # put 2 em 0.0s
+    # put 3 em 0.1s
+    # put 4 em 0.2s
+    ```
 
-    A implementação clássica usa um mutex e duas variáveis de condição:
+    Os três primeiros `put` saíram na hora: o worker pegou o 0, e os itens 1 e 2 encheram a fila de capacidade 2. Daí em diante, cada `put` esperou o worker liberar uma vaga, e o produtor passou a andar no ritmo do consumidor, um item a cada 0,1 s. Com uma fila ilimitada, o produtor terminaria na hora e a fila cresceria enquanto houvesse memória; sob carga contínua, isso só adia o problema.
 
-    - `put`: trava; `while (count == cap) wait(&nao_cheia)`; insere; `signal(&nao_vazia)`; destrava.
-    - `get`: trava; `while (count == 0) wait(&nao_vazia)`; remove; `signal(&nao_cheia)`; destrava.
+    A `queue.Queue` do Python usa o mecanismo clássico: um mutex e duas variáveis de condição, `not_empty` e `not_full`. Em C, sobre um buffer circular com `head`, `tail` e `count`, o `put` trava, faz `while (count == cap) wait(&nao_cheia)`, insere, sinaliza `nao_vazia` e destrava; o `get` é o espelho. Duas variáveis separadas evitam que um produtor acorde outro produtor, e o processamento acontece fora do lock.
 
-    Duas variáveis separadas evitam acordar a thread errada (um produtor acordando outro produtor). O processamento da tarefa acontece **fora** do lock; só a manipulação da fila fica na seção crítica.
-
-    **Desligamento**: os workers precisam saber quando parar. Duas abordagens comuns: enviar uma *poison pill* por worker, ou um flag `fechada` verificado no `while` com `broadcast` ao fechar. **Throughput** (tarefas por segundo) cresce com mais workers enquanto houver núcleos livres ou espera de I/O para sobrepor; depois, a disputa pelo lock e a troca de contexto fazem a curva achatar ou cair. A Lei de Little (itens na fila = taxa de chegada × tempo de espera) ajuda a raciocinar sobre o tamanho da fila.
+    Para desligar, os workers precisam de um sinal de parada: uma *poison pill* por worker (o `None` do exemplo) ou um flag `fechada` verificado no `while`, com `broadcast` ao fechar. O throughput cresce com mais workers enquanto houver núcleos livres ou I/O para sobrepor; depois, a disputa pelo lock e as trocas de contexto achatam a curva. A Lei de Little (itens na fila = taxa de chegada × tempo médio de espera) ajuda a dimensionar a fila.
   misconceptions:
     - claim: Uma fila sem limite é mais segura porque nunca bloqueia o produtor.
       correction: Sob carga maior que a capacidade de consumo, ela cresce até esgotar a memória; o limite transforma sobrecarga em backpressure visível.

@@ -12,14 +12,27 @@
   prerequisites: [http-protocol, relational-modeling-constraints]
   related: [tls-concepts, authorization, secrets-threat-modeling]
   explanation: |
-    **Autenticação** responde "quem é você?". Com senhas, o servidor nunca deve guardar a senha, nem cifrada: guarda um **hash lento com salt**. O salt (aleatório, por usuário, guardado junto do hash) faz duas pessoas com a mesma senha terem hashes diferentes e inviabiliza tabelas pré-computadas. A lentidão importa porque, após um vazamento, o atacante testa bilhões de senhas candidatas offline: SHA-256 é rápido de propósito (milhões por segundo numa GPU); **Argon2id**, **scrypt** e **bcrypt** são caros de propósito e têm um *work factor* ajustável. O formato armazenado (`$2b$12$...`, `$argon2id$v=19$m=...`) já carrega algoritmo, custo e salt.
+    Autenticar com senha exige conferir a senha sem guardá-la. O servidor guarda um **hash lento com salt**: o salt (aleatório, por usuário, guardado junto do hash) faz senhas iguais virarem hashes diferentes, e a lentidão define quanto custa, depois de um vazamento, testar bilhões de candidatas offline.
 
-    HTTP não tem estado, então depois do login o servidor precisa reconhecer o usuário nas próximas requisições. Numa **sessão** clássica, o servidor gera um ID aleatório e imprevisível (≥128 bits de um CSPRNG), guarda no banco "sessão X pertence ao usuário 7, expira em T" e envia o ID num cookie. Quem tem o ID *é* o usuário, por isso os atributos do cookie importam:
-    - `HttpOnly`: JavaScript da página não lê o cookie, o que limita o roubo via XSS.
-    - `Secure`: só é enviado por HTTPS.
-    - `SameSite=Lax` ou `Strict`: não é enviado em requisições disparadas por outros sites, o que reduz CSRF.
+    ```python
+    import hashlib, os
+    senha = b"correto-cavalo"
+    print(hashlib.sha256(senha).hexdigest()[:16])     # sem salt: o mesmo valor em todo lugar
+    for _ in range(2):
+        salt = os.urandom(16)                         # um salt novo por usuário
+        print(salt.hex()[:8], hashlib.scrypt(senha, salt=salt, n=2**14, r=8, p=1).hex()[:16])
+    # 8e1feb8e4082d7db
+    # f92c9c14 9e7fd3d9cfdef218
+    # ac949d52 730e63f8991340df
+    # vazão medida na mesma máquina, um núcleo:
+    # sha256: 2,119,985 hashes/s      scrypt (n=2**14): 28 hashes/s
+    ```
 
-    Além disso: **gere um novo ID de sessão no login** (evita *session fixation*), invalide a sessão no servidor no logout (apagar o cookie não basta), use expiração por inatividade e absoluta, e devolva a mesma mensagem para "usuário não existe" e "senha errada". Tokens assinados (JWT) são uma alternativa sem estado no servidor, mas trocam revogação fácil por complexidade — para um app web com servidor próprio, sessão em cookie costuma ser a escolha mais simples de acertar.
+    A mesma senha virou dois valores diferentes. E onde o SHA-256 permite 2 milhões de tentativas por segundo, o scrypt permite 28: cada hash custa dezenas de milissegundos de propósito. **Argon2id**, scrypt e bcrypt são lentos por projeto e têm um work factor ajustável; o formato armazenado (`$2b$12$...`, `$argon2id$v=19$m=...`) já carrega algoritmo, custo e salt.
+
+    HTTP não tem estado, então depois do login o servidor precisa reconhecer o usuário. Numa **sessão**, ele gera um ID aleatório de pelo menos 128 bits, guarda "sessão X é do usuário 7, expira em T" e envia o ID num cookie. Quem tem o ID é o usuário, por isso os atributos do cookie importam: `HttpOnly` (o JavaScript da página não lê o cookie, o que limita roubo via XSS), `Secure` (só vai por HTTPS) e `SameSite=Lax` ou `Strict` (não vai em requisições disparadas por outros sites, o que reduz CSRF).
+
+    Três armadilhas comuns: não gerar um ID novo no login (session fixation), "deslogar" apagando só o cookie sem invalidar a sessão no servidor e responder diferente para "usuário não existe" e "senha errada". Tokens assinados (JWT) evitam estado no servidor, mas trocam revogação fácil por complexidade; para um app web com servidor próprio, sessão em cookie costuma ser a escolha mais simples de acertar.
   misconceptions:
     - claim: SHA-256 com salt é suficiente para guardar senhas.
       correction: Salt impede tabelas pré-computadas, mas SHA-256 é rápido demais; um atacante com GPU testa bilhões de candidatas. Use Argon2id, scrypt ou bcrypt com custo calibrado.
@@ -69,7 +82,7 @@
   evidencePrompts:
     - Tabela de medições e o cálculo do tempo de ataque offline.
     - Sessão do curl anotada (login, acesso, logout, reuso rejeitado) e consulta à tabela sessions.
-  firstAction: Gere o hash bcrypt de uma senha de teste duas vezes (com `htpasswd -nbB teste senha` ou uma linha de Python) e compare as saídas.
+  firstAction: "Rode duas vezes `python3 -c \"import hashlib, os; print(hashlib.scrypt(b'teste', salt=os.urandom(16), n=2**14, r=8, p=1).hex()[:16])\"` e compare as saídas."
   kit:
     - term: "BCryptPasswordEncoder / Argon2PasswordEncoder"
       use: "Guardar senha como hash lento com salt e conferir com matches(), nunca com SHA-256 puro."
@@ -107,17 +120,31 @@
   related: [backend-testing-java, interfaces-testing, filesystem-permissions]
   mathThreads: [logic, sets]
   explanation: |
-    **Autorização** responde "você pode fazer *isto* com *este* recurso?". Autenticar diz quem é; autorizar decide, a cada requisição, se aquela identidade tem direito àquela ação sobre aquele objeto. As duas falham de jeitos diferentes: um sistema com login perfeito ainda pode deixar qualquer usuário logado ler qualquer tarefa.
+    Autenticar diz quem é; autorizar decide, a cada requisição, se aquela identidade pode fazer aquela ação sobre aquele objeto. As duas falham de jeitos diferentes: um sistema com login perfeito ainda pode deixar qualquer usuário logado ler qualquer tarefa, bastando trocar o número na URL.
 
-    A falha mais comum é **IDOR** (Insecure Direct Object Reference): a rota `GET /tasks/42` busca `SELECT * FROM tasks WHERE id = 42` e devolve, sem perguntar de quem é a tarefa 42. Basta trocar o número na URL. A correção é amarrar a consulta ao usuário da sessão — `WHERE id = $1 AND owner_id = $2` — ou checar a posse antes de agir. Esconder o botão no frontend ou usar UUIDs no lugar de inteiros não corrige: o servidor é o único lugar onde a regra é aplicada de verdade.
+    ```sql
+    -- usuário 7 está logado e pede GET /tasks/42 (a tarefa 42 é do usuário 9)
+    SELECT id, owner_id, title FROM tasks WHERE id = 42;
+     id | owner_id |      title
+    ----+----------+-----------------
+     42 |        9 | consulta médica
+    (1 row)
+    -- a mesma rota, com a consulta amarrada ao usuário da sessão
+    SELECT id, owner_id, title FROM tasks WHERE id = 42 AND owner_id = 7;
+     id | owner_id | title
+    ----+----------+-------
+    (0 rows)
+    ```
+
+    A primeira consulta é um **IDOR** (Insecure Direct Object Reference): a rota confia no id que veio do cliente. A correção não está no frontend nem em trocar inteiros por UUIDs, que só tornam o id mais difícil de adivinhar; está em o servidor incluir o dono na consulta, ou checar a posse antes de agir. Zero linhas vira 404, o que ainda evita confirmar que a tarefa 42 existe.
 
     Princípios que evitam a maioria dos erros:
-    - **Negar por padrão**: uma rota nova sem regra explícita deve responder 403/404, não 200.
-    - **Verificar em toda requisição e em toda ação**: ler, editar, apagar e listar são verificações separadas; a listagem também precisa filtrar.
-    - **Centralizar**: uma função `canAccess(user, action, task)` ou a camada de repositório que sempre inclui o dono evita esquecer a checagem numa rota.
+    - **Negar por padrão**: uma rota nova sem regra explícita responde 403 ou 404, nunca 200.
+    - Verificar em toda ação: ler, editar, apagar e listar são checagens separadas, e a listagem também filtra.
+    - Centralizar a regra, numa função `canAccess(user, action, task)` ou num repositório que sempre recebe o dono, para que uma rota nova não a esqueça.
     - **Least privilege**: o usuário do banco que o app usa não precisa ser superuser.
 
-    Modelos como **RBAC** (papéis: admin, membro) e verificações por posse/atributo se combinam. E autorização é testável: para cada rota, um teste com o dono (200), outro usuário (403 ou 404) e sem sessão (401).
+    Papéis (**RBAC**: admin, membro) e regras de posse se combinam. E autorização é testável: para cada rota, um teste com o dono (200), outro com um usuário diferente (403 ou 404) e outro sem sessão (401). É o teste negativo que pega a falha, porque o caminho feliz funciona igual com ou sem o filtro.
   misconceptions:
     - claim: Se o botão não aparece na interface, o usuário não consegue executar a ação.
       correction: Qualquer um pode montar a requisição com curl ou DevTools. A verificação precisa estar no servidor.
@@ -203,13 +230,24 @@
   related: [authorization, javascript-browser, jdbc-postgresql, tokenizing-parsing]
   mathThreads: [logic]
   explanation: |
-    Toda **injeção** tem a mesma raiz: o programa monta um texto que outro interpretador vai *parsear* (SQL, HTML, shell) concatenando dados vindos do usuário. Se o dado contém caracteres com significado na linguagem de destino (`'`, `<`, `;`), ele deixa de ser dado e vira código. Com `"SELECT * FROM tasks WHERE title = '" + q + "'"`, a entrada `' OR '1'='1` muda a estrutura da consulta.
+    Toda injeção tem a mesma raiz: o programa monta um texto que outro interpretador vai parsear (SQL, HTML, shell) concatenando dados do usuário. Se o dado contém caracteres com significado na linguagem de destino (`'`, `<`, `;`), ele deixa de ser dado e vira código:
 
-    A defesa contra **SQL injection** não é "limpar" a string, é não misturar: **consultas parametrizadas** (`PreparedStatement` com `?` no JDBC, `$1` no PostgreSQL) enviam o texto da consulta e os valores separadamente. O banco faz o parse antes de ver os valores, então nenhum valor consegue alterar a estrutura. Partes que não podem ser parâmetro (nome de coluna em `ORDER BY`) são escolhidas de uma allowlist.
+    ```python
+    # SQLite em memória, tabela tasks com duas linhas (dados sintéticos)
+    q = "x' OR '1'='1"     # o que o usuário digitou na busca
+    db.execute(f"SELECT owner, title FROM tasks WHERE title = '{q}'").fetchall()
+    # [('ana', 'pagar boleto'), ('bia', 'exame médico')]   <- a busca devolveu tudo
+    db.execute("SELECT owner, title FROM tasks WHERE title = ?", (q,)).fetchall()
+    # []                                                    <- nenhum título é igual a esse texto
+    html.escape('<img src=x onerror=alert(1)>')
+    # &lt;img src=x onerror=alert(1)&gt;
+    ```
 
-    **XSS** é injeção em HTML: um título de tarefa `<img src=x onerror=alert(1)>` exibido sem tratamento vira script rodando na página de outro usuário, com a sessão dele. A defesa é **output encoding conforme o contexto**: em texto HTML, `<` vira `&lt;`; em atributo, em JavaScript ou em URL as regras são diferentes. Templates modernos (Thymeleaf, React, Vue) escapam por padrão; o perigo está nas saídas de emergência (`innerHTML`, `th:utext`, `dangerouslySetInnerHTML`, `v-html`). Uma **Content Security Policy** é uma segunda camada.
+    Na primeira chamada, o apóstrofo fechou a string e `OR '1'='1'` virou parte da condição. A defesa contra **SQL injection** não é "limpar" a string, é não misturar: na **consulta parametrizada** (`?` no JDBC e no SQLite, `$1` no PostgreSQL), o texto da consulta e os valores viajam separados, e nenhum valor consegue alterar a estrutura. O que não pode ser parâmetro, como o nome da coluna num `ORDER BY`, vem de uma allowlist.
 
-    **Validação de entrada** na fronteira (tipo, tamanho, formato, allowlist) rejeita lixo cedo e reduz a superfície, mas não substitui as duas defesas acima: um apóstrofo é válido num nome ("O'Brien"). Valide na entrada, parametrize na consulta, escape na saída.
+    **XSS** é a mesma falha em HTML: um título de tarefa `<img src=x onerror=alert(1)>` exibido sem tratamento vira script rodando na página de outro usuário, com a sessão dele. A defesa é **output encoding conforme o contexto**: em texto HTML, `<` vira `&lt;`, como no exemplo; em atributo, JavaScript ou URL as regras mudam. React, Vue e Thymeleaf escapam por padrão, e o perigo mora nas saídas de emergência (`innerHTML`, `dangerouslySetInnerHTML`, `v-html`, `th:utext`). Uma Content Security Policy é a segunda camada.
+
+    Validar a entrada na fronteira (tipo, tamanho, formato, allowlist) rejeita lixo cedo, mas não substitui essas duas defesas: um apóstrofo é válido num sobrenome como "O'Brien". Valide na entrada, parametrize na consulta, escape na saída.
   misconceptions:
     - claim: Escapar aspas manualmente na string protege contra SQL injection.
       correction: Escaping manual depende de codificação, contexto e de nunca esquecer um caso. Consultas parametrizadas eliminam a classe de erro porque dados nunca são parseados como SQL.
@@ -295,15 +333,31 @@
   prerequisites: [authorization, filesystem-permissions]
   related: [git-fundamentals, containers-deployment, authentication-sessions]
   explanation: |
-    Um **segredo** é qualquer valor que dá acesso: senha do banco, chave de API, chave de assinatura de sessão. Colocá-lo no código tem dois problemas. Primeiro, **o Git não esquece**: um `git rm` cria um commit novo, mas o segredo continua em todo clone e no histórico; a única resposta segura a um vazamento é **revogar e rotacionar**, e só depois limpar o histórico. Segundo, o código vai para lugares (forks, CI, notebooks) que o segredo não deveria ir.
+    Um segredo é qualquer valor que dá acesso: senha do banco, chave de API, chave que assina sessões. Colocá-lo no repositório tem uma consequência que o `git rm` não desfaz, porque o Git guarda cada versão de cada arquivo:
 
-    A prática mínima: o código lê segredos do **ambiente** (variáveis de ambiente, arquivo `.env` local listado no `.gitignore`, Docker secrets ou um cofre como Vault em produção); o repositório tem só um `.env.example` sem valores; arquivos com segredos têm permissão restrita (`chmod 600`); e um scanner (gitleaks) roda num hook de pre-commit e no CI. Segredos também vazam por logs, mensagens de erro, variáveis impressas em stack traces e imagens de container — vale procurar lá também.
+    ```bash
+    $ git rm -q .env && echo ".env" > .gitignore && git add .gitignore && git commit -qm "Remove .env do repositório"
+    $ ls -a
+    .
+    ..
+    .git
+    .gitignore
+    $ git log -p --all -S 'DB_PASSWORD' --format='%h %s' | grep -E '^[0-9a-f]{7} |PASSWORD'
+    366bb73 Remove .env do repositório
+    -DB_PASSWORD=lab-Tr0que-me-42
+    e0feaaa Configura banco
+    +DB_PASSWORD=lab-Tr0que-me-42
+    ```
 
-    **Threat modeling** é pensar como atacante de forma sistemática, antes do incidente. Um roteiro de quatro perguntas funciona bem:
-    - **O que estamos construindo?** Um diagrama de fluxo de dados: atores, processos, armazenamentos e as **fronteiras de confiança** (navegador ↔ API, API ↔ banco, worker ↔ fila).
-    - **O que pode dar errado?** Para cada elemento e cada fronteira, percorra **STRIDE**: *Spoofing* (autenticidade), *Tampering* (integridade), *Repudiation* (não repúdio), *Information disclosure* (confidencialidade), *Denial of service* (disponibilidade), *Elevation of privilege* (autorização).
-    - **O que vamos fazer?** Mitigar, aceitar, transferir ou eliminar — com dono e prazo.
-    - **Fizemos um bom trabalho?** Revisar quando o sistema mudar.
+    O arquivo sumiu da árvore, mas a senha continua no commit `e0feaaa`, em todo clone e em todo fork. Por isso a resposta a um vazamento é **revogar e rotacionar** primeiro (a senha velha deixa de abrir a porta) e só depois, se quiser, reescrever o histórico.
+
+    A prática mínima: o código lê segredos do ambiente (variáveis de ambiente, um `.env` local listado no `.gitignore`, Docker secrets ou um cofre como Vault em produção); o repositório tem só um `.env.example` sem valores; arquivos com segredos têm `chmod 600`; e um scanner como gitleaks roda no pre-commit e no CI. Segredos também vazam por logs, mensagens de erro, stack traces e camadas de imagens de container.
+
+    **Threat modeling** é pensar como atacante de forma sistemática, antes do incidente, com quatro perguntas:
+    1. O que estamos construindo? Um diagrama de fluxo de dados com atores, processos, armazenamentos e as **fronteiras de confiança** (navegador ↔ API, API ↔ banco, worker ↔ fila).
+    2. O que pode dar errado? Para cada elemento e fronteira, percorra **STRIDE**: Spoofing (autenticidade), Tampering (integridade), Repudiation (não repúdio), Information disclosure (confidencialidade), Denial of service (disponibilidade) e Elevation of privilege (autorização).
+    3. O que vamos fazer? Mitigar, aceitar, transferir ou eliminar, com dono e prazo.
+    4. Fizemos um bom trabalho? Revise quando o sistema mudar.
   misconceptions:
     - claim: Se eu apagar o arquivo com a senha e fizer commit, o vazamento está resolvido.
       correction: O segredo continua no histórico e em todos os clones. É preciso revogar e rotacionar o segredo; reescrever o histórico vem depois e não basta sozinho.

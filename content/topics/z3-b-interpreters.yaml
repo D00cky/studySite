@@ -11,19 +11,40 @@
   related: [compilation-pipeline, input-validation, stacks-queues]
   mathThreads: [logic, sets, proofs]
   explanation: |
-    O **scanner** (lexer) percorre os caracteres e agrupa **lexemas** em **tokens**: `NUMBER(12)`, `PLUS`, `IDENTIFIER(total)`, `LEFT_PAREN`. Ele descarta espaços e comentários e guarda a **posição** (linha, coluna) de cada token — é daí que vêm as mensagens "erro na linha 3". Alguns tokens exigem olhar um caractere adiante (*lookahead*): `=` versus `==`, `1` versus `1.5`.
+    Ler código acontece em duas etapas. O **scanner** (lexer) percorre os caracteres e agrupa lexemas em tokens, guardando a posição de cada um; o **parser** consome os tokens e monta uma **AST** (árvore sintática abstrata) seguindo uma gramática. O Python expõe as duas etapas, o que permite observá-las numa linguagem de verdade:
 
-    Uma **gramática** descreve quais sequências de tokens são válidas, com regras como:
+    ```bash
+    $ printf '12 + (3 * 4)\n' > expr.py && python3 -m tokenize expr.py | grep -v -E 'ENCODING|NEWLINE|ENDMARKER'
+    1,0-1,2:            NUMBER         '12'
+    1,3-1,4:            OP             '+'
+    1,5-1,6:            OP             '('
+    1,6-1,7:            NUMBER         '3'
+    1,8-1,9:            OP             '*'
+    1,10-1,11:          NUMBER         '4'
+    1,11-1,12:          OP             ')'
+    $ python3 -c "import ast; print(ast.dump(ast.parse('1 - 2 - 3', mode='eval').body))"
+    BinOp(left=BinOp(left=Constant(value=1), op=Sub(), right=Constant(value=2)), op=Sub(), right=Constant(value=3))
+    $ python3 -c 'x = 12 + (3 * 4'
+      File "<string>", line 1
+        x = 12 + (3 * 4
+                 ^
+    SyntaxError: '(' was never closed
+    ```
+
+    Os espaços sumiram e cada token carrega linha e coluna (`1,5-1,6` é o parêntese): é daí que vêm as mensagens de erro com posição. Alguns tokens exigem olhar um caractere adiante (lookahead), como `=` versus `==` ou `1` versus `1.5`.
+
+    A AST mostra que `1 - 2 - 3` virou `(1 - 2) - 3`: associatividade à esquerda. Isso e a precedência ficam codificados na gramática:
     - `expression → term`
     - `term → factor ( ("+" | "-") factor )*`
     - `factor → unary ( ("*" | "/") unary )*`
     - `unary → "-" unary | primary`
     - `primary → NUMBER | "(" expression ")"`
-    A **precedência** fica codificada na estratificação: regras mais baixas "amarram" mais forte. O laço `( ... )*` produz associatividade à esquerda: `1 - 2 - 3` vira `(1 - 2) - 3`.
 
-    Num **parser recursivo descendente**, cada regra vira uma função que consome tokens e devolve um nó da **AST** (árvore sintática abstrata). `term()` chama `factor()`, que chama `unary()`, e assim por diante; a pilha de chamadas espelha a estrutura da árvore. Parênteses funcionam porque `primary()` volta a chamar `expression()`.
+    Regras mais baixas "amarram" mais forte, por isso `*` vence `+`; o laço `( ... )*` acumula à esquerda.
 
-    **Erros** fazem parte do design: o parser deve dizer o que esperava, o que encontrou e onde (`linha 1, coluna 7: esperava ')' depois da expressão`). Para reportar vários erros de uma vez, ele **sincroniza** — descarta tokens até um ponto seguro (ex.: `;`) e continua. Fuzzing com entradas aleatórias revela rapidamente parsers que entram em loop ou estouram a pilha.
+    Num **parser recursivo descendente**, cada regra vira uma função que consome tokens e devolve um nó: `term()` chama `factor()`, que chama `unary()`, e a pilha de chamadas espelha a árvore. Parênteses funcionam porque `primary()` volta a chamar `expression()`.
+
+    Erros fazem parte do design. A mensagem do Python aponta onde o parêntese abriu, não onde o texto acabou, porque cada token guarda sua posição. Um bom parser diz o que esperava, o que encontrou e onde; para reportar vários erros de uma vez, ele sincroniza, descartando tokens até um ponto seguro (como `;`) e continuando. Fuzzing com entradas aleatórias revela rápido parsers que entram em loop ou estouram a pilha.
   misconceptions:
     - claim: O parser trabalha diretamente sobre os caracteres do texto.
       correction: Em geral o scanner primeiro produz tokens; o parser só vê tokens, o que separa responsabilidades e simplifica a gramática.
@@ -103,17 +124,33 @@
   related: [stack-heap-lifetime, javascript-browser]
   mathThreads: [logic, proofs]
   explanation: |
-    Um **tree-walk interpreter** executa a AST diretamente: para avaliar um nó, avalia seus filhos e combina os resultados. É uma travessia **pós-ordem** — em `(1 + 2) * 3`, a soma é avaliada antes da multiplicação porque está mais funda na árvore. A recursão do interpretador espelha a recursão da gramática.
+    Um **tree-walk interpreter** executa a AST diretamente: para avaliar um nó, avalia os filhos e combina os resultados, numa travessia pós-ordem em que a recursão do interpretador espelha a da gramática. Em linguagens dinâmicas, cada valor carrega seu tipo em tempo de execução, e é na hora de combinar que o avaliador descobre se a operação faz sentido:
 
-    Em linguagens dinâmicas, cada valor carrega seu **tipo em tempo de execução**. Em C isso vira uma *tagged union* (`struct Value { enum Type type; union { double number; bool boolean; } as; }`); em Java, `Object` com `instanceof`. Antes de aplicar `-` o avaliador confere se ambos os lados são números; se não, gera um **erro de runtime**. É uma escolha de design: JavaScript converteria (`"3" - 1 === 2`), Python lança `TypeError`.
+    ```python
+    class RuntimeErr(Exception): pass
+    def ev(n):
+        if not isinstance(n, tuple): return n                 # folha: número, bool ou string
+        op, esq, dir, col = n                                 # nó guarda a coluna do operador
+        a, b = ev(esq), ev(dir)                               # pós-ordem: filhos antes do pai
+        if type(a) is not float or type(b) is not float:
+            raise RuntimeErr(f"coluna {col}: '{op}' espera números, recebeu {type(a).__name__} e {type(b).__name__}")
+        return {"+": a + b, "-": a - b, "*": a * b}[op]
+    print(ev(("*", ("+", 1.0, 2.0, 3), 3.0, 8)))              # (1 + 2) * 3
+    try: print(ev(("-", ("+", 1.0, 2.0, 3), "x", 8)))         # (1 + 2) - "x"
+    except RuntimeErr as e: print("erro de runtime,", e)
+    # 9.0
+    # erro de runtime, coluna 8: '-' espera números, recebeu float e str
+    ```
 
-    Decisões semânticas aparecem em cada operador:
+    A soma foi avaliada antes da multiplicação porque está mais funda na árvore, não por alguma regra de precedência no avaliador: a precedência já foi resolvida pelo parser. No segundo caso, a soma rodou normalmente e o erro só apareceu quando o `-` recebeu uma string. O nó guarda a coluna do operador justamente para o erro apontar o lugar certo do código-fonte.
+
+    O que fazer com tipos misturados é decisão de design: JavaScript converte (`"3" - 1` vale `2`), Python lança `TypeError`, e a sua linguagem precisa escolher. O mesmo vale para cada operador:
     - divisão por zero: erro, infinito ou NaN?
     - `==` entre tipos diferentes: falso ou conversão?
     - **truthiness**: o que conta como verdadeiro num `if`?
-    - `and`/`or` com **curto-circuito**: o lado direito só é avaliado se necessário — o que importa se ele tiver efeitos.
+    - `and`/`or` com **curto-circuito**: o lado direito só é avaliado se necessário, o que importa quando ele tem efeitos.
 
-    Um bom erro de runtime precisa saber **onde** aconteceu. Por isso o nó da AST guarda o token do operador (com linha e coluna), e o erro é uma exceção (ou um código de retorno propagado em C) que sobe até o laço principal, que imprime a mensagem e continua o REPL sem morrer. Erros de sintaxe são detectados antes de executar qualquer coisa; erros de runtime só quando aquele caminho roda — por isso um bug pode ficar escondido num `if` raramente executado.
+    Em C, o valor dinâmico vira uma tagged union (`struct Value { enum Type type; union { double number; bool boolean; } as; }`); em Java, `Object` com `instanceof`. O erro de runtime é uma exceção (ou um código de retorno propagado, em C) que sobe até o laço principal, que imprime a mensagem e mantém o REPL vivo. Erros de sintaxe aparecem antes de executar qualquer coisa; erros de runtime só quando aquele caminho roda, por isso um bug pode ficar escondido num `if` raramente executado.
   misconceptions:
     - claim: O interpretador avalia a expressão da esquerda para a direita, como lemos.
       correction: Avalia segundo a forma da árvore; a ordem de avaliação dos operandos é outra decisão de design que precisa ser documentada.
@@ -194,15 +231,31 @@
   related: [javascript-browser, hash-tables, linked-lists]
   mathThreads: [graphs]
   explanation: |
-    Um **ambiente** (*environment*) é um mapa de nomes para valores — uma tabela hash serve. Para ter **blocos**, cada `{ ... }` cria um ambiente novo que aponta para o **ambiente envolvente** (*enclosing*). Procurar uma variável é subir essa cadeia até achar o nome; se chegar ao global sem achar, é erro "variável não definida". Assim surgem naturalmente:
-    - **shadowing**: um `var x` interno esconde o externo enquanto o bloco existe;
-    - **lifetime**: ao sair do bloco, o ambiente interno deixa de ser referenciado.
+    Um ambiente (environment) é um mapa de nomes para valores com um ponteiro para o **ambiente envolvente** (enclosing). Cada bloco cria um ambiente novo; ler uma variável é subir essa cadeia até achar o nome, e chegar ao global sem achar é "variável não definida". Quando a linguagem ganha funções, cada uma guarda o ambiente onde foi definida, e é isso que o JavaScript mostra aqui:
 
-    É útil separar três operações: **declarar** (cria o nome no ambiente atual), **atribuir** (sobe a cadeia e altera onde o nome existe) e **ler**. Confundir declarar com atribuir é a origem de variáveis globais acidentais, como em JavaScript sem `let`.
+    ```javascript
+    const comVar = [], comLet = [];
+    for (var i = 0; i < 3; i++) comVar.push(() => i);   // um único i para o laço inteiro
+    for (let j = 0; j < 3; j++) comLet.push(() => j);   // um ambiente novo por iteração
+    console.log(comVar.map(f => f()), comLet.map(f => f()));
 
-    **Escopo léxico** significa que o significado de um nome depende de onde ele está escrito no código, não de quem chamou a função. Quando funções entram na linguagem, cada função guarda o ambiente em que foi **definida**; ao ser chamada, cria um ambiente novo cujo pai é esse ambiente capturado. Isso é uma **closure**: a função "leva junto" as variáveis de fora. Como o ambiente pode sobreviver à chamada que o criou, ele não pode viver na stack — precisa ir para a heap (é o mesmo motivo de `return &local` ser bug em C).
+    function contador() {
+      let n = 0;                     // vive no ambiente de contador(), não na stack
+      return () => ++n;
+    }
+    const c = contador();
+    console.log(c(), c(), c());
+    // [ 3, 3, 3 ] [ 0, 1, 2 ]
+    // 1 2 3
+    ```
 
-    Um interpretador ingênuo resolve nomes **dinamicamente** a cada acesso, o que permite um bug sutil: se uma variável com o mesmo nome for declarada depois da closure no mesmo bloco, a closure pode passar a enxergar a nova. Crafting Interpreters resolve isso com uma passada de **resolução** estática que calcula, antes de executar, a quantos ambientes de distância cada nome está.
+    As três funções do primeiro laço capturaram o mesmo ambiente, onde existe um único `i`; quando rodam, o laço já terminou e `i` vale 3. Com `let`, cada iteração cria um ambiente novo com seu próprio `j`. Isso é uma **closure**: a função leva junto uma referência ao ambiente em que foi criada, não uma cópia dos valores.
+
+    O `contador` mostra a consequência para a memória. O ambiente com `n` sobrevive à chamada que o criou, porque a função devolvida ainda aponta para ele; por isso ambientes capturados vão para a heap, pelo mesmo motivo que `return &local` é bug em C.
+
+    Isso é **escopo léxico**: o significado de um nome depende de onde ele está escrito, não de quem chamou a função. Na implementação, separe três operações: declarar (cria o nome no ambiente atual), atribuir (sobe a cadeia e altera onde o nome existe) e ler. Confundir declarar com atribuir cria globais acidentais, como em JavaScript sem `let`. Shadowing sai de graça: um `var x` interno esconde o externo enquanto o bloco existe.
+
+    Um interpretador ingênuo resolve nomes a cada acesso, o que abre um bug sutil: se uma variável com o mesmo nome for declarada depois da closure, no mesmo bloco, a closure pode passar a enxergar a nova. Crafting Interpreters resolve isso com uma passada de **resolução** estática que calcula, antes de executar, a quantos ambientes de distância cada nome está.
   misconceptions:
     - claim: Escopo é decidido por quem chama a função.
       correction: Isso é escopo dinâmico; JavaScript, Java e a maioria das linguagens usam escopo léxico, decidido pelo texto do programa.

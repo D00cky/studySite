@@ -43,7 +43,6 @@ details[open] > summary::before { content: "▾ "; }
 details > summary:hover { background: var(--surface-2); border-radius: var(--radius); }
 details[open] > summary { border-bottom: 1px solid var(--border); border-radius: var(--radius) var(--radius) 0 0; }
 details > .details-body { padding: 0.9rem 1rem 0.3rem; }
-.deep-dive > summary { color: var(--accent-2); }
 
 .tag { display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--font); font-size: var(--text-xs); font-weight: 600; line-height: 1.5; padding: 0.1rem 0.55rem; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: transparent; white-space: nowrap; }
 .tag-success { color: var(--success); border-color: var(--status-demonstrated-border); background: var(--success-soft); }

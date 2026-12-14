@@ -4,11 +4,11 @@
   "tabs": {
     "label": "In this lesson",
     "objective": "Objective",
+    "explanation": "Explanation",
     "kit": "Kit",
     "start": "Start",
-    "videos": "Videos",
     "practice": "Practice",
-    "books": "Books"
+    "beyond": "Going further"
   },
   "objective": {
     "title": "Objective",
@@ -46,6 +46,9 @@
     "summary": "How do I know I am done",
     "evidence": "Evidence to bring to review:"
   },
+  "practice": {
+    "title": "Practice and check"
+  },
   "work": {
     "title": "Your work on this topic"
   },
@@ -55,13 +58,23 @@
     "chapter": "Chapter: {section}",
     "recommended": "Recommended"
   },
-  "more": {
+  "beyond": {
     "title": "Going further",
-    "intro": "More videos and library material on this topic — from university courses, books and trusted channels. Use them once the essentials are solid.",
+    "deepDive_one": "{count} deep dive",
+    "deepDive_other": "{count} deep dives",
+    "books_one": "{count} book",
+    "books_other": "{count} books",
+    "videos_one": "{count} video",
+    "videos_other": "{count} videos",
+    "readings_one": "{count} reading",
+    "readings_other": "{count} readings",
+    "courses_one": "{count} course",
+    "courses_other": "{count} courses"
+  },
+  "more": {
     "videos": "More videos ({count})",
     "resources": "Readings and material ({count})"
   },
-  "deeper": "More resources",
   "links": {
     "prerequisites": "Prerequisites",
     "unlocks": "This topic unlocks",
