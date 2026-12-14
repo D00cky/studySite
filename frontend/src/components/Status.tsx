@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { ApiError } from '../api/client'
+import { useLocale, useT } from '../i18n'
+import { errorText } from '../lib/errorText'
 
 interface LoadingProps {
   label?: string
@@ -10,9 +11,10 @@ interface LoadingProps {
 }
 
 /** Esqueleto animado no lugar do conteúdo; o texto fica só para leitores de tela. */
-export function Loading({ label = 'Carregando…', variant = 'lines', count = 3 }: LoadingProps) {
+export function Loading({ label, variant = 'lines', count = 3 }: LoadingProps) {
+  const t = useT()
   return (
-    <div role="status" aria-label={label} className="loading-state">
+    <div role="status" aria-label={label ?? t('common.loading')} className="loading-state">
       {variant === 'cards' ? (
         <div className="skeleton skeleton-grid" aria-hidden="true">
           {Array.from({ length: count }, (_, i) => (
@@ -45,7 +47,7 @@ export function EmptyState({
 }: {
   title: string
   children?: ReactNode
-  action?: { to: string; label: string }
+  action?: { to: string; label: ReactNode }
 }) {
   return (
     <div className="empty-state">
@@ -60,9 +62,15 @@ export function EmptyState({
   )
 }
 
-export function ErrorMessage({ error }: { error: unknown }) {
+/**
+ * Erro em `role="alert"`. `overrides` dá o texto de um status no contexto da tela (ex.: 401 no
+ * login = credenciais erradas, não sessão expirada); vale fora do pt-BR, onde o detail não serve.
+ */
+export function ErrorMessage({ error, overrides }: { error: unknown; overrides?: Partial<Record<number, string>> }) {
+  const t = useT()
+  const { locale } = useLocale()
   if (!error) return null
-  const message = error instanceof ApiError || error instanceof Error ? error.message : 'Algo deu errado.'
+  const message = errorText(error, locale, t, overrides)
   return (
     <p className="error" role="alert">
       {message}

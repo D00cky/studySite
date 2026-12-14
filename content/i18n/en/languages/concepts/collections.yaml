@@ -1,0 +1,63 @@
+# Overlay EN de content/languages/concepts/collections.yaml. Código, comando e saída não se traduzem.
+# Rascunho de agente: draft até revisão humana.
+id: collections
+title: "Collections: arrays, dynamic lists and mutability"
+mechanism: |
+  Almost every sequential collection is built on a **contiguous block of memory**. A *fixed array* is just that block: its size is set at creation and index access is O(1). A *dynamic list* is a block with slack (**capacity** ≥ **size**). When it fills up, the list allocates a larger block (typically 1.5 to 2 times the previous one), copies everything over and frees the old one, which makes `append` amortized O(1).
+
+  Two questions set the languages apart:
+
+  - **what the collection holds**: the values themselves (an `int` array in C, `int[]` in Java, typed arrays in JS) or references to objects (Java lists, JS `Array`, Python `list`);
+  - **what "immutable" means**: the collection does not change size, the slots do not change, or the referenced objects do not change either. It almost always applies only to the first level.
+
+  Experiment: before running, predict at which moments the C example reallocates and what the final contents of each collection are in the other examples.
+compareQuestions:
+  - >-
+    What happens when you write out of bounds in C, in Java, in a JS `Array` and in a `Uint8Array`? Who detects it, and when?
+  - >-
+    What do a Python tuple, a Java `List.of`, a JS `Object.freeze` and a TS `readonly number[]` prevent? At what point (compile time or runtime)?
+  - >-
+    Why does reallocating the dynamic list invalidate pointers to its elements in C, but not references in Java or Python?
+  - >-
+    In which examples do two collections share elements without that being visible in the code?
+languages:
+  c:
+    semantics: >-
+      An array is a contiguous block of elements of the type itself, and the fixed size is part of the type (`int[4]`). There is no bounds checking and no dynamic list
+      in the standard library: you build one by hand with `malloc`/`realloc`, keeping track of size and capacity. `realloc` may move the block to another address.
+    pitfall: >-
+      Keeping a pointer to an element and then doing a `push`: if `realloc` moves the block, the old pointer points to freed memory.
+      Writing `v = realloc(v, n)`, which loses the original block (a leak) when `realloc` fails and returns `NULL`.
+  java:
+    semantics: >-
+      `int[]` and `String[]` are fixed-size objects, with bounds checking at runtime (`ArrayIndexOutOfBoundsException`). Arrays are covariant (a `String[]` is an `Object[]`),
+      and the actual type is checked on every write. `ArrayList` is a dynamic list on top of an internal array of references. There are three degrees of immutability:
+      `List.of` and `List.copyOf` are immutable; `Arrays.asList` has a fixed size and writes through to the array; `Collections.unmodifiableList` is a read-only view
+      of a list that can still change.
+    pitfall: >-
+      Treating `Arrays.asList` as an independent list: `add` throws `UnsupportedOperationException`, and `set` changes the original array.
+      Trusting an immutable list to protect the mutable objects stored in it.
+  javascript:
+    semantics: >-
+      `Array` is a dynamic list (in the specification, an object with numeric keys and a `length`): it grows by itself, allows holes, has a writable `length`
+      and holds values of any type. Typed arrays (`Uint8Array`, `Float64Array`...) are the fixed array: fixed size and element type, values converted on write
+      and out-of-bounds writes ignored. Several classic methods mutate the array itself (`sort`, `reverse`, `splice`); `toSorted`, `toReversed` and `toSpliced` return copies.
+    pitfall: >-
+      `[10, 9, 1].sort()` sorts as text (`[1, 10, 9]`) and mutates the original array. `Object.freeze` is shallow, and `const` freezes nothing.
+  typescript:
+    semantics: >-
+      At runtime, everything is JavaScript's `Array`. The compiler adds tuples (size and type per position) and `readonly T[]`, `ReadonlyArray<T>` and `ReadonlyMap`,
+      which remove the write methods **from the type**, not from the object. By default, `v[i]` has the element type even when out of bounds;
+      the `noUncheckedIndexedAccess` option changes that type to `T | undefined`.
+    pitfall: >-
+      Trusting the type of an index access (`v[10]` is a `number` to the compiler and `undefined` at runtime), or a `readonly` that an assertion (`as number[]`)
+      or another alias gets around.
+  python:
+    semantics: >-
+      `list` is a dynamic array of **references**: it grows with slack, and `append` is amortized O(1). `tuple` is an immutable sequence of references.
+      Immutability is shallow: a tuple does not swap out the objects it holds, but those objects can change. Slicing a `list` (`xs[:]`)
+      creates a new list with the same elements (a shallow copy).
+    pitfall: >-
+      `[[0] * n] * m` creates `m` references to the **same** inner list. `t[1] += [4]` on a tuple mutates the inner list and then raises a `TypeError`.
+      Removing items from a list while iterating over it skips elements.
+review: {status: draft}

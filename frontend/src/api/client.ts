@@ -1,7 +1,9 @@
 /**
  * Cliente HTTP da SPA. Usa cookies da mesma origem (sessão Spring) e envia o token
  * CSRF do cookie XSRF-TOKEN no cabeçalho X-XSRF-TOKEN em requisições que alteram dados.
+ * Toda requisição leva Accept-Language com o idioma da interface.
  */
+import { detectLocale, type Locale } from '../i18n/locales'
 
 export class ApiError extends Error {
   readonly status: number
@@ -31,19 +33,23 @@ async function csrfToken(): Promise<string | null> {
   return readCookie(CSRF_COOKIE) ?? body.token ?? null
 }
 
+// Idioma atual da interface, mantido pelo I18nProvider. Antes dele (ou sem ele), vale a mesma
+// detecção do provider: escolha salva neste navegador, depois navigator.language.
+let requestLocale: Locale | null = null
+
+/** Chamado pelo I18nProvider; null volta à detecção (usado nos testes). */
+export function setRequestLocale(locale: Locale | null) {
+  requestLocale = locale
+}
+
 function url(path: string): string {
   return new URL(path, window.location.origin).toString()
 }
 
-const FALLBACK_MESSAGES: Record<number, string> = {
-  401: 'Sua sessão expirou ou você não entrou. Faça login novamente.',
-  403: 'Você não tem permissão para fazer isso.',
-  404: 'Não encontrado.',
-  429: 'Muitas tentativas. Aguarde alguns minutos.',
-}
-
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  // Sem login o backend não sabe o idioma da pessoa: o Accept-Language faz os erros (Problem
+  // Details) da tela de login e do cadastro virem no idioma da interface.
+  const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': requestLocale ?? detectLocale() }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (method !== 'GET') {
     const token = await csrfToken()
@@ -61,7 +67,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const data = text ? (JSON.parse(text) as unknown) : undefined
   if (!res.ok) {
     const detail = (data as { detail?: string } | undefined)?.detail
-    throw new ApiError(res.status, detail ?? FALLBACK_MESSAGES[res.status] ?? 'Algo deu errado. Tente de novo.')
+    // Sem detail, a mensagem fica vazia: o ErrorMessage (lib/errorText) escolhe o texto pelo
+    // status, no idioma da interface.
+    throw new ApiError(res.status, detail ?? '')
   }
   return data as T
 }

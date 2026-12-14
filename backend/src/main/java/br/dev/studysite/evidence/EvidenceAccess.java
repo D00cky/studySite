@@ -41,6 +41,6 @@ public class EvidenceAccess {
     }
 
     private static ApiException notFound() {
-        return ApiException.notFound("Evidência não encontrada.");
+        return ApiException.notFound("Evidência não encontrada.", "Evidence not found.");
     }
 }

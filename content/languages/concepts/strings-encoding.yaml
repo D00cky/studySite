@@ -1,0 +1,110 @@
+id: strings-encoding
+title: Strings e encoding
+mechanism: |
+  Texto passa por três camadas que é fácil confundir:
+
+  1. **code point**: o número Unicode de um caractere (`U+00E9` é "é"; `U+1F642` é um emoji);
+  2. **encoding**: como esses números viram bytes. UTF-8 usa de 1 a 4 bytes por code point. UTF-16 usa unidades de 16 bits, e os code points acima de `U+FFFF` ocupam duas unidades (um *par substituto*);
+  3. **grafema**: o que a pessoa vê como um caractere, que pode ser vários code points (`e` seguido do acento combinante `U+0301`).
+
+  O "tamanho da string" depende da camada que a linguagem conta. Todos os exemplos usam a mesma string, `a` + `é` + `U+1F642`: são 3 code points, 7 bytes em UTF-8 e 4 unidades UTF-16. Converter entre bytes e texto sempre exige saber o encoding; com o encoding errado, o resultado é texto corrompido ou uma exceção, conforme a linguagem.
+
+  Experimento: antes de rodar, preveja o tamanho que cada linguagem reporta para essa string.
+topics: [text-encoding, c-strings]
+compareQuestions:
+  - Para `a` + `é` + `U+1F642`, o que contam `strlen` (C), `length()` (Java), `.length` (JS) e `len` (Python), e qual é o valor de cada um?
+  - Em quais linguagens indexar uma string pode devolver metade de um caractere, e por quê?
+  - O que cada linguagem faz ao decodificar bytes que não são UTF-8 válido? Lança exceção, substitui por `U+FFFD` ou nem percebe?
+  - Por que `"é"` e `"é"` são diferentes nas cinco linguagens, e o que resolve isso?
+languages:
+  c:
+    semantics: >-
+      String é uma convenção, não um tipo: um array de `char` terminado em `'\0'`. C não sabe nada de encoding. `strlen` conta bytes até o primeiro `'\0'`,
+      e se o conteúdo for UTF-8 esse número não é a quantidade de caracteres. Contar code points, validar e converter encodings é trabalho seu
+      (ou de uma biblioteca, como `iconv`).
+    pitfall: >-
+      Cortar texto por byte (buffer de tamanho fixo, `strncpy`) no meio de uma sequência UTF-8 multibyte, deixando um byte inválido no fim.
+      E dados binários com `'\0'` no meio: todas as funções de `<string.h>` param ali.
+    example: examples/strings-encoding/c/main.c
+    run: cc -std=c17 -Wall -Wextra -o /tmp/main main.c && /tmp/main
+    expectedOutput: |
+      sizeof = 8 (inclui o '\0')
+      strlen = 7 (bytes)
+      code points = 3
+      bytes: 61 C3 A9 F0 9F 99 82
+      corte[1] = C3 (meio de um caractere)
+      com_nul: sizeof = 6, strlen = 2
+  java:
+    semantics: >-
+      `String` é imutável, e sua API trabalha em **unidades UTF-16** (`char` tem 16 bits): `length()` e `charAt` contam unidades,
+      e code points acima de `U+FFFF` ocupam dois `char` (um par substituto). Contar e percorrer caracteres exige `codePointCount`, `codePointAt` ou `codePoints()`.
+      Bytes só aparecem na conversão explícita (`getBytes(charset)`, `new String(bytes, charset)`), que substitui entradas inválidas em vez de lançar exceção.
+    pitfall: >-
+      `substring` e `charAt` com um índice no meio de um par substituto quebram emojis. `getBytes()` e `new String(bytes)` sem charset usam o padrão da plataforma,
+      que é UTF-8 desde o Java 18, mas não em JVMs antigas.
+    example: examples/strings-encoding/java/Main.java
+    run: java Main.java
+    expectedOutput: |
+      length() = 4 (unidades UTF-16)
+      codePointCount = 3
+      bytes UTF-8 = 7
+      bytes UTF-16BE = 8
+      charAt(2) = U+D83D, isHighSurrogate = true
+      codePointAt(2) = U+1F642
+      substring(0,3) em UTF-8 termina em 3F (o '?' de substituicao)
+      UTF-8 lido como Latin-1: 2 chars
+  javascript:
+    semantics: >-
+      Strings são sequências imutáveis de **unidades UTF-16**. `length`, índices, `charCodeAt` e `split("")` trabalham em unidades, enquanto o iterador
+      (`for...of`, `[...s]`) e `codePointAt` trabalham em code points. Bytes ficam fora da string, em `Uint8Array`, via `TextEncoder` e `TextDecoder`.
+      Contar grafemas exige `Intl.Segmenter`.
+    pitfall: >-
+      Limitar o tamanho, cortar com `slice` ou inverter (`s.split("").reverse()`) por unidade UTF-16: emojis viram pares partidos.
+      Comparar textos de fontes diferentes sem `normalize`.
+    example: examples/strings-encoding/javascript/main.js
+    run: node main.js
+    expectedOutput: |
+      length = 4 (unidades UTF-16)
+      [...s].length = 3 (o iterador anda por code point)
+      bytes UTF-8 = 7
+      charCodeAt(2) = U+D83D (metade de um par)
+      codePointAt(2) = U+1F642
+      split('').length = 4
+      nfc === nfd: false
+      apos normalize('NFC'): true
+      grafemas em nfd: 1 | length: 2
+  typescript:
+    semantics: >-
+      As strings são as mesmas do JavaScript (UTF-16), e o tipo `string` não diz nada sobre encoding nem normalização.
+      O que o compilador separa é `string` de `Uint8Array`: não dá para usar bytes onde se espera texto. A validade do UTF-8 só aparece na execução, ao decodificar:
+      `TextDecoder` troca bytes inválidos por `U+FFFD` por padrão, e com `{ fatal: true }` lança `TypeError`.
+    pitfall: >-
+      Decodificar entrada externa com o `TextDecoder` padrão e não perceber dados corrompidos, porque a troca por `U+FFFD` é silenciosa.
+      Tratar uma união de literais (`"utf-8" | "utf-16le"`) como validação: ela restringe o que o seu código escreve, não o que chega pela rede.
+    example: examples/strings-encoding/typescript/main.ts
+    run: node main.ts
+    expectedOutput: |
+      length: 2 | bytes UTF-8: 3
+      tolerante: U+FFFD
+      fatal: TypeError
+      utf-16le de 'a': a
+  python:
+    semantics: >-
+      `str` é uma sequência imutável de **code points**: `len` e índices contam code points, e um emoji é um único elemento.
+      Bytes são outro tipo (`bytes`), e misturar os dois lança `TypeError`; a ponte é sempre explícita (`encode`/`decode`).
+      A decodificação é estrita por padrão (`UnicodeDecodeError`), e `errors="replace"` ou `errors="ignore"` são escolhas explícitas.
+    pitfall: >-
+      Achar que um code point é um caractere visível: `"é"` tem `len` 2 e aparece como "é". Comparar ou indexar texto do usuário sem `unicodedata.normalize`.
+      Abrir arquivos sem `encoding=`, que no Python 3.14 usa o encoding do locale do sistema.
+    example: examples/strings-encoding/python/main.py
+    run: python3 main.py
+    expectedOutput: |
+      len(str) = 3 (code points)
+      len(utf-8) = 7
+      len(utf-16-le) = 8
+      s[2] = U+1F642
+      str + bytes -> TypeError
+      strict: unexpected end of data
+      replace: 'a\ufffd'
+      len(nfd) = 2 | len(NFC) = 1
+      nfd == '\u00e9': False

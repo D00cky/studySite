@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { useMatch } from 'react-router'
+import { Link, useMatch } from 'react-router'
 import { useCurrentFocus, useStartFocus, useUpdateFocus } from '../../api/queries'
 import type { FocusBlock } from '../../api/types'
 import { ErrorMessage } from '../../components/Status'
+import { useT } from '../../i18n'
 import { useTopicTitles } from '../../lib/useTopicTitles'
 
 const DURATIONS = [15, 20, 25, 40, 50]
@@ -49,14 +50,18 @@ function chime() {
   }
 }
 
-type Notice = { text: string; next: 'break' | 'focus' }
+// O aviso guarda a chave e o número, não o texto: assim acompanha uma troca de idioma.
+type Notice = { key: string; count?: number; next: 'break' | 'focus' }
 
 /**
- * Pomodoro fixo no canto da tela, presente em todas as páginas. O servidor guarda o
+ * Pomodoro no cabeçalho fixo, presente em todas as páginas: parado é um botão; rodando,
+ * escolhendo a duração ou avisando o fim, vira uma faixa do cabeçalho. Nunca flutua sobre
+ * o conteúdo. O servidor guarda o
  * bloco (começo e duração), então ele sobrevive a navegação, recarga e outra aba.
  * Parar antes da hora conta o tempo feito: 20 ou 40 minutos valem igual.
  */
 export function FocusDock() {
+  const t = useT()
   const { data: current } = useCurrentFocus()
   const start = useStartFocus()
   const update = useUpdateFocus()
@@ -88,8 +93,8 @@ export function FocusDock() {
           if (sound) chime()
           setNotice(
             current.kind === 'focus'
-              ? { text: `Bloco concluído: ${current.plannedMinutes} min de foco.`, next: 'break' }
-              : { text: 'Pausa concluída.', next: 'focus' },
+              ? { key: 'focus.notice.focusDone', count: current.plannedMinutes, next: 'break' }
+              : { key: 'focus.notice.breakDone', next: 'focus' },
           )
         },
       },
@@ -100,11 +105,11 @@ export function FocusDock() {
   useEffect(() => {
     if (!current) return
     const original = document.title
-    document.title = `(${clock(remaining)}) ${current.kind === 'focus' ? 'Foco' : 'Pausa'} · StudySite`
+    document.title = t('focus.tabTitle', { time: clock(remaining), kind: t(`focus.kind.${current.kind}`) })
     return () => {
       document.title = original
     }
-  }, [current, remaining])
+  }, [current, remaining, t])
 
   function begin(kind: FocusBlock['kind'], planned: number) {
     if (kind === 'focus') store(LAST_KEY, String(planned))
@@ -122,8 +127,8 @@ export function FocusDock() {
         onSuccess: () =>
           setNotice(
             block.kind === 'focus'
-              ? { text: `Bloco encerrado: ${done} min de foco contam no seu progresso.`, next: 'break' }
-              : { text: 'Pausa encerrada.', next: 'focus' },
+              ? { key: 'focus.notice.focusStopped', count: done, next: 'break' }
+              : { key: 'focus.notice.breakStopped', next: 'focus' },
           ),
       },
     )
@@ -136,21 +141,42 @@ export function FocusDock() {
 
   const running = current && remaining > 0
   const progress = current ? 1 - remaining / (current.plannedMinutes * 60_000) : 0
+  // A barra é um <progress> estilizado (sem style inline); em décimos de por cento.
+  const progressValue = Math.round(Math.min(1, Math.max(0, progress)) * 1000)
 
   return (
     <section
       className={`focus-dock ${running ? 'running' : picking ? 'picking' : notice ? 'noticing' : 'idle'}${current?.kind === 'break' ? ' on-break' : ''}`}
       aria-label="Pomodoro"
     >
+      {/* Montada enquanto há bloco ou aviso: precisa existir antes do texto para o leitor de
+          tela anunciar o fim. Parado e sem aviso, não fica uma região vazia em toda página. */}
+      {(current || notice) && (
+        <div role="status" className="focus-status">
+          {notice && <p className="success">{t(notice.key, notice.count === undefined ? {} : { count: notice.count })}</p>}
+        </div>
+      )}
       {running ? (
         <div className="focus-running">
           <div className="focus-head">
-            <span className="focus-kind">{current.kind === 'focus' ? 'Foco' : 'Pausa'}</span>
+            <span className="focus-kind">{t(`focus.kind.${current.kind}`)}</span>
             <span className="focus-time">{clock(remaining)}</span>
           </div>
-          <div className="focus-bar" aria-hidden="true">
-            <span style={{ transform: `scaleX(${Math.min(1, Math.max(0, progress))})` }} />
-          </div>
+          <progress className="focus-bar" max={1000} value={progressValue} aria-hidden="true" />
+          {/* O som vale para o fim deste bloco: fica aqui, e não no picker, para a faixa de
+              escolha caber numa linha curta no celular. Ao lado do relógio, não ocupa linha. */}
+          <button
+            type="button"
+            className="button-quiet focus-sound"
+            aria-pressed={sound}
+            aria-label={t('focus.sound.label')}
+            onClick={toggleSound}
+          >
+            <span>
+              {t('focus.sound.short')}
+              <span className="focus-sound-rest">{t('focus.sound.rest')}</span>
+            </span>
+          </button>
           {current.topicId && <p className="focus-topic">{topicTitle(current.topicId)}</p>}
           <div className="focus-actions">
             <button
@@ -159,35 +185,35 @@ export function FocusDock() {
               disabled={update.isPending || current.plannedMinutes + 5 > 180}
               onClick={() => update.mutate({ id: current.id, plannedMinutes: current.plannedMinutes + 5 })}
             >
-              +5 min
+              {t('focus.extend')}
             </button>
             <button type="button" className="button-quiet" disabled={update.isPending} onClick={() => stop(current)}>
-              Encerrar bloco
+              {t('focus.stop')}
             </button>
           </div>
         </div>
       ) : picking ? (
         <div className="focus-picker">
           <fieldset>
-            <legend>Duração do bloco</legend>
+            <legend>{t('focus.picker.legend')}</legend>
             <div className="focus-durations">
               {DURATIONS.map((d) => (
                 <label key={d} className="focus-duration">
                   <input type="radio" name="focus-minutes" checked={minutes === d} onChange={() => setMinutes(d)} />
-                  <span>{d} min</span>
+                  <span>{t('focus.picker.minutes', { count: d })}</span>
                 </label>
               ))}
             </div>
           </fieldset>
           <p className="focus-hint">
-            {topicId ? `Ligado a: ${topicTitle(topicId)}` : 'Abra um tópico antes para ligar o tempo a ele.'}
+            {topicId ? t('focus.picker.linkedTo', { title: topicTitle(topicId) }) : t('focus.picker.noTopic')}
           </p>
           <div className="focus-actions">
             <button type="button" onClick={() => begin('focus', minutes)} disabled={start.isPending}>
-              Começar
+              {t('focus.picker.begin')}
             </button>
             <button type="button" className="button-quiet" onClick={() => setPicking(false)}>
-              Cancelar
+              {t('focus.picker.cancel')}
             </button>
           </div>
         </div>
@@ -195,27 +221,36 @@ export function FocusDock() {
         <div className="focus-idle">
           {notice && (
             <div className="focus-notice">
-              <p className="success">{notice.text}</p>
               <div className="focus-actions">
                 {notice.next === 'break' ? (
                   <button type="button" className="button-quiet" onClick={() => begin('break', 5)}>
-                    Pausa de 5 min
+                    {t('focus.next.break')}
                   </button>
                 ) : null}
                 <button type="button" className="button-quiet" onClick={() => begin('focus', minutes)}>
-                  {notice.next === 'break' ? 'Mais um bloco' : 'Voltar ao foco'}
+                  {notice.next === 'break' ? t('focus.next.oneMore') : t('focus.next.backToFocus')}
+                </button>
+                {notice.next === 'break' && (
+                  // A nota de retomada é da sessão de estudo, que fica na home (âncora #sessao).
+                  <Link to="/#sessao" className="button button-quiet" onClick={() => setNotice(null)}>
+                    {t('focus.next.restartNote')}
+                  </Link>
+                )}
+                <button type="button" className="button-quiet focus-dismiss" aria-label={t('focus.next.dismiss')} onClick={() => setNotice(null)}>
+                  <span aria-hidden="true">×</span>
                 </button>
               </div>
             </div>
           )}
-          <div className="focus-actions">
-            <button type="button" className="focus-start" onClick={() => setPicking(true)}>
-              Iniciar foco
+          {!notice && (
+            // Parado, é um botão compacto na primeira linha do cabeçalho ("Foco" em telas estreitas).
+            <button type="button" className="button-quiet focus-start" aria-label={t('focus.start.label')} onClick={() => setPicking(true)}>
+              <span>
+                <span className="focus-start-verb">{t('focus.start.verb')} </span>
+                {t('focus.start.noun')}
+              </span>
             </button>
-            <button type="button" className="button-quiet focus-sound" aria-pressed={sound} onClick={toggleSound}>
-              Som
-            </button>
-          </div>
+          )}
         </div>
       )}
       <ErrorMessage error={start.error ?? update.error} />

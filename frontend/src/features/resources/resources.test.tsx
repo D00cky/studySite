@@ -48,6 +48,16 @@ describe('biblioteca de recursos', () => {
     expect(within(pending).getByText('Aguardando verificação')).toBeInTheDocument()
   })
 
+  it('cada link diz qual recurso abre, com nome acessível único', async () => {
+    setup()
+    renderApp('/recursos')
+    const item = (await screen.findByText('Overall Options (Using the GNU Compiler Collection)')).closest('li')!
+    expect(within(item).getByRole('link', { name: 'Abrir recurso: Overall Options (Using the GNU Compiler Collection) (abre em nova aba)' })).toHaveAttribute('href', resource.url)
+    const names = screen.getAllByRole('link', { name: /^Abrir recurso/ }).map((l) => l.textContent)
+    expect(names).toHaveLength(2)
+    expect(new Set(names).size).toBe(2)
+  })
+
   it('filtra por idioma, formato, dificuldade e tópico na API', async () => {
     setup()
     const { user } = renderApp('/recursos')

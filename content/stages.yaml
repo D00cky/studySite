@@ -1,10 +1,12 @@
 # Etapas do roadmap. São etapas, não meses: avançar depende de compreensão demonstrada.
 # kind: core (tronco comum) | branch (ramo opcional)
+# area: cs | se | cyber (content/areas.yaml); team: red | blue, só em ramos da área cyber
 # status: authored (lições completas) | planned (visão geral; detalhes ainda por escrever)
 
 - id: s01-tools
   order: 1
   kind: core
+  area: cs
   title: Ferramentas e execução
   summary: Terminal, sistema de arquivos, permissões, Git, processos, stdin/stdout/stderr e exit codes. A base para observar qualquer programa rodando.
   status: authored
@@ -14,6 +16,7 @@
 - id: s02-data-machine
   order: 2
   kind: core
+  area: cs
   title: Dados e a máquina
   summary: Binário, hexadecimal, encoding de texto, overflow, ponto flutuante, CPU, RAM e caches. Como bits viram números, texto e desempenho.
   status: authored
@@ -24,6 +27,7 @@
 - id: s03-c-compilation
   order: 3
   kind: core
+  area: cs
   title: C e compilação
   summary: Tipos, funções, arrays, structs, pré-processamento, compilação, assembly, object files e linking. Do código-fonte ao executável, etapa por etapa.
   status: authored
@@ -34,6 +38,7 @@
 - id: s04-memory-runtime
   order: 4
   kind: core
+  area: cs
   title: Memória e runtime
   summary: Ponteiros, ownership, lifetime, stack e heap, alocação, strings e depuração de memória.
   status: authored
@@ -44,6 +49,7 @@
 - id: s05-algorithms-basics
   order: 5
   kind: core
+  area: cs
   title: Algoritmos e estruturas básicas
   summary: Complexidade, busca, ordenação, arrays dinâmicos, listas, pilhas e filas — implementados à mão e medidos.
   status: authored
@@ -54,6 +60,7 @@
 - id: s06-trees-hashing-graphs
   order: 6
   kind: core
+  area: cs
   title: Árvores, hashing, heaps e grafos
   summary: Implementação, colisões, redimensionamento, travessias e modelagem de dependências.
   status: authored
@@ -64,6 +71,7 @@
 - id: s07-operating-systems
   order: 7
   kind: core
+  area: cs
   title: Sistemas operacionais
   summary: Processos, syscalls, descritores, sinais, sistemas de arquivos e memória virtual.
   status: authored
@@ -74,6 +82,7 @@
 - id: s08-concurrency
   order: 8
   kind: core
+  area: cs
   title: Concorrência
   summary: Threads, sincronização, condições de corrida, deadlocks e filas limitadas.
   status: authored
@@ -84,6 +93,7 @@
 - id: s09-networking
   order: 9
   kind: core
+  area: cs
   title: Redes
   summary: DNS, IP, TCP/UDP, sockets, HTTP, conceitos de TLS, timeouts e caching.
   status: authored
@@ -94,6 +104,7 @@
 - id: s10-data-modeling-sql
   order: 10
   kind: core
+  area: cs
   title: Modelagem de dados e SQL
   summary: Constraints, relacionamentos, joins, agregação e transações.
   status: authored
@@ -104,6 +115,7 @@
 - id: s11-database-internals
   order: 11
   kind: core
+  area: cs
   title: Internals de banco de dados
   summary: Índices, query plans, isolamento, locks e paginação.
   status: authored
@@ -114,6 +126,7 @@
 - id: s12-software-engineering
   order: 12
   kind: core
+  area: se
   title: Engenharia de software
   summary: Requisitos, modularidade, interfaces, testes, refatoração, arquitetura e CI.
   status: authored
@@ -124,6 +137,7 @@
 - id: s13-distributed-systems
   order: 13
   kind: core
+  area: cs
   title: Sistemas distribuídos
   summary: Falha parcial, retries, idempotência, filas, semântica de entrega e consistência.
   status: authored
@@ -134,6 +148,7 @@
 - id: s14-security
   order: 14
   kind: core
+  area: cyber
   title: Segurança
   summary: Autenticação, autorização, sessões, validação, segredos e threat modeling.
   status: authored
@@ -144,6 +159,7 @@
 - id: s15-observability-performance
   order: 15
   kind: core
+  area: se
   title: Observabilidade e desempenho
   summary: Logs, métricas, traces, profiling, benchmarks, p95/p99 e diagnóstico.
   status: authored
@@ -154,6 +170,7 @@
 - id: s16-infra-applied-ai
   order: 16
   kind: core
+  area: se
   title: Infraestrutura e IA aplicada
   summary: Containers, deploy, health checks, rollback, avaliação, structured outputs e fallbacks.
   status: authored
@@ -166,6 +183,7 @@
 - id: b-frontend
   order: 101
   kind: branch
+  area: se
   title: "Ramo: fundamentos de frontend"
   summary: HTML semântico, CSS, JavaScript, comportamento do navegador, acessibilidade, renderização, desempenho e testes. Frameworks não são marcos obrigatórios.
   status: authored
@@ -175,6 +193,7 @@
 - id: b-backend-java
   order: 102
   kind: branch
+  area: se
   title: "Ramo: backend com Java e PostgreSQL"
   summary: Java moderno, APIs HTTP, acesso a dados com PostgreSQL e testes de integração.
   status: authored
@@ -184,6 +203,7 @@
 - id: b-interpreters
   order: 103
   kind: branch
+  area: cs
   title: "Ramo: linguagens e interpretadores"
   summary: Tokenização, parsing, avaliação, escopo e mensagens de erro.
   status: authored
@@ -194,8 +214,89 @@
 - id: b-systems
   order: 104
   kind: branch
+  area: cs
   title: "Ramo: programação de sistemas"
   summary: I/O de baixo nível, alocadores de memória e concorrência perto do hardware.
   status: authored
   dependsOn: [s07-operating-systems, s08-concurrency]
   crossCutting: [debugging, secure-coding]
+
+- id: b-blue-team
+  order: 105
+  kind: branch
+  area: cyber
+  team: blue
+  title: "Ramo: Blue Team (detecção e resposta)"
+  summary: "Currículo defensivo do iniciante ao intermediário, em nove seções: fundamentos e laboratório próprio (SOC, ATT&CK, D3FEND), logs e telemetria (Linux, Windows/Sysmon, aplicação, nuvem), detecção (SIEM, Sigma, detection engineering), rede (PCAP, Zeek, Suricata, beaconing), endpoint e forense (triagem, timeline, memória), malware (YARA, IOCs vs TTPs), hardening e vulnerabilidades (CIS, CVSS, EPSS, KEV), threat intel (STIX, MISP) e fechamento (resposta, relatório, playbooks). Tudo com telemetria gerada no seu próprio lab; não depende do ramo Red Team."
+  status: authored
+  dependsOn: [s14-security, s09-networking, s07-operating-systems, s15-observability-performance]
+  mathThreads: [probability]
+  crossCutting: [debugging, secure-coding]
+  sections:
+    - id: foundations
+      title: Fundamentos
+      summary: SOC, ATT&CK, D3FEND e o laboratório próprio.
+    - id: logs-telemetry
+      title: Logs e telemetria
+      summary: Linux, Windows/Sysmon, aplicação e nuvem.
+    - id: detection
+      title: Detecção
+      summary: SIEM, Sigma e detection engineering.
+    - id: network
+      title: Rede
+      summary: PCAP, Zeek, Suricata e beaconing.
+    - id: endpoint-forensics
+      title: Endpoint e forense
+      summary: Triagem, timeline e memória.
+    - id: malware
+      title: Malware
+      summary: YARA, IOCs vs TTPs.
+    - id: hardening-management
+      title: Hardening e gestão
+      summary: CIS, CVSS, EPSS e KEV.
+    - id: threat-intel
+      title: Threat intelligence
+      summary: STIX e MISP.
+    - id: wrap-up
+      title: Fechamento
+      summary: Resposta, relatório e playbooks.
+
+- id: b-red-team
+  order: 106
+  kind: branch
+  area: cyber
+  team: red
+  title: "Ramo: Red Team (segurança ofensiva em lab próprio)"
+  summary: >-
+    Currículo de segurança ofensiva iniciante -> intermediário para estudo em laboratório próprio,
+    local e autorizado (127.0.0.1, VMs/containers próprios e alvos de plataformas que autorizam: HTB,
+    TryHackMe, PortSwigger Academy, OverTheWire, VulnHub), no espírito de HackTheBox Academy e picoCTF.
+    Seções: Fundamentos e lab (escopo/RoE, montar o lab, metodologia PTES/WSTG/ATT&CK); Recon e
+    enumeração (nmap, serviços, descoberta de conteúdo web); Web (IDOR, autenticação, SQLi, XSS, CSRF,
+    SSRF, path traversal/LFI, injeção de comando, JWT/sessão, API e lógica de negócio); Rede e sistemas
+    (cracking de senha, escalada de privilégio Linux/Windows/AD); Exploração binária introdutória
+    (estouro de buffer); e Fechamento (relatório de pentest). Fora do próprio lab exige autorização por
+    escrito; não depende do ramo Blue Team.
+  status: authored
+  dependsOn: [s14-security, s09-networking, s07-operating-systems, s04-memory-runtime, s03-c-compilation]
+  mathThreads: [probability]
+  crossCutting: [secure-coding, debugging]
+  sections:
+    - id: foundations-lab
+      title: Fundamentos e lab
+      summary: Escopo/RoE, montar o lab, metodologia PTES/WSTG/ATT&CK.
+    - id: recon
+      title: Recon e enumeração
+      summary: nmap, serviços e descoberta de conteúdo web.
+    - id: web
+      title: Web
+      summary: IDOR, autenticação, SQLi, XSS, CSRF, SSRF, path traversal/LFI, injeção de comando, JWT/sessão, API e lógica de negócio.
+    - id: network-systems
+      title: Rede e sistemas
+      summary: Cracking de senha, escalada de privilégio Linux/Windows/AD.
+    - id: binary-exploitation
+      title: Exploração binária introdutória
+      summary: Estouro de buffer.
+    - id: wrap-up
+      title: Fechamento
+      summary: Relatório de pentest.

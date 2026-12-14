@@ -1,0 +1,116 @@
+id: numbers-arithmetic
+title: 'Números e operadores: divisão, overflow, ponto flutuante e coerção'
+mechanism: |
+  Um operador aritmético não é a operação da matemática: é a operação **sobre uma representação** de tamanho fixo (ou não). Três perguntas explicam quase todas as surpresas:
+
+  - **Que tipo tem o resultado?** Inteiro com inteiro dá inteiro em C e Java (`7 / 2` é 3); em JavaScript só existe double; em Python `/` sempre dá float e `//` é a divisão inteira.
+  - **O que acontece quando não cabe?** Overflow de inteiro com sinal é comportamento indefinido em C, dá a volta em Java, vira perda de precisão acima de 2^53 em JavaScript, e não existe em Python, cujo `int` cresce sem limite.
+  - **Para que lado arredonda?** Truncar em direção a zero (C, Java, `Math.trunc`) e arredondar para baixo (`//` do Python, `Math.floorDiv`) só diferem com números negativos: `-7 / 2` dá -3 num caso e -4 no outro.
+
+  Os cinco usam o mesmo double IEEE 754, então `0.1 + 0.2 != 0.3` em todos. Por cima disso, cada um tem regras de **conversão implícita** (promoção de `char` para `int` em C, `"5" * 2` em JS).
+
+  Experimento: escreva a previsão de cada linha da saída antes de rodar, principalmente as com números negativos e com valores perto do limite do tipo.
+topics: [integer-representation-overflow, floating-point]
+compareQuestions:
+  - Quanto vale `-7 / 2` e `-7 % 2` em cada linguagem? Qual regra (truncar para zero ou para baixo) explica cada resultado?
+  - O que acontece com `MAX + 1` para o maior inteiro em C, Java, JavaScript e Python? Em qual delas o compilador pode supor que isso nunca acontece?
+  - Por que `30 * 24 * 60 * 60 * 1000` dá negativo em Java mesmo guardado num `long`, e por que o mesmo cálculo está certo em Python e JavaScript?
+  - Em quais linguagens `"5" + 2` é erro, em quais concatena, e em quais o compilador avisa antes de rodar?
+languages:
+  c:
+    semantics: >-
+      Antes de uma conta, operandos menores que `int` (`char`, `short`) são promovidos a `int`, e operandos de tipos diferentes passam pelas *conversões aritméticas usuais*;
+      se um deles for `unsigned int`, o `int` vira unsigned. Desde C99 a divisão inteira trunca em direção a zero. `unsigned` dá a volta por definição (módulo 2^N);
+      overflow de inteiro com sinal é comportamento indefinido, e o otimizador pode supor que ele nunca acontece. Divisão inteira por zero também é indefinida.
+    pitfall: >-
+      Comparar com sinal e sem sinal: `-1 < 1u` é falso, porque -1 vira `UINT_MAX` (o `-Wall -Wextra` avisa com `-Wsign-compare`). Testar overflow depois da conta
+      (`if (x + 1 < x)`): como o overflow é indefinido, o compilador pode apagar o teste. Teste antes, contra `INT_MAX`, ou use `ckd_add` do C23.
+    example: examples/numbers-arithmetic/c/main.c
+    run: cc -std=c17 -Wall -Wextra -o /tmp/main main.c && /tmp/main
+    expectedOutput: |
+      7/2 = 3 | -7/2 = -3 | -7%2 = -1
+      7/2.0 = 3.5
+      UINT_MAX + 1 = 0
+      -1 < 1u: 0
+      200 + 100: como int = 300, em unsigned char = 44
+      INT_MAX + 1: estouraria, conta evitada
+      0.1 + 0.2 == 0.3: 0 | 0.30000000000000004
+      1.0 / 0 = inf
+  java:
+    semantics: >-
+      Tamanhos fixos e definidos pela especificação (`int` de 32 bits, `long` de 64), e overflow sempre dá a volta em complemento de dois, sem exceção.
+      `Math.addExact` e parecidos lançam `ArithmeticException` no overflow. Divisão inteira trunca para zero; `Math.floorDiv`/`floorMod` arredondam para baixo.
+      Divisão inteira por zero lança exceção, mas em `double` dá `Infinity`. Operandos `byte`/`short`/`char` são promovidos a `int`.
+    pitfall: >-
+      `long ms = 30 * 24 * 60 * 60 * 1000;` estoura em `int` antes da atribuição: o tipo do destino não muda o tipo da conta. Basta um operando `long` (`30L`) para corrigir.
+      Usar `double` para dinheiro em vez de `BigDecimal` ou de centavos em `long`.
+    example: examples/numbers-arithmetic/java/Main.java
+    run: java Main.java
+    expectedOutput: |
+      7/2 = 3 | -7/2 = -3 | -7%2 = -1
+      floorDiv(-7,2) = -4 | floorMod(-7,2) = 1
+      MAX_VALUE + 1 = -2147483648
+      addExact: integer overflow
+      30 dias em ms: -1702967296 vs 2592000000
+      1/0: / by zero
+      1.0/0 = Infinity
+      0.1 + 0.2 = 0.30000000000000004
+      (byte) 200 = -56 | (int) 3.99 = 3
+  javascript:
+    semantics: >-
+      `number` é sempre um double IEEE 754: não há divisão inteira (use `Math.trunc` ou `Math.floor`), e inteiros só são exatos até 2^53 (`Number.MAX_SAFE_INTEGER`).
+      Operadores bitwise convertem para inteiro de 32 bits com sinal antes da conta. `+` com uma string concatena; `-`, `*` e `/` convertem os operandos para número
+      e dão `NaN` quando não conseguem. `BigInt` (`10n`) tem precisão arbitrária e lança `TypeError` se misturado com `number`.
+    pitfall: >-
+      IDs de 64 bits vindos de JSON (IDs de banco, de redes sociais) perdem os últimos dígitos ao virar `number`. `x | 0` para "truncar" quebra acima de 2^31.
+      Valor de formulário é string, e `valor + 1` concatena em vez de somar.
+    example: examples/numbers-arithmetic/javascript/main.js
+    run: node main.js
+    expectedOutput: |
+      7/2 = 3.5 | Math.trunc(-7/2) = -3 | Math.floor(-7/2) = -4
+      -7 % 2 = -1
+      2**53 + 1 === 2**53: true
+      0.1 + 0.2 = 0.30000000000000004
+      1/0 = Infinity | 0/0 = NaN
+      2**31 | 0 = -2147483648 | 7.9 | 0 = 7
+      "5" + 2 = 52 | "5" * 2 = 10 | "5" - "2" = 3
+      true + true = 2 | "abc" * 2 = NaN
+      2n ** 64n = 18446744073709551616 | 7n / 2n = 3
+      1n + 1: TypeError
+  typescript:
+    semantics: >-
+      A aritmética é a do JavaScript; o que muda é o que o `tsc` recusa. Operandos de `-`, `*`, `/` precisam ser `number`, `bigint` ou `any` (`"5" * 2` é erro TS2362),
+      e `bigint` não se mistura com `number` (TS2365). `+` com string continua permitido, porque o resultado tem tipo `string`. O tipo `number` não separa inteiro de fração.
+    pitfall: >-
+      Achar que o tipo `number` garante um número em runtime: um campo tipado como `number` vindo de JSON pode ser string, e aí `+ 1` concatena sem nenhum erro.
+      Converter com `Number(...)` ou validar na fronteira.
+    example: examples/numbers-arithmetic/typescript/main.ts
+    run: node main.ts
+    expectedOutput: |
+      7 / 2: 3.5 | inteiro? false
+      porta 80 | typeof: string
+      cfg.porta + 1 = 80801
+      Number(cfg.porta) + 1 = 8081
+      bigint: 9007199254740993 | Number(grande): 9007199254740992
+      trunc(-7/2): -3 | floor(-7/2): -4
+  python:
+    semantics: >-
+      `int` tem precisão arbitrária (cresce em memória, sem overflow). `/` sempre devolve `float`; `//` arredonda para baixo (floor), e `%` acompanha o `//`, então
+      `-7 % 2` é 1. `float` é double IEEE 754; `decimal.Decimal` faz aritmética decimal exata. `round` arredonda o empate para o par mais próximo.
+      Não há conversão implícita entre `str` e números (`"5" + 2` é `TypeError`), mas `bool` é subclasse de `int`.
+    pitfall: >-
+      Portar código de C ou Java com números negativos: `-7 // 2` é -4, não -3. Esperar que `round(2.5)` dê 3. Converter um `int` grande para `float`
+      (por exemplo, ao dividir com `/`) e perder os dígitos finais.
+    example: examples/numbers-arithmetic/python/main.py
+    run: python3 main.py
+    expectedOutput: |
+      7/2 = 3.5 | 7//2 = 3 | -7//2 = -4 | -7%2 = 1
+      2**64 = 18446744073709551616 | 2**64 + 1 - 2**64 = 1
+      0.1 + 0.2 = 0.30000000000000004 | == 0.3: False
+      isclose: True | Decimal: 0.3
+      float(2**53 + 1) = 9007199254740992.0 | int(de volta) = 9007199254740992
+      round(0.5), round(1.5), round(2.5) = 0 2 2
+      True + True = 2
+      '5' + 2: TypeError
+      1/0: division by zero
+      1e308 * 10 = inf

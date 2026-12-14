@@ -1,0 +1,84 @@
+{
+  "title": "My progress",
+  "intro": "How much you've studied, how you tend to study and where you're headed. The pace is yours: 20 or 40 minutes count just the same.",
+  "journey": {
+    "title": "From point A to point B",
+    "pointA": "point A",
+    "now": "now",
+    "next": "next",
+    "after": "after that",
+    "pointB": "point B",
+    "startedOn": "Started on {date}.",
+    "startsToday": "Your point A is today: your first focus block marks the start.",
+    "coreStage": "Stage {index} of {total}: {title}.",
+    "branchStage": "{kind}: {title}.",
+    "loading": "Loading the roadmap…",
+    "counts": "{demonstrated}, {started} out of {total}.",
+    "demonstrated_one": "{count} topic demonstrated",
+    "demonstrated_other": "{count} topics demonstrated",
+    "started_one": "{count} started",
+    "started_other": "{count} started",
+    "open": "Open {title}",
+    "pickTopic": "Pick a topic on the roadmap",
+    "goal": "Stage {index}: {title}. Whatever your pace, every block gets you closer."
+  },
+  "time": {
+    "title": "Time studied",
+    "emptyTitle": "No focus blocks yet",
+    "emptyBody": "Use the “Start focus” button at the top of the page. Every block, even one cut short, shows up here.",
+    "thisWeek": "this week",
+    "total_one": "in total, across {count} focus block",
+    "total_other": "in total, across {count} focus blocks",
+    "weeksLabel": "Minutes per week",
+    "weekOf": "week of {date}: {minutes}",
+    "currentWeek": "this week"
+  },
+  "pattern": {
+    "title": "Your pattern",
+    "typicalBlock": "Typical block",
+    "peak": "Most productive",
+    "peakHour": "around {hour}:00",
+    "hour": "{hour}:00",
+    "busiestDay": "Day you study most",
+    "hint": "Use this to schedule study for the hours when you already do your best work, instead of fighting them."
+  },
+  "topicTime": {
+    "title": "Time per topic"
+  },
+  "built": {
+    "title": "What you've built",
+    "emptyTitle": "Nothing recorded yet",
+    "emptyAction": "See projects",
+    "emptyBody": "Repositories and artifacts you record as evidence show up here.",
+    "project": "project",
+    "more": "+{count} more in your detailed progress.",
+    "demonstrated": "Demonstrated in review",
+    "lastDemonstrated": "Latest skill demonstrated: {topic} ({date})"
+  },
+  "stages": {
+    "title": "Progress by stage",
+    "started_one": "{count} started",
+    "started_other": "{count} started",
+    "meterLabel": "{title}: topics demonstrated",
+    "meterText_one": "{done} of {total} demonstrated, {count} started but not yet demonstrated",
+    "meterText_other": "{done} of {total} demonstrated, {count} started but not yet demonstrated",
+    "hint": "Solid bar: demonstrated in review. Light bar and the word “started”: begun, not reviewed yet. No daily targets."
+  },
+  "calendar": {
+    "title": "Study calendar",
+    "period": "Calendar period",
+    "last12Months": "Last 12 months",
+    "summary": "{days} with study · {minutes} of focus in this period",
+    "days_one": "{count} day",
+    "days_other": "{count} days",
+    "studyDays_one": "{count} day with study",
+    "studyDays_other": "{count} days with study",
+    "gridSummary": "{days}, {minutes} of focus",
+    "scrollLabel": "Calendar; scroll sideways to see more weeks",
+    "gridLabel": "Calendar days: {summary}",
+    "dayWithFocus": "{minutes} of focus on {date}",
+    "dayEmpty": "No study on {date}",
+    "less": "less",
+    "more": "more"
+  }
+}

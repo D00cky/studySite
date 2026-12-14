@@ -1,0 +1,83 @@
+/* Base -------------------------------------------------------------------------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+  -webkit-font-smoothing: antialiased;
+  background-color: var(--bg);
+}
+/* Uma família só: a hierarquia vem de peso e tamanho (h1 800; h2–h4 700). */
+h1, h2, h3, h4 { line-height: var(--leading-tight); margin: 1.6em 0 0.5em; }
+h1, h2 { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.02em; }
+h3, h4 { font-family: var(--font); font-weight: 700; letter-spacing: -0.01em; }
+h1 { font-size: var(--text-2xl); margin-top: 0.2em; font-weight: 800; letter-spacing: -0.025em; line-height: 1.15; }
+h2 { font-size: var(--text-lg); }
+h3 { font-size: var(--text-md); line-height: var(--leading-snug); }
+h4 { font-size: var(--text-base); }
+p, ul, ol { margin: 0 0 1em; }
+a { color: var(--accent); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+/* Sem ligaduras no código: `->`, `!=` e `<=` aparecem como foram digitados, não como setas. */
+code, pre, kbd { font-family: var(--mono); font-size: 0.88em; font-variant-ligatures: none; }
+:not(pre) > code { background: var(--surface-3); padding: 0.08em 0.35em; border-radius: 4px; color: var(--text); }
+pre { background: var(--surface-2); padding: 0.9rem 1rem; border-radius: var(--radius); overflow-x: auto; border: 1px solid var(--border); }
+blockquote { margin: 0 0 0.35rem; padding-left: 0.9rem; border-left: 2px solid var(--line); color: var(--text); font-style: italic; }
+hr { border: 0; border-top: 1px solid var(--border); margin: 2rem 0; }
+img { max-width: 100%; }
+::selection { background: var(--accent); color: var(--accent-text); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.skip-link {
+  position: absolute; left: 1rem; top: -3rem; z-index: 100;
+  background: var(--accent); color: var(--accent-text); font-weight: 700;
+  padding: 0.5rem 1rem; border-radius: var(--radius-sm);
+}
+.skip-link:focus { top: 0.5rem; }
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Layout ------------------------------------------------------------------------- */
+.page { max-width: 78rem; min-height: calc(100vh - 7rem); margin: 0 auto; padding: 1.75rem 1rem 4rem; }
+/* O main recebe foco programático a cada navegação; o anel de foco ali só atrapalharia. */
+main:focus { outline: none; }
+.prose { max-width: var(--measure); }
+.two-col { display: grid; gap: 2rem; }
+/* Home: em tela estreita segue a ordem do DOM (ação, sessão, pendências…); em tela larga a sessão fica à direita. */
+.home-layout { display: grid; gap: 2rem; }
+.mobile-only { display: block; }
+@media (min-width: 60rem) {
+  .two-col { grid-template-columns: minmax(0, 1fr) 23rem; align-items: start; }
+  /* A linha 2 é flexível: a coluna lateral alta estica a linha de baixo, não abre buraco sob a próxima ação. */
+  .home-layout { grid-template-columns: minmax(0, 1fr) 23rem; grid-template-rows: auto 1fr; grid-template-areas: "next side" "main side"; align-items: start; }
+  .home-next { grid-area: next; }
+  .home-side { grid-area: side; }
+  .home-main { grid-area: main; }
+  .mobile-only { display: none; }
+}
+.stack > * + * { margin-top: 0.9rem; }
+.row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+.muted { color: var(--muted); }
+.small { font-size: var(--text-sm); }
+.page-hero { margin-bottom: 1.5rem; }
+.page-hero h1 { margin-bottom: 0.35rem; }
+.page-hero > p { color: var(--muted); font-size: var(--text-md); }
+/* Eyebrow: rótulo curto em maiúsculas acima do título; no topo da página, na cor de ação. */
+.eyebrow { margin: 0; font-size: var(--text-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.page-hero .eyebrow { color: var(--accent); }
+.eyebrow a { color: inherit; }
+
+/* Rótulo curto antes de uma lista (política de IA: "Combinados:"). */
+.policy-label { margin-bottom: var(--space-1); }

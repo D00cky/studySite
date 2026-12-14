@@ -1,0 +1,34 @@
+{
+  "title": "Resources",
+  "intro": "Akita for intuition and context, documentation and books for precision, labs for checking. Links marked “awaiting verification” haven't been opened by anyone on the team yet.",
+  "filters": {
+    "search": "Search",
+    "searchPlaceholder": "grep title…",
+    "topic": "Topic",
+    "language": "Language",
+    "format": "Format",
+    "difficulty": "Difficulty",
+    "all": "All",
+    "allFem": "All"
+  },
+  "count_one": "{count} resource",
+  "count_other": "{count} resources",
+  "topics": "Topics:",
+  "core": "Essential",
+  "more": "Show more ({next} of {remaining} remaining)",
+  "suggest": {
+    "needGroup": "Join a group in {team} to suggest resources.",
+    "team": "Team",
+    "summary": "Suggest a resource",
+    "form": "Suggest resource",
+    "hint": "The suggestion goes to the mentor of {group} for review before it enters the library.",
+    "title": "Title",
+    "link": "Link",
+    "topic": "Related topic",
+    "none": "None",
+    "why": "Why use it",
+    "whyPlaceholder": "Which roadmap gap this resource covers, and in which part",
+    "send": "Send suggestion",
+    "sent": "Suggestion sent for review."
+  }
+}

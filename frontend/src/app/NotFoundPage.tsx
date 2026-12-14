@@ -1,31 +1,21 @@
 import { Link, useLocation } from 'react-router'
+import { useT } from '../i18n'
 
 export function NotFoundPage() {
+  const t = useT()
   const { pathname } = useLocation()
   return (
-    <section className="terminal not-found" aria-labelledby="not-found-title">
-      <div className="terminal-bar" aria-hidden="true">
-        <span className="dot dot-red" />
-        <span className="dot dot-yellow" />
-        <span className="dot dot-green" />
-        <span className="terminal-title">bash</span>
-      </div>
-      <div className="terminal-body">
-        <p className="terminal-line">
-          <span aria-hidden="true">$ </span>cd {decodeURI(pathname)}
-        </p>
-        <p className="terminal-line error-line">bash: cd: {decodeURI(pathname)}: No such file or directory</p>
-        <h1 id="not-found-title">Página não encontrada</h1>
-        <p className="muted">O endereço não existe ou mudou. Escolha um caminho para continuar:</p>
-        <p className="row">
-          <Link to="/" className="button">
-            Voltar ao início
-          </Link>
-          <Link to="/roadmap" className="button button-secondary">
-            Abrir o roadmap
-          </Link>
-        </p>
-      </div>
+    <section className="panel not-found" aria-labelledby="not-found-title">
+      <h1 id="not-found-title">{t('app.notFound.title')}</h1>
+      <p className="muted">{t.rich('app.notFound.body', { path: <code>{decodeURI(pathname)}</code> })}</p>
+      <p className="row">
+        <Link to="/" className="button">
+          {t('app.notFound.home')}
+        </Link>
+        <Link to="/roadmap" className="button button-secondary">
+          {t('app.notFound.roadmap')}
+        </Link>
+      </p>
     </section>
   )
 }

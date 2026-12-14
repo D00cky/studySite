@@ -1,0 +1,40 @@
+{
+  "title": "Courses",
+  "intro": "Full, free courses to follow alongside the roadmap. StudySite doesn't replace the course: it shows where each course fits in the stages and topics, and your record stays here.",
+  "stageName": "Stage {order} · {title}",
+  "branchShort": "branch {title}",
+  "filters": {
+    "label": "Filter courses",
+    "stage": "Stage",
+    "language": "Language",
+    "access": "Access",
+    "allFem": "All",
+    "all": "All",
+    "core": "Core track",
+    "branches": "Branches"
+  },
+  "loading": "Loading courses…",
+  "count_one": "{count} course",
+  "count_other": "{count} courses",
+  "emptyTitle": "No courses match these filters",
+  "emptyBody": "Try another language or access type, or look at every stage.",
+  "clearFilters": "Clear filters",
+  "currentStage": "Your current stage",
+  "missing": "Missing a course? Courses are added only after someone on the team has opened and checked the page.",
+  "seeResources": "See the resource library too",
+  "card": {
+    "openNamed": "Open course: {title} {newTab}",
+    "open": "Open course",
+    "verifiedOn": "Checked on {date}",
+    "notVerified": "Not verified yet",
+    "facts": "About the course",
+    "alsoIn": "Also in {languages}",
+    "effort": "Effort:",
+    "before": "Before you start:",
+    "caveat": "Heads up:",
+    "units": "Units",
+    "unitNewTab": "({course}, opens in a new tab)",
+    "topics": "StudySite topics this course covers",
+    "stages": "Stages: {stages}"
+  }
+}

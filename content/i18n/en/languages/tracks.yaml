@@ -1,0 +1,21 @@
+# Overlay EN de content/languages/tracks.yaml (title e toolchain). Rascunho de agente: draft até revisão humana.
+- id: c
+  title: C
+  toolchain: C17 with gcc or clang (`cc -std=c17 -Wall -Wextra`); the concurrency example uses POSIX threads (`-pthread`), and the modules example lists symbols with `nm` (binutils).
+  review: {status: draft}
+- id: java
+  title: Java
+  toolchain: JDK 25 (Temurin, pinned in `mise.toml`). `java Main.java` compiles in memory and runs, with no separate `javac` step (since JDK 22, this includes the other files in the same source tree); the execution example uses `javac` to show the `.class` file.
+  review: {status: draft}
+- id: javascript
+  title: JavaScript
+  toolchain: Node.js 24 (pinned in `mise.toml`). `node main.js`, or `node main.mjs` in the ES module examples.
+  review: {status: draft}
+- id: typescript
+  title: TypeScript
+  toolchain: Node.js 24 runs `.ts` files by stripping the types without checking them (it only accepts erasable syntax). Type checking is `tsc --noEmit --strict`.
+  review: {status: draft}
+- id: python
+  title: Python
+  toolchain: CPython 3.14 (default build, with the GIL). `python3 main.py`.
+  review: {status: draft}

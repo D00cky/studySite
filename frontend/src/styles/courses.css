@@ -1,0 +1,51 @@
+/* Cursos: a página /cursos (grupos por etapa, cards) e a lista compacta no tópico. */
+
+.courses-page .filters { margin-bottom: var(--space-4); }
+.courses-count { margin: 0 0 var(--space-3); }
+
+.course-group { margin: 0 0 var(--space-6); }
+.course-group-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); margin: 0 0 var(--space-4); }
+.course-group-title .tag { font-size: var(--text-xs); }
+
+/* Etapas fora da atual: recolhidas num <details>, no mesmo desenho das etapas da Lista do roadmap. */
+.course-group.is-folded { margin-bottom: var(--space-3); }
+details.course-fold { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-1); }
+/* O marcador (::before) fica na primeira linha; título e contagem quebram juntos ao lado dele. */
+details.course-fold > summary { display: flex; align-items: baseline; gap: var(--space-1); padding: var(--space-3) var(--space-4); }
+.course-fold-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); min-width: 0; }
+details.course-fold > summary .course-group-title { margin: 0; font-size: var(--text-md); }
+.course-fold-count { color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
+.course-fold-body { padding: var(--space-4); }
+
+/* Uma coluna no celular; duas a partir de ~60rem. Cada card ocupa só a própria altura. */
+.course-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+@media (min-width: 60rem) {
+  .course-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.course-card { display: flex; flex-direction: column; gap: var(--space-3); height: 100%; }
+.course-card > * { margin: 0; }
+.course-head { display: grid; gap: var(--space-1); }
+.course-title { margin: 0; font-family: var(--font-display); font-size: var(--text-md); line-height: var(--leading-tight); overflow-wrap: anywhere; }
+.course-meta { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+
+.course-facts { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; padding: 0; }
+.course-facts .tag { white-space: normal; }
+.course-why { line-height: var(--leading-snug); }
+.course-effort { color: var(--text); }
+.course-caveat { font-size: var(--text-sm); line-height: var(--leading-snug); }
+
+.course-sub { margin: 0 0 var(--space-2); font-family: var(--font); font-size: var(--text-sm); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.course-unit-list { margin: 0; padding-left: 1.25rem; display: grid; gap: var(--space-1); font-size: var(--text-sm); }
+
+.course-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-top: auto; padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.course-foot-meta { margin: 0; }
+.course-verified { color: var(--success); font-weight: 600; }
+
+/* Página do tópico: lista compacta, um curso por linha. */
+.course-items { display: grid; gap: var(--space-2); }
+.course-item { display: grid; gap: 0.1rem; }
+.course-item-title { font-weight: 600; }
+
+/* O card já tem borda própria: sem a divisória de .list-plain entre os itens da grade. */
+.course-grid > li { padding: 0; border-bottom: 0; }

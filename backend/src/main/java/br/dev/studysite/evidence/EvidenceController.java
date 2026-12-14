@@ -93,7 +93,7 @@ class EvidenceController {
             throw ApiException.badRequest("Para compartilhar com o grupo, informe groupId.");
         }
         if (b.attemptId() != null && activity.findAttempt(user.id(), b.attemptId()).isEmpty()) {
-            throw ApiException.notFound("Tentativa não encontrada.");
+            throw ApiException.notFound("Tentativa não encontrada.", "Attempt not found.");
         }
         UUID id = evidence.create(user.id(), new EvidenceRepository.NewEvidence(b.groupId(), b.topicId(),
                 b.projectId(), b.milestoneId(), b.attemptId(), b.kind(), b.title().trim(), b.body(), b.url(),

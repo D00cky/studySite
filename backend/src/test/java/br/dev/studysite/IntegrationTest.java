@@ -30,11 +30,17 @@ abstract class IntegrationTest {
 
     /** Cria uma conta nova e devolve um cliente já autenticado. */
     protected ApiClient register(String name) {
+        return register(name, null);
+    }
+
+    /** Como {@link #register(String)}, mas envia o locale no cadastro (null = omite o campo). */
+    protected ApiClient register(String name, String locale) {
         ApiClient client = anonymous();
         String email = name.toLowerCase() + "-" + UUID.randomUUID() + "@example.test";
+        String localeField = locale == null ? "" : ", \"locale\": \"%s\"".formatted(locale);
         client.post("/api/auth/register", """
-                {"email": "%s", "displayName": "%s", "password": "senha-segura-123"}
-                """.formatted(email, name)).expect(201);
+                {"email": "%s", "displayName": "%s", "password": "senha-segura-123"%s}
+                """.formatted(email, name, localeField)).expect(201);
         client.email = email;
         return client;
     }

@@ -59,7 +59,7 @@ class GroupController {
     @Transactional
     GroupDetail join(@AuthenticationPrincipal AppUser user, @Valid @RequestBody JoinGroup body) {
         UUID groupId = groups.findByInviteCode(body.inviteCode())
-                .orElseThrow(() -> ApiException.notFound("Código de convite inválido."));
+                .orElseThrow(() -> ApiException.notFound("Código de convite inválido.", "Invalid invite code."));
         groups.addMember(groupId, user.id(), Access.LEARNER);
         return detail(groupId, user.id());
     }
@@ -75,7 +75,7 @@ class GroupController {
             @PathVariable UUID userId, @Valid @RequestBody RoleUpdate body) {
         access.requireMentor(groupId, user.id());
         String current = access.role(groupId, userId)
-                .orElseThrow(() -> ApiException.notFound("Membro não encontrado."));
+                .orElseThrow(() -> ApiException.notFound("Membro não encontrado.", "Member not found."));
         if (Access.MENTOR.equals(current) && Access.LEARNER.equals(body.role()) && groups.mentorCount(groupId) == 1) {
             throw ApiException.conflict("O grupo precisa de pelo menos um mentor.");
         }
@@ -93,7 +93,7 @@ class GroupController {
             throw ApiException.forbidden("Apenas mentores podem remover outras pessoas.");
         }
         String targetRole = access.role(groupId, userId)
-                .orElseThrow(() -> ApiException.notFound("Membro não encontrado."));
+                .orElseThrow(() -> ApiException.notFound("Membro não encontrado.", "Member not found."));
         if (Access.MENTOR.equals(targetRole) && groups.mentorCount(groupId) == 1) {
             throw ApiException.conflict("O grupo precisa de pelo menos um mentor.");
         }

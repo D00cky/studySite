@@ -100,14 +100,14 @@ class NoteController {
     }
 
     private NoteRepository.Note requireReadable(UUID id, UUID userId) {
-        NoteRepository.Note n = notes.find(id).orElseThrow(() -> ApiException.notFound("Nota não encontrada."));
+        NoteRepository.Note n = notes.find(id).orElseThrow(() -> ApiException.notFound("Nota não encontrada.", "Note not found."));
         if (n.userId().equals(userId)) {
             return n;
         }
         if ("group".equals(n.visibility()) && n.groupId() != null && access.role(n.groupId(), userId).isPresent()) {
             return n;
         }
-        throw ApiException.notFound("Nota não encontrada.");
+        throw ApiException.notFound("Nota não encontrada.", "Note not found.");
     }
 
     private NoteRepository.Note requireOwned(UUID id, UUID userId) {

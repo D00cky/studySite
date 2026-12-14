@@ -1,0 +1,310 @@
+# Overlay EN de content/topics/s01-tools.yaml (Etapa 1 — Ferramentas e execução).
+# Só campos traduzíveis; listas na mesma contagem e ordem do original. Rascunho de agente: draft até revisão humana.
+# Nomes de arquivos e pastas de laboratório foram traduzidos de forma consistente dentro de cada tópico.
+
+- id: terminal-shell
+  title: Terminal and shell
+  objective: Use the shell to navigate, inspect and combine programs, understanding that each command is a program the shell finds and runs.
+  whyItMatters: Servers, CI, containers and debugging tools are operated from the terminal. If you understand what the shell does with a command line, you can reproduce problems, automate tasks and read other people's scripts.
+  explanation: |
+    The terminal is just the window that displays text. The **shell** (bash, zsh, fish) is a program that reads a line, splits it into words, expands things like `*` and `$HOME`, and then looks for an executable named after the first word in the directories listed in `PATH`. When it finds one, it asks the operating system to create a process that runs that file, passing the remaining words as arguments.
+
+    Some commands are not files: `cd`, for example, is a *builtin*, because changing the current directory has to happen inside the shell itself. `type cd` and `type ls` show the difference.
+
+    The central idea: **the line you type is transformed before it reaches the program**. `echo *.c` does not receive the asterisk; it receives the list of files the shell has already expanded. Quotes change that transformation. Understanding this prevents most "works in my terminal but not in the script" problems.
+  misconceptions:
+    - claim: The terminal and the shell are the same thing.
+      correction: The terminal (emulator) draws characters; the shell interprets commands. You can swap one without swapping the other.
+    - claim: The program receives exactly the text I typed.
+      correction: The shell expands globs and variables and removes quotes first. The program receives an already processed list of arguments.
+    - claim: Every command is a file in /usr/bin.
+      correction: There are builtins (cd, export), functions and aliases. `type name` reveals what the shell is going to run.
+  exercise:
+    title: What does the program actually receive?
+    prediction: Before running it, write down how many arguments you think `printf '[%s]\n' *.txt "a b" $HOME` will print in a folder with three .txt files.
+    steps:
+      - Create a test folder with `mkdir -p ~/lab/shell && cd ~/lab/shell` and three files with `touch a.txt b.txt c.txt`.
+      - Run `printf '[%s]\n' *.txt "a b" $HOME` and compare it with your prediction.
+      - Repeat with `'*.txt'` in single quotes and with `"$HOME"` in double quotes. Write down the difference.
+      - Use `type printf`, `type cd` and `which printf` and explain why the answers differ.
+      - Find out in which `PATH` directory `ls` was found.
+    checks:
+      - You can explain, without looking it up, who expanded the `*` and when.
+      - You can tell a builtin from an executable with an example.
+  experiment:
+    title: Change PATH and break the shell on purpose
+    steps:
+      - In a new shell, run `PATH=/nothing ls` and observe the error message.
+      - Create a script `~/lab/shell/bin/ls` that prints "fake ls", make it executable and run `PATH=~/lab/shell/bin:$PATH ls`.
+      - Remove the script and explain what the shell did in each case.
+    observe:
+      - The "command not found" message and the exit code (`echo $?`).
+      - Which `ls` was run, and why.
+  reflectionQuestions:
+    - Why can't `cd` be a separate program?
+    - What is the difference between `rm *` and `rm '*'`? Which one is dangerous in the wrong folder?
+    - How would you find out which version of a program is being run?
+  completionCriteria:
+    - Correctly predicts the result of expansions with and without quotes in three examples.
+    - Explains how the shell finds an executable using PATH.
+    - Shows a record of the PATH experiment with commands and outputs.
+  evidencePrompts:
+    - Paste the exercise commands with their real outputs and mark where your prediction was wrong.
+    - Explain in 3–5 sentences the path from a command line to a running process.
+  firstAction: Open a terminal, run `echo $PATH | tr ':' '\n'` and write down how many directories appear.
+  kit:
+    - term: "type command"
+      use: "Find out whether a command is a builtin, alias, function or file, and which one the shell will run."
+    - term: "echo $PATH"
+      use: "See which directories the shell searches for executables, and in what order."
+    - term: "\"$var\" vs '$var'"
+      use: "Use double quotes to expand the variable without splitting it into words; single quotes for literal text."
+    - term: "echo rm *.log"
+      use: "See the list the glob will produce before running a destructive command."
+    - term: "man cmd / cmd --help"
+      use: "Read a command's local help before searching the internet."
+    - term: "Tab, Ctrl+R, cd -"
+      use: "Complete names, search the history and go back to the previous directory without retyping."
+  deepDive:
+    - title: Robust scripts (set -euo pipefail, trap, quoting)
+      why: When your CI or deploy scripts grow past a few lines and a silent failure halfway through becomes expensive.
+    - title: The full order of bash expansions
+      why: When debugging scripts whose brace expansion, command substitution and word splitting behave unexpectedly.
+    - title: Job control, tmux and remote sessions over SSH
+      why: When you start operating servers and need processes to keep running after you close the terminal.
+    - title: Dotfiles, aliases and customizing your environment
+      why: Once the basics are automatic and you want to speed up repetitive tasks and carry your setup to other machines.
+  review: {status: draft}
+
+- id: filesystem-permissions
+  title: Filesystem and permissions
+  objective: Navigate the directory tree and read and change permissions, explaining who can read, write or execute each file, and why.
+  whyItMatters: '"Permission denied" errors, secrets readable by any user and scripts that will not execute are everyday problems on servers and in CI. Permissions are also the operating system''s first line of defense.'
+  explanation: |
+    Everything starts at `/`. Absolute paths start from the root; relative paths start from the current directory (`pwd`). `.` is the current directory and `..` is its parent.
+
+    Every file has an **owner**, a **group** and three sets of permissions: for the owner (u), for the group (g) and for others (o). Each set has read (r), write (w) and execute (x). `ls -l` shows something like `-rwxr-x---`.
+
+    On directories, the bits change meaning: `r` lets you list names, `w` lets you create and delete entries and `x` lets you *traverse* the directory to reach what is inside. That is why you can have a readable file inside a directory you cannot get into.
+
+    In octal form, r=4, w=2, x=1: `chmod 640 secret.txt` means the owner reads and writes, the group only reads, and others get nothing.
+  misconceptions:
+    - claim: If a file has read permission, anyone can read it.
+      correction: You also need execute permission (x) on every directory along the path.
+    - claim: Deleting a file depends on the file's permissions.
+      correction: Deleting removes an entry from the directory; it depends on write permission on the directory.
+    - claim: chmod 777 fixes permission problems.
+      correction: It fixes the symptom by opening the file to everyone. Work out which user needs which access and grant only that.
+  exercise:
+    title: Permission matrix
+    prediction: Predict whether you will be able to read `vault/note.txt` after running `chmod 600 vault/note.txt` and `chmod 600 vault`.
+    steps:
+      - Create `~/lab/perm/vault/note.txt` with some text.
+      - "For each of the following combinations, predict and then test `cat`, `ls` and `rm`: directory 700/600/100 and file 600/400/000."
+      - Build a table with your prediction, the actual result and an explanation.
+      - Convert three permissions between symbolic and octal notation.
+    checks:
+      - The table has a prediction, result and explanation for each row.
+      - You can explain the difference between `x` on a file and on a directory.
+  experiment:
+    title: Protect a secrets file
+    steps:
+      - Create a fake `.env` file with a made-up "token".
+      - Check the default permissions with `ls -l` and `umask`.
+      - Adjust them so that only your user can read it, and confirm with `stat`.
+      - Find out why the default came out that way by investigating `umask`.
+    observe:
+      - The `stat` output before and after.
+      - The `umask` value and how it explains the initial permissions.
+  reflectionQuestions:
+    - Why shouldn't a web server run as root?
+    - What does an `x` bit without `r` allow on a directory?
+    - How would you check whether a secrets file on the server is exposed?
+  completionCriteria:
+    - Correctly predicts the result in at least 8 of the 9 combinations in the matrix.
+    - Converts permissions between symbolic and octal notation without looking it up.
+    - Explains what umask does with a verified example.
+  evidencePrompts:
+    - The permission matrix table with wrong predictions highlighted.
+    - The `stat` output of the protected secrets file.
+  firstAction: Run `ls -la ~` and explain the permissions of three of the files that appear.
+  kit:
+    - term: "ls -l"
+      use: "Read each file's type, owner, group and permissions (-rw-r-----)."
+    - term: "chmod 640 file (r=4, w=2, x=1)"
+      use: "Set permissions in octal; secrets get 600, private directories get 700."
+    - term: "chmod +x script.sh"
+      use: "Make a script executable (and check the shebang on the first line)."
+    - term: "stat file"
+      use: "Confirm a file's exact permissions, owner and timestamps."
+    - term: "x on every directory in the path"
+      use: "Explain a Permission denied: traversing a directory needs x; deleting needs w on the directory."
+    - term: "sudo chown $USER: file"
+      use: "Give your user back the project files that were created as root."
+    - term: "umask"
+      use: "See why new files are created with those default permissions."
+  deepDive:
+    - title: setuid, setgid and the sticky bit
+      why: When you want to understand why `passwd` can change root-owned files, or why everyone can write to `/tmp` without deleting each other's files.
+    - title: POSIX ACLs (getfacl/setfacl)
+      why: When the owner/group/others trio is not enough, for example to give read access to a single service user.
+    - title: Inodes, hard links and symlinks
+      why: When studying filesystems or investigating a full disk where deleted files still take up space.
+    - title: Capabilities and user namespaces
+      why: When you run services and containers with least privilege, without giving the process full root.
+  review: {status: draft}
+
+- id: processes-streams-exit-codes
+  title: Processes, stdin/stdout/stderr and exit codes
+  objective: Explain that every running program is a process with three standard streams and an exit code, and combine programs with pipes and redirections.
+  whyItMatters: CI scripts, healthchecks and data pipelines decide whether something "worked" by its exit code. Lost logs are almost always stderr going somewhere else. This comes back in operating systems, in the mini shell and in containers.
+  explanation: |
+    When the shell runs a program, it creates a **process**: a running program with an identifier (PID), its own memory and a table of open files. By convention, three entries in that table are already open: **0 = stdin**, **1 = stdout** and **2 = stderr**.
+
+    `>` redirects descriptor 1 to a file; `2>` redirects descriptor 2; `<` makes descriptor 0 read from a file. A pipe `a | b` connects the stdout of `a` to the stdin of `b` — both run **at the same time**.
+
+    When it finishes, the process returns a number from 0 to 255, the **exit code**. Zero means success; any other value means failure, and its exact meaning depends on the program. The shell stores the last one in `$?`. `&&` runs the next command only if the previous one exited with 0; `||` only if it failed.
+
+    Keeping stdout (data) separate from stderr (diagnostics) lets `program | other` pass only the data along while error messages stay visible.
+  misconceptions:
+    - claim: Error messages go to the same place as normal output.
+      correction: They go to stderr (descriptor 2). `cmd > out.txt` still shows errors on the screen.
+    - claim: In a pipe, the first command finishes before the second one starts.
+      correction: Both run in parallel; data flows as it is produced.
+    - claim: If the program printed "error", it failed.
+      correction: The exit code decides. Some programs print errors and exit with 0, which confuses scripts.
+  exercise:
+    title: Where did the output go?
+    prediction: Write down what will appear on the screen and in each file when you run `ls /etc /does-not-exist > out.txt 2> err.txt; echo $?`.
+    steps:
+      - Run the command from your prediction and inspect `out.txt`, `err.txt` and the number printed.
+      - Run `ls /does-not-exist 2>&1 | wc -l` and `ls /does-not-exist | wc -l`. Explain the difference.
+      - Try `true && echo yes`, `false && echo yes` and `false || echo plan-b`.
+      - Write a script `check.sh` that exits with 0 if a file exists and with 3 if it does not; verify it with `$?`.
+    checks:
+      - You can explain the order of `2>&1` relative to `>`.
+      - Your script returns different codes and you show this with `echo $?`.
+  experiment:
+    title: Watch a live pipe
+    steps:
+      - Run `yes | head -n 3` and explain why it ends, even though `yes` is infinite.
+      - In another terminal, run `sleep 100 | cat` and use `ps -o pid,ppid,stat,cmd --forest` to see both processes.
+      - Kill the `sleep` with `kill` and observe what happens to `cat`.
+    observe:
+      - The PIDs and the parent process (PPID) on each side of the pipe.
+      - The exit code the shell reports after the kill.
+  reflectionQuestions:
+    - Why can a CI pipeline "pass" even when a command in the middle fails? (Look up `set -o pipefail`.)
+    - What is the advantage of separating data and diagnostics into different streams?
+    - What does an exit code of 130 mean after Ctrl+C?
+  completionCriteria:
+    - Correctly predicts where stdout and stderr go in four different redirections.
+    - Writes a script with meaningful exit codes and demonstrates its behavior with && and ||.
+    - Shows the process tree of a pipeline and explains the parent/child relationship.
+  evidencePrompts:
+    - The check.sh script (link or text) and the `echo $?` outputs in both cases.
+    - The `ps --forest` output with an explanation of each line.
+  firstAction: Run `ls /does-not-exist; echo $?` and write down the number that appears.
+  kit:
+    - term: "cmd > out.txt 2> err.txt"
+      use: "Separate data (stdout, fd 1) from errors (stderr, fd 2) into different files."
+    - term: "cmd > all.log 2>&1"
+      use: "Send stdout and stderr to the same file (the 2>&1 comes after the >)."
+    - term: "a | b"
+      use: "Connect one program's stdout to another's stdin; both run at the same time."
+    - term: "echo $?"
+      use: "See the last command's exit code: 0 is success, any other value is failure."
+    - term: "cmd && on_success || on_failure"
+      use: "Chain commands based on the previous command's exit code."
+    - term: "echo \"error\" >&2; exit 1"
+      use: "Make your scripts report failure in a way other programs and CI understand."
+    - term: "ps -o pid,ppid,stat,cmd --forest / kill PID"
+      use: "See the process tree (parent and children) and terminate a process by its PID."
+  deepDive:
+    - title: fork, exec and wait
+      why: When you implement the mini shell or want to understand how servers and the shell itself create processes.
+    - title: dup2 and the file descriptor table
+      why: When implementing redirections and pipes in C, or debugging descriptors leaking in servers.
+    - title: Signals and trap
+      why: When you need graceful shutdown (SIGTERM in containers) or to clean up temporary files when a script is interrupted.
+    - title: stdio buffering
+      why: When output shows up out of order, or only at the end, because the program is writing to a pipe instead of the terminal.
+    - title: Inspecting processes through /proc
+      why: When debugging in production which files, environment variables and limits a process really has.
+  review: {status: draft}
+
+- id: git-fundamentals
+  title: Git fundamentals
+  objective: Use Git to record, inspect and undo changes, explaining the model of commits, branches and the working tree.
+  whyItMatters: All of the team's work — including the evidence on this site — goes through repositories. Understanding Git's model prevents lost work, makes reviews easier and lets you investigate when a bug was introduced.
+  explanation: |
+    Git stores **snapshots**, not differences. Each commit points to a complete file tree and to its parent commit(s), forming a directed acyclic graph. A **branch** is just a name that points to a commit; `HEAD` indicates where you are.
+
+    Three places matter: the **working tree** (files on disk), the **staging area/index** (what goes into the next commit) and the **repository** (commits already recorded). `git status` shows the differences between the three; `git add` copies from the working tree to the index; `git commit` records the index as a new snapshot.
+
+    Because commits are immutable and identified by a hash, "undoing" almost always means creating a new commit (`git revert`) or moving a name to another commit (`git reset`, `git switch`). `git reflog` remembers where HEAD has been, which makes it rare to lose anything that has already been committed.
+  misconceptions:
+    - claim: A branch is a copy of the files.
+      correction: It is a lightweight pointer to a commit. Creating a branch copies nothing.
+    - claim: git add saves my work.
+      correction: It only puts it in the staging area. Until you commit, the change is not in the history.
+    - claim: After a reset, the commit is gone forever.
+      correction: It stays reachable through the reflog for a good while, until garbage collection.
+  exercise:
+    title: Draw the graph before you look
+    prediction: Before running `git log --graph --oneline --all`, draw on paper the graph you expect after the steps below.
+    steps:
+      - Create a repository in `~/lab/git` and make three small commits on `main`.
+      - Create the `experiment` branch, make two commits on it, go back to `main` and make one more.
+      - Merge `experiment` into `main` and compare the real graph with your drawing.
+      - Use `git show HEAD~1` and `git diff HEAD~2 HEAD` and explain what each one shows.
+    checks:
+      - The drawing and the real graph match, or you can explain the difference.
+      - You can explain what HEAD is at that moment.
+  experiment:
+    title: Lose and recover a commit
+    steps:
+      - Make a commit with an important change.
+      - Run `git reset --hard HEAD~1` and confirm the change is gone from the working tree.
+      - Find the commit with `git reflog` and recover it by creating a branch.
+      - Repeat using `git revert` instead of reset and compare the histories.
+    observe:
+      - The commit hash before and after the recovery.
+      - The difference between the history with reset and with revert.
+  reflectionQuestions:
+    - Why is `git revert` preferable to `reset` on a shared branch?
+    - What does a small, well-described commit make easier in a review?
+    - How would you use the history to find out when a bug was introduced? (Look up `git bisect`.)
+  completionCriteria:
+    - Correctly draws the commit graph of a scenario with a branch and a merge.
+    - Recovers a "lost" commit using the reflog.
+    - Explains the difference between the working tree, the index and the repository.
+  evidencePrompts:
+    - A photo or text of the predicted graph next to the `git log --graph` output.
+    - The commands used to recover the commit, with the hashes.
+  firstAction: Run `git config --global --list` and check that your name and email are configured.
+  kit:
+    - term: "git status"
+      use: "See what changed and what is staged before running any other command."
+    - term: "git add <file>"
+      use: "Stage the changes that will go into the next commit."
+    - term: "git commit -m \"message\""
+      use: "Record a snapshot with a description of what changed."
+    - term: "git pull"
+      use: "Bring in the team's work before you start and before you push."
+    - term: "git push"
+      use: "Send your commits to the shared repository."
+  deepDive:
+    - title: Branches, diff and undoing (switch, merge, diff, log --graph, revert, reflog)
+      why: Right after the daily cycle, when working in parallel on a branch, reviewing what is about to go in or recovering a lost commit.
+    - title: Interactive rebase and rewriting history
+      why: When you need to clean up commits before opening a pull request, or the team adopts a linear history.
+    - title: git bisect to hunt down regressions
+      why: When a bug shows up and you know a good version and a bad one, but not which commit introduced it.
+    - title: Internals (blob, tree and commit objects, and refs)
+      why: When you want to understand why Git is fast, or recover from strange situations in the repository.
+    - title: Team workflows (pull requests, conventions, conflict resolution)
+      why: When the team grows and several people change the same code at the same time.
+    - title: Detecting secrets in the history
+      why: Before making a repository public, or when setting up CI to block leaked credentials.
+  review: {status: draft}

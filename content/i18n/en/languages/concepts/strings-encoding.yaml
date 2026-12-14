@@ -1,0 +1,63 @@
+# Overlay EN de content/languages/concepts/strings-encoding.yaml. Código, comando e saída não se traduzem.
+# Rascunho de agente: draft até revisão humana. Atenção: "é" (U+00E9) e "é" (e + U+0301) são bytes diferentes de propósito.
+id: strings-encoding
+title: Strings and encoding
+mechanism: |
+  Text goes through three layers that are easy to confuse:
+
+  1. **code point**: the Unicode number of a character (`U+00E9` is "é"; `U+1F642` is an emoji);
+  2. **encoding**: how those numbers become bytes. UTF-8 uses 1 to 4 bytes per code point. UTF-16 uses 16-bit units, and code points above `U+FFFF` take up two units (a *surrogate pair*);
+  3. **grapheme**: what a person sees as one character, which can be several code points (`e` followed by the combining accent `U+0301`).
+
+  The "length of the string" depends on which layer the language counts. All the examples use the same string, `a` + `é` + `U+1F642`: that is 3 code points, 7 bytes in UTF-8 and 4 UTF-16 units. Converting between bytes and text always requires knowing the encoding; with the wrong encoding, the result is corrupted text or an exception, depending on the language.
+
+  Experiment: before running, predict the length each language reports for this string.
+compareQuestions:
+  - >-
+    For `a` + `é` + `U+1F642`, what do `strlen` (C), `length()` (Java), `.length` (JS) and `len` (Python) count, and what is the value of each?
+  - >-
+    In which languages can indexing a string return half a character, and why?
+  - >-
+    What does each language do when decoding bytes that are not valid UTF-8? Does it throw an exception, replace them with `U+FFFD`, or not notice at all?
+  - >-
+    Why are `"é"` and `"é"` different in all five languages, and what fixes that?
+languages:
+  c:
+    semantics: >-
+      A string is a convention, not a type: an array of `char` terminated by `'\0'`. C knows nothing about encoding. `strlen` counts bytes up to the first `'\0'`,
+      and if the content is UTF-8 that number is not the number of characters. Counting code points, validating and converting encodings is your job (or a library's, such as `iconv`).
+    pitfall: >-
+      Cutting text by byte (a fixed-size buffer, `strncpy`) in the middle of a multibyte UTF-8 sequence, leaving an invalid byte at the end.
+      And binary data with a `'\0'` in the middle: every function in `<string.h>` stops there.
+  java:
+    semantics: >-
+      `String` is immutable, and its API works in **UTF-16 units** (`char` is 16 bits): `length()` and `charAt` count units, and code points above `U+FFFF` take up two `char`s
+      (a surrogate pair). Counting and iterating over characters requires `codePointCount`, `codePointAt` or `codePoints()`. Bytes only appear in explicit conversion
+      (`getBytes(charset)`, `new String(bytes, charset)`), which replaces invalid input instead of throwing an exception.
+    pitfall: >-
+      `substring` and `charAt` with an index in the middle of a surrogate pair break emojis. `getBytes()` and `new String(bytes)` without a charset use the platform default,
+      which has been UTF-8 since Java 18, but not on older JVMs.
+  javascript:
+    semantics: >-
+      Strings are immutable sequences of **UTF-16 units**. `length`, indexes, `charCodeAt` and `split("")` work in units, while the iterator (`for...of`, `[...s]`)
+      and `codePointAt` work in code points. Bytes live outside the string, in a `Uint8Array`, via `TextEncoder` and `TextDecoder`. Counting graphemes requires `Intl.Segmenter`.
+    pitfall: >-
+      Limiting the length, cutting with `slice` or reversing (`s.split("").reverse()`) by UTF-16 unit: emojis turn into broken pairs.
+      Comparing text from different sources without `normalize`.
+  typescript:
+    semantics: >-
+      Strings are the same as in JavaScript (UTF-16), and the `string` type says nothing about encoding or normalization. What the compiler does separate is `string` from `Uint8Array`:
+      you cannot use bytes where text is expected. UTF-8 validity only shows up at runtime, when decoding: by default `TextDecoder` replaces invalid bytes with `U+FFFD`,
+      and with `{ fatal: true }` it throws a `TypeError`.
+    pitfall: >-
+      Decoding external input with the default `TextDecoder` and not noticing corrupted data, because the replacement with `U+FFFD` is silent.
+      Treating a union of literals (`"utf-8" | "utf-16le"`) as validation: it restricts what your code writes, not what arrives over the network.
+  python:
+    semantics: >-
+      `str` is an immutable sequence of **code points**: `len` and indexes count code points, and an emoji is a single element. Bytes are a different type (`bytes`),
+      and mixing the two raises a `TypeError`; the bridge is always explicit (`encode`/`decode`). Decoding is strict by default (`UnicodeDecodeError`),
+      and `errors="replace"` or `errors="ignore"` are explicit choices.
+    pitfall: >-
+      Assuming a code point is a visible character: `"é"` has a `len` of 2 and is displayed as "é". Comparing or indexing user text without `unicodedata.normalize`.
+      Opening files without `encoding=`, which in Python 3.14 uses the system locale's encoding.
+review: {status: draft}

@@ -1,0 +1,46 @@
+{
+  "documentTitle": "Review: {title}",
+  "breadcrumb": {
+    "team": "Team",
+    "review": "Review"
+  },
+  "requestedBy": "Requested by {name} on {date}",
+  "reviewer": "Reviewer: {name}",
+  "claim": "Take this review",
+  "question": {
+    "label": "Question",
+    "prefix": "Question:"
+  },
+  "evidence": {
+    "title": "Evidence",
+    "aiAssistance": "AI assistance recorded:"
+  },
+  "feedback": {
+    "title": "Feedback",
+    "empty": "No feedback yet."
+  },
+  "closed": "This request has been closed.",
+  "form": {
+    "reply": "Reply",
+    "give": "Give feedback",
+    "requesterHint": "Answer the reviewer's questions. Whoever asks for a review can't approve their own work.",
+    "verdict": "Verdict",
+    "verdicts": {
+      "comment": "Comment",
+      "changes_requested": "Request changes",
+      "accepted": "Accept"
+    },
+    "reviewerHint": "Look at the reasoning, the invariants and whether the evidence backs up the conclusions.",
+    "label": "Your feedback",
+    "placeholder": "What works, what's missing and one question for them to think about",
+    "send": "Send feedback"
+  },
+  "close": {
+    "title": "Close request",
+    "confirmText": "Are you sure? Closing the request ends this review: no one can send feedback afterwards.",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "hint": "Close it once the conversation is over. The feedback history stays visible.",
+    "action": "Close request"
+  }
+}

@@ -1,0 +1,101 @@
+id: types-generics
+title: 'Tipos e genéricos: checagem estática, dinâmica e apagamento'
+mechanism: |
+  Um tipo diz quais operações fazem sentido sobre um valor. As linguagens diferem em **quem verifica** e **quando**:
+
+  - **Estática** (C, Java, TypeScript): o compilador verifica antes de rodar, a partir do tipo declarado ou inferido de cada expressão.
+  - **Dinâmica** (JavaScript, Python): o valor carrega o tipo, e a verificação acontece na operação, em runtime. A variável não tem tipo.
+  - **Forte ou fraca** é outra pergunta: quanto a linguagem converte sozinha. Python recusa `"5" + 2`; JavaScript converte; C converte `3.99` para `int` sem reclamar.
+
+  **Genéricos** permitem escrever um código para vários tipos. A pergunta-chave é o que sobra deles em runtime: em C, o "genérico" é `void *` e o tipo se perde; em Java, os argumentos de tipo são *apagados* (erasure) e o compilador insere casts; em TypeScript, tudo é apagado; em Python, `list[int]` é só uma anotação que o interpretador não checa.
+
+  Experimento: em cada exemplo, encontre a linha onde um erro de tipo *passaria* sem aviso e preveja em que momento (compilação, inserção, leitura ou nunca) ele vai aparecer.
+topics: [c-types-functions, java-fundamentals]
+compareQuestions:
+  - Em qual linguagem um `Integer` dentro de uma `List<String>` é detectado na inserção, em qual na leitura, e em qual nunca? Que mecanismo (erasure, cast inserido, checagem dinâmica) explica cada caso?
+  - O `tsc` aceita um `Ponto` onde se espera um `Vetor` porque os dois têm a mesma forma. Java aceitaria? E Python com `Protocol`?
+  - Por que `max([10, "100"])` lança erro em Python, mas `maior([10, 9, "100"])` devolve `"100"` em JavaScript?
+  - O que `_Generic` em C e os genéricos de Java têm em comum quanto ao momento em que o tipo é decidido?
+languages:
+  c:
+    semantics: >-
+      Tipagem estática e fraca: cada expressão tem um tipo decidido na compilação, mas há muitas conversões implícitas (`double` para `int` trunca, `void *` vira qualquer ponteiro
+      sem cast). Não há genéricos: código reutilizável recebe `void *` mais o tamanho em bytes, como `qsort` e `memcpy`, e quem chama promete o tipo certo.
+      `_Generic` (C11) escolhe uma expressão pelo tipo estático do argumento, em tempo de compilação. Um literal de caractere como `'x'` tem tipo `int` em C.
+    pitfall: >-
+      Errar o tamanho ou o tipo numa API `void *` (`qsort` com o `sizeof` de outro tipo, comparador lendo `int` num array de `double`) compila sem aviso e corrompe dados
+      ou tem comportamento indefinido. Conversões que perdem informação só avisam com `-Wconversion`, que não está em `-Wall -Wextra`.
+    example: examples/types-generics/c/main.c
+    run: cc -std=c17 -Wall -Wextra -o /tmp/main main.c && /tmp/main
+    expectedOutput: |
+      troca: a=2 b=1
+      qsort: 10 20 30
+      _Generic: int double char * int
+      int t = 3.99 -> 3 | double d = 7 / 2 -> 3.0
+  java:
+    semantics: >-
+      Tipagem estática e nominal: um tipo só é compatível com outro se declarar a relação (`extends`, `implements`). Genéricos são checados na compilação e apagados
+      (type erasure): `List<String>` e `List<Integer>` são a mesma classe em runtime, e o compilador insere um cast onde o valor é lido. Arrays, ao contrário,
+      são reificados: guardam o tipo do elemento e checam cada escrita. Primitivos não entram em genéricos; o autoboxing converte `int` em `Integer`.
+    pitfall: >-
+      Raw types e casts não checados (`@SuppressWarnings("unchecked")`) deixam entrar o tipo errado sem erro; a `ClassCastException` só aparece depois, na leitura, longe da causa.
+      Não dá para fazer `new T()` nem `instanceof List<String>`, porque o `T` não existe em runtime.
+    example: examples/types-generics/java/Main.java
+    run: java Main.java
+    expectedOutput: |
+      maior: 9 | b
+      mesma classe: true
+      size: 1 (aceitou um Integer)
+      ClassCastException na leitura, nao na insercao
+      tipo do array: String[]
+      Object o = 10 guarda um: Integer
+  javascript:
+    semantics: >-
+      Tipagem dinâmica e fraca: variáveis não têm tipo, valores têm (`typeof` informa a categoria). Operadores convertem operandos sozinhos (`>` entre número e string
+      converte a string para número). Toda função aceita qualquer argumento; um erro de tipo só aparece se a operação inválida acontecer, e muitas vezes vira `NaN`
+      ou `undefined` em vez de exceção.
+    pitfall: >-
+      `typeof null === "object"` e `typeof [] === "object"`: use `x === null` e `Array.isArray`. Um campo que falta (`c.raio` em `{}`) vira `undefined`, a conta vira `NaN`
+      e o erro se propaga calado até bem longe da causa.
+    example: examples/types-generics/javascript/main.js
+    run: node main.js
+    expectedOutput: |
+      typeof: number
+      typeof depois: string
+      maior: 9 | b
+      maior([10, 9, '100']): "100"
+      typeof null: object | typeof []: object | Array.isArray([]): true
+      area({raio: 1}): 3 | area({}): NaN
+      area(undefined): TypeError
+  typescript:
+    semantics: >-
+      Tipagem estática, **estrutural** e apagada: um valor é compatível com um tipo se tiver a forma exigida, qualquer que seja o nome. Genéricos com restrições
+      (`T extends ...`) são verificados pelo `tsc` e não existem em runtime. `unknown` obriga a estreitar o tipo antes de usar; `any` desliga a checagem.
+      Para dados externos, a ponte entre tipo e valor é uma função de checagem em runtime com *type predicate* (`x is Ponto`).
+    pitfall: >-
+      `any` se espalha: um `any` atribuído a uma variável `number` passa sem aviso e o erro volta a ser de runtime. Usar `as Tipo` em JSON externo no lugar de validar.
+      Supor que um genérico impede misturar tipos: `T` pode ser inferido como a união `number | string`.
+    example: examples/types-generics/typescript/main.ts
+    run: node main.ts
+    expectedOutput: |
+      maior: 9 | b
+      misturado: "100"
+      ehPonto(entrada): false | ehPonto(p): true
+      n declarado number, typeof n: string
+  python:
+    semantics: >-
+      Tipagem dinâmica e forte: o objeto carrega o tipo, os nomes não, e não há conversão implícita entre `str` e números. As anotações (`n: int`, `list[int]`,
+      `def f[T]`) são guardadas em `__annotations__` mas o interpretador não as verifica; quem verifica são ferramentas externas como mypy e pyright.
+      `list[int]` em runtime é a própria `list` com metadados, e `isinstance` recusa genéricos parametrizados.
+    pitfall: >-
+      Achar que a anotação protege em runtime: `dobro("ab")` devolve `"abab"` sem erro. Rodar o projeto sem um checador de tipos e tratar as anotações como verificação.
+    example: examples/types-generics/python/main.py
+    run: python3 main.py
+    expectedOutput: |
+      maior: 9 | b
+      dobro('ab'): abab
+      anotacoes de dobro: {'n': <class 'int'>, 'return': <class 'int'>}
+      max([10, '100']): TypeError
+      type(list[int]()): list | __args__: (<class 'int'>,)
+      isinstance com list[int]: TypeError
+      x: int -> str

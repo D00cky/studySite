@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Resource } from '../api/types'
+import { useT } from '../i18n'
+import { useLabels } from '../lib/labels'
 import { formatTimestamp, youtubeId, youtubeStart } from '../lib/youtube'
 
 /**
@@ -19,7 +21,14 @@ export function VideoList({ videos }: { videos: Resource[] }) {
 }
 
 function VideoCard({ video }: { video: Resource }) {
+  const t = useT()
+  const labels = useLabels()
   const [playing, setPlaying] = useState(false)
+  const frame = useRef<HTMLIFrameElement>(null)
+  // O botão de play some ao trocar pelo player; o foco segue para o iframe em vez de cair no body.
+  useEffect(() => {
+    if (playing) frame.current?.focus()
+  }, [playing])
   const id = youtubeId(video.url)
   const start = youtubeStart(video.url)
   return (
@@ -27,13 +36,14 @@ function VideoCard({ video }: { video: Resource }) {
       <div className="video-frame">
         {id && playing ? (
           <iframe
+            ref={frame}
             src={`https://www.youtube-nocookie.com/embed/${id}?${start ? `start=${start}&` : ''}autoplay=1`}
             title={video.title}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
           />
         ) : id ? (
-          <button type="button" className="video-facade" onClick={() => setPlaying(true)} aria-label={`Assistir: ${video.title}`}>
+          <button type="button" className="video-facade" onClick={() => setPlaying(true)} aria-label={t('common.video.watch', { title: video.title })}>
             <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" loading="lazy" />
             <span className="video-play" aria-hidden="true">
               ▶
@@ -44,20 +54,22 @@ function VideoCard({ video }: { video: Resource }) {
             <span className="video-play" aria-hidden="true">
               ▶
             </span>
-            <span className="visually-hidden">{video.title} (abre em nova aba)</span>
+            <span className="visually-hidden">
+              {video.title} {t('common.newTab')}
+            </span>
           </a>
         )}
       </div>
       <div className="video-meta">
         <strong>{video.title}</strong>
         <span className="muted small">{video.author}</span>
-        {start !== null && <span className="video-start">▶ a partir de {formatTimestamp(start)}</span>}
+        {start !== null && <span className="video-start">{t('common.video.startsAt', { time: formatTimestamp(start) })}</span>}
         {video.section && video.section !== video.title && <span className="small">{video.section}</span>}
         <span className="small">
-          {video.language === 'pt-BR' ? 'Português' : 'Inglês'} ·{' '}
+          {labels.language[video.language]} ·{' '}
           <a href={video.url} target="_blank" rel="noopener noreferrer">
-            {id ? 'Abrir no YouTube' : 'Abrir'}
-            <span className="visually-hidden"> (abre em nova aba)</span>
+            {id ? t('common.video.openYoutube') : t('common.video.open')}
+            <span className="visually-hidden"> {t('common.newTab')}</span>
           </a>
         </span>
       </div>

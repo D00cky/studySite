@@ -1,9 +1,48 @@
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { server } from '../test/server'
-import { api, ApiError } from './client'
+import { api, ApiError, setRequestLocale } from './client'
+
+afterEach(() => {
+  setRequestLocale(null)
+  localStorage.clear()
+})
 
 describe('api client', () => {
+  // Antes do login o backend não conhece o idioma da pessoa: o Accept-Language faz a tela de
+  // login em inglês receber os erros (Problem Details) em inglês.
+  it('envia Accept-Language com o idioma atual da interface', async () => {
+    const seen: (string | null)[] = []
+    server.use(
+      http.get('/api/auth/csrf', () => {
+        document.cookie = 'XSRF-TOKEN=t; path=/'
+        return HttpResponse.json({ token: 't' })
+      }),
+      http.post('/api/auth/login', ({ request }) => {
+        seen.push(request.headers.get('Accept-Language'))
+        return HttpResponse.json({ detail: 'Invalid email or password.' }, { status: 401 })
+      }),
+    )
+    setRequestLocale('en')
+    await expect(api.post('/api/auth/login', { email: 'a@b.c', password: 'x' })).rejects.toThrow('Invalid email or password.')
+    setRequestLocale('pt-BR')
+    await expect(api.post('/api/auth/login', { email: 'a@b.c', password: 'x' })).rejects.toThrow()
+    expect(seen).toEqual(['en', 'pt-BR'])
+  })
+
+  it('sem idioma definido pela interface, usa a escolha salva neste navegador', async () => {
+    localStorage.setItem('studysite-locale', 'en')
+    let header: string | null = null
+    server.use(
+      http.get('/api/curriculum/policies', ({ request }) => {
+        header = request.headers.get('Accept-Language')
+        return HttpResponse.json({})
+      }),
+    )
+    await api.get('/api/curriculum/policies')
+    expect(header).toBe('en')
+  })
+
   it('faz GET com cookies da mesma origem e devolve JSON', async () => {
     server.use(http.get('/api/curriculum/policies', () => HttpResponse.json({ ok: true })))
     await expect(api.get('/api/curriculum/policies')).resolves.toEqual({ ok: true })
@@ -50,11 +89,11 @@ describe('api client', () => {
     expect(error.message).toBe('Grupo não encontrado.')
   })
 
-  it('usa uma mensagem genérica quando a resposta de erro não tem corpo', async () => {
+  it('sem corpo no erro, a mensagem fica vazia: o ErrorMessage escolhe o texto pelo status, no idioma da interface', async () => {
     server.use(http.get('/api/auth/me', () => new HttpResponse(null, { status: 401 })))
     const error = (await api.get('/api/auth/me').catch((e: unknown) => e)) as ApiError
     expect(error.status).toBe(401)
-    expect(error.message).toMatch(/sessão/i)
+    expect(error.message).toBe('')
   })
 
   it('aceita respostas 204 sem corpo', async () => {

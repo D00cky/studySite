@@ -1,0 +1,56 @@
+/* Linguagens (/linguagens): matriz conceito × linguagem, trilhas e comparação lado a lado.
+   Mesma direção "Bancada": --font-display nos títulos, mono só no código, sem cor nova. */
+
+/* Matriz: rola na horizontal no celular em vez de espremer as 6 colunas. */
+.table-scroll { overflow-x: auto; margin: var(--space-3) 0 var(--space-5); }
+.language-matrix { width: 100%; min-width: 40rem; border-collapse: collapse; font-size: var(--text-sm); }
+.language-matrix th, .language-matrix td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+.language-matrix thead th { font-family: var(--font-display); font-weight: 600; color: var(--text); border-bottom-color: var(--line); }
+.language-matrix tbody th { font-weight: 500; }
+.language-matrix tbody th .tag { margin-left: var(--space-1); }
+/* Células curtas (✓ / —): o nome acessível carrega o texto completo; a legenda abaixo explica os símbolos. */
+.matrix-cell { display: inline-flex; align-items: center; justify-content: center; min-height: 2rem; min-width: 2rem; }
+.matrix-yes { font-weight: 700; text-decoration: none; font-size: var(--text-md); }
+.matrix-yes:hover { text-decoration: underline; }
+.matrix-no { color: var(--muted); }
+.table-scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.language-matrix-section .table-scroll { margin-bottom: var(--space-2); }
+.matrix-legend { margin-bottom: var(--space-5); }
+/* Motivos do "não se aplica": nota de rodapé da matriz, discreta, abaixo da legenda. */
+.matrix-notes-title { margin: 0 0 var(--space-2); font-size: var(--text-base); }
+.matrix-notes { margin: 0 0 var(--space-5); padding-left: var(--space-4); max-width: 70ch; }
+.matrix-notes li { margin-bottom: var(--space-1); }
+
+.track-card-title { margin: 0 0 var(--space-2); font-family: var(--font-display); }
+.track-order li { margin-bottom: var(--space-2); }
+/* Sempre numa linha própria sob o título do conceito: alinhamento previsível em qualquer largura. */
+.track-concept-progress { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin-top: var(--space-1); }
+/* Título do callout da toolchain: h2 de verdade, no tamanho de subtítulo (não menor que o corpo). */
+.track-toolchain h2 { margin-top: 0; font-size: var(--text-md); }
+
+/* Conceito: mecanismo e, ao lado, onde registrar a prática. */
+.concept-intro { display: grid; gap: var(--space-5); margin-top: var(--space-4); }
+@media (min-width: 60rem) {
+  .concept-intro { grid-template-columns: minmax(0, 1fr) 20rem; align-items: start; }
+}
+.concept-practice h2 { margin-top: 0; font-size: var(--text-md); }
+.concept-local { margin: 0; }
+
+/* Comparação: abas no celular (ConceptComparePage), lado a lado a partir de 60rem. */
+.concept-compare { margin-top: var(--space-6); }
+.compare-picker { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: var(--space-3) 0 var(--space-4); }
+.compare-picker .field { margin: 0; min-width: 11rem; }
+.compare-grid { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 60rem) {
+  .compare-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.compare-column { min-width: 0; }
+.compare-column-title { margin-top: 0; font-family: var(--font-display); font-size: var(--text-lg); }
+.compare-sub { margin: var(--space-4) 0 var(--space-2); font-size: var(--text-sm); font-weight: 600; color: var(--muted); }
+.compare-code, .compare-output { margin: var(--space-4) 0 0; }
+.compare-file { font-family: var(--mono); font-size: var(--text-xs); color: var(--comment); margin-bottom: var(--space-1); }
+/* Código e saída nunca quebram linha: a coluna da saída é alinhada; rola na horizontal (pre focável). */
+.compare-column pre { white-space: pre; overflow-x: auto; }
+.compare-output pre { margin: 0; white-space: pre; overflow-x: auto; }
+.compare-tabs { margin-bottom: var(--space-3); }
+.compare-tabs button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }

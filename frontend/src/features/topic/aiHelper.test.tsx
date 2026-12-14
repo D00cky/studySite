@@ -59,6 +59,12 @@ describe('pedir ajuda a uma IA externa', () => {
     expect(await navigator.clipboard.readText()).toBe(prompt)
   })
 
+  it('o bloco do prompt tem rótulo em português, sem nome de arquivo', async () => {
+    const { helper } = await openHelper()
+    expect(within(helper).queryByText('prompt.md')).not.toBeInTheDocument()
+    expect(within(helper).getByText('Prompt', { selector: '.code-lang' })).toBeInTheDocument()
+  })
+
   it('registra o uso com ferramenta, pergunta, trecho da resposta e a verificação feita', async () => {
     let body: Record<string, string> = {}
     server.use(

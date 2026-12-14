@@ -1,0 +1,98 @@
+id: memory-aliasing
+title: Memória e alias (referência, cópia e ponteiros)
+mechanism: |
+  Uma variável guarda um valor. Quando esse valor é um endereço (um ponteiro em C, uma referência nas outras linguagens), copiar a variável copia o endereço e não o objeto. Os dois nomes passam a ser **aliases** do mesmo objeto, e uma mutação feita por um deles aparece no outro.
+
+  As cinco linguagens passam argumentos **por valor**. O que muda é o que é esse valor. Em C, pode ser uma struct inteira (que é copiada) ou um ponteiro. Em Java, JavaScript, TypeScript e Python, o valor de um objeto é a referência, modelo chamado de *call by sharing*. Daí vem a regra que vale nas quatro: dentro da função, **mutar** o objeto afeta quem chamou, e **reatribuir** o parâmetro não afeta.
+
+  Cópia rasa (uma coleção nova com os mesmos elementos) e cópia profunda (tudo duplicado) são operações explícitas, nunca efeito do `=`.
+
+  Experimento: antes de rodar, desenhe caixas (variáveis) e setas (referências) para cada linha. Depois confira cada linha da saída contra o desenho.
+topics: [pointers, stack-heap-lifetime, dynamic-allocation-ownership]
+compareQuestions:
+  - Em qual das linguagens uma função pode fazer o chamador passar a enxergar outro objeto, e não só o mesmo objeto alterado? Qual mecanismo permite isso?
+  - Com `b = a`, por que `b += ["c"]` em Python altera `a` quando é uma lista, mas não quando é uma tupla?
+  - O que `const` em JS e `Readonly<T>` em TS impedem, exatamente? Em que momento (compilação ou execução) e por qual caminho de acesso?
+  - O que é duplicado ao copiar uma struct em C, e o que é duplicado ao copiar um objeto JS com spread?
+languages:
+  c:
+    semantics: >-
+      Toda atribuição e toda passagem de argumento copiam bytes: uma struct é copiada inteira, e um ponteiro copia só o endereço.
+      Aliases existem apenas por ponteiros explícitos (`&x`). O array é a exceção: como parâmetro, ele decai para um ponteiro para o primeiro elemento,
+      então a função recebe um alias e não uma cópia. Reatribuir um parâmetro ponteiro muda só a cópia local do endereço.
+    pitfall: >-
+      Devolver ou guardar o endereço de uma variável local, que aponta para uma área da stack que deixa de valer no `return`.
+      Ou manter dois ponteiros para o mesmo bloco do heap e dar `free` por um deles: o outro fica pendurado, e usá-lo é comportamento indefinido.
+    example: examples/memory-aliasing/c/main.c
+    run: cc -std=c17 -Wall -Wextra -o /tmp/main main.c && /tmp/main
+    expectedOutput: |
+      dentro de move_copia: p.x = 99
+      apos move_copia: a.x = 1
+      apos move_ptr: a.x = 99
+      apos troca_alvo: a.x = 99
+      a.y = 70, b.y = 50
+      v[0] = 0
+  java:
+    semantics: >-
+      Java passa tudo por valor; para objetos, o valor copiado é a referência. Mutar o objeto pelo parâmetro (`lista.add`) é visível para quem chamou,
+      e reatribuir o parâmetro (`lista = new ArrayList<>()`) muda só a cópia local. Não há ponteiro para variável nem aritmética de ponteiros,
+      e o garbage collector libera o objeto quando nenhuma referência alcançável aponta mais para ele.
+    pitfall: >-
+      Expor a lista interna de um objeto (um `getItens()` que devolve o próprio campo): quem chama ganha um alias e altera o estado por fora.
+      Também é comum achar que `new ArrayList<>(orig)` isola os elementos; é uma cópia rasa.
+    example: examples/memory-aliasing/java/Main.java
+    run: java Main.java
+    expectedOutput: |
+      n = 1
+      apos adiciona: [a, b]
+      apos reatribui: [a, b]
+      a = [a, b, c]
+      orig = [x!], mesma lista? false
+  javascript:
+    semantics: >-
+      Como em Java, a passagem é por valor, e o valor de um objeto é a referência (*call by sharing*). Primitivos são imutáveis, então neles nunca há alias observável.
+      `const` impede reatribuir o nome, não mutar o objeto. Spread (`{...o}`, `[...a]`) e `Object.assign` copiam só o primeiro nível;
+      `structuredClone` copia em profundidade.
+    pitfall: >-
+      Copiar um estado com spread e depois mutar um objeto aninhado: a mudança aparece também no original (em React, isso corrompe o estado anterior).
+      E achar que `const` deixa o objeto imutável.
+    example: examples/memory-aliasing/javascript/main.js
+    run: node main.js
+    expectedOutput: |
+      apos muta: a.x = 99
+      apos reatribui: a.x = 99
+      b === a: true | a.x = 5
+      a.x = 5 | a.interno.y = 42
+      a.interno.y = 42 | funda.interno.y = 7
+      s = abcd | t = abc
+  typescript:
+    semantics: >-
+      A execução é a do JavaScript. `readonly` e `Readonly<T>` restringem só **aquele caminho de acesso**, e só na compilação: outro alias mutável altera o mesmo objeto,
+      e o compilador aceita atribuir um `Readonly<T>` a uma variável `T` mutável. Imutabilidade na execução exige `Object.freeze`, que é rasa.
+    pitfall: >-
+      Tratar `Readonly<T>` como garantia de que o objeto não muda. Ele só impede que *este* código escreva; o valor lido por ele pode mudar,
+      porque o objeto é compartilhado com quem tem um alias mutável.
+    example: examples/memory-aliasing/typescript/main.ts
+    run: node main.ts
+    expectedOutput: |
+      visto pela view readonly: 0
+      congelada.saldo: 11
+      Reflect.set em objeto congelado: false
+      real.saldo: 5
+      real.hist: 1,2
+  python:
+    semantics: >-
+      Nomes são ligados a objetos. Atribuir (`b = a`) e passar argumentos nunca copiam, só criam mais uma referência. Mutar pelo parâmetro é visível fora da função,
+      e religar o nome local não é. `+=` depende do tipo: em objetos mutáveis (`list`), chama `__iadd__` e muta no lugar; em imutáveis (`tuple`, `int`, `str`),
+      cria um objeto novo e religa o nome.
+    pitfall: >-
+      Argumento default mutável (`def f(x, log=[])`): o default é avaliado uma vez, quando a função é definida, e a mesma lista é compartilhada por todas as chamadas.
+      Use `None` como default e crie a lista dentro da função.
+    example: examples/memory-aliasing/python/main.py
+    run: python3 main.py
+    expectedOutput: |
+      apos anexa: ['a', 'b']
+      apos reatribui: ['a', 'b']
+      lista: a = ['a', 'b', 'c'] | b is a: True
+      tupla: t = (1,) | u is t: False
+      default mutavel: ['x', 'y']

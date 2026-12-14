@@ -3,13 +3,20 @@ import { useCallback, useEffect, useState } from 'react'
 export type Theme = 'dark' | 'light'
 const KEY = 'studysite-theme'
 
-/** Preferência local do leitor; escuro é o padrão. localStorage pode falhar (modo privado). */
+/** Tema do sistema (prefers-color-scheme); claro quando o navegador não informa. */
+function systemTheme(): Theme {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
+/** Preferência salva do leitor; sem ela, segue o sistema. localStorage pode falhar (modo privado). */
 export function storedTheme(): Theme {
+  let saved: string | null = null
   try {
-    return localStorage.getItem(KEY) === 'light' ? 'light' : 'dark'
+    saved = localStorage.getItem(KEY)
   } catch {
-    return 'dark'
+    // sem acesso ao armazenamento: vale o sistema
   }
+  return saved === 'light' || saved === 'dark' ? saved : systemTheme()
 }
 
 export function applyTheme(theme: Theme) {

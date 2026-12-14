@@ -1,0 +1,28 @@
+# Fixture do self-test: tudo aqui deve passar. O cwd é read-only, então o C compila em /tmp (via `cc`, nome POSIX).
+id: demo-hello
+languages:
+  c:
+    example: examples/demo-hello/c/main.c
+    run: cc -std=c17 -Wall -Wextra -Werror -o /tmp/main main.c && /tmp/main
+    expectedOutput: |
+      ola de C
+  java:
+    example: examples/demo-hello/java/Main.java
+    run: java Main.java
+    expectedOutput: |
+      ola de Java 25
+  javascript:
+    example: examples/demo-hello/javascript/main.js
+    run: node main.js
+    expectedOutput: |
+      ola de JavaScript janeiro 1
+  typescript:
+    example: examples/demo-hello/typescript/main.ts
+    run: node main.ts
+    expectedOutput: |
+      ola de TypeScript
+  python:
+    example: examples/demo-hello/python/main.py
+    run: python3 main.py
+    expectedOutput: |
+      ola de Python 3.14

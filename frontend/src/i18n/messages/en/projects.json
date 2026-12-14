@@ -1,0 +1,103 @@
+{
+  "eyebrow": "projects",
+  "title": "Projects",
+  "intro": "Projects that expose mechanisms: investigate how software works, implement the essentials, trigger failures and explain your decisions. They all start by retyping a reference and share the same domain — tasks.",
+  "groups": {
+    "build": {
+      "title": "Build your own",
+      "intro": "Rebuild from scratch the tools you use every day — compiler, database, Git, malloc, emulator, Raft. It's the most direct way to understand the mechanism from the inside."
+    },
+    "labs": {
+      "title": "Labs by stage",
+      "intro": "Smaller projects, tied to one roadmap stage, that expose one mechanism at a time."
+    },
+    "cumulative": {
+      "title": "Cumulative project",
+      "intro": "The task CLI that grows into a platform, bringing together what the stages teach."
+    }
+  },
+  "card": {
+    "topics": "Topics",
+    "milestones_one": "{count} milestone · ~{duration}",
+    "milestones_other": "{count} milestones · ~{duration}",
+    "cumulative": "Cumulative",
+    "planned": "Details planned"
+  },
+  "page": {
+    "back": "Projects",
+    "planned": "This project's details are still planned: the question, minimal version and milestones are here, but full criteria and experiments will come later.",
+    "minimal": "Minimal version",
+    "prerequisites": "Prerequisites:",
+    "constraints": "Constraints that protect the skill",
+    "extensions": "Extensions",
+    "edgeCases": "Edge cases",
+    "failureExperiments": "Failure experiments",
+    "tools": "Tools for observing",
+    "acceptance": "Acceptance criteria",
+    "evidence": "Evidence for the review",
+    "reviewQuestions": "Questions for the spoken explanation",
+    "milestones": "Milestones",
+    "minutes": "~{minutes} min",
+    "milestoneCode": "Milestone code: {milestone}"
+  },
+  "practice": {
+    "tab": "Practice",
+    "title": "Practice before building",
+    "comment": "# references to retype by hand (no pasting)",
+    "license": "{license} license",
+    "method": "See the full method and its sources"
+  },
+  "start": {
+    "title": "Where to start",
+    "group": "Group",
+    "alreadyStarted": "{group} has already started this project. The milestones and contributions are there.",
+    "openInTeam": "Open in team",
+    "createHint": "Creates the project in {group}: milestone status is shared and each person records their own contribution. Finishing a group milestone doesn't count as individual proficiency; that comes from your reviewed evidence.",
+    "startInTeam": "Start with the team",
+    "soloHint": "Start with the first milestone and record what you did as evidence linked to it. The evidence stays private: only you can see it.",
+    "firstMilestone": "Start with milestone 0: {title}",
+    "noMilestones": "This project has no milestones defined yet.",
+    "withOthers": "Want to do it with other people? {link}.",
+    "joinGroup": "Join a group to track milestones"
+  },
+  "evidence": {
+    "title": "Record evidence: {milestone}",
+    "hint": "Record what you did and what you observed: commits, the real output of a triggered error, what you still don't understand.",
+    "fieldTitle": "Title",
+    "kind": "Type",
+    "kinds": {
+      "text": "Text",
+      "repository": "Repository",
+      "artifact": "Artifact (link)"
+    },
+    "link": "Link",
+    "body": "What you did and what you observed",
+    "bodyPlaceholder": "What you retyped, what broke and the output that proves it",
+    "ai": "AI assistance (if any)",
+    "submit": "Record evidence",
+    "saved": "Evidence recorded on the milestone. It stays private."
+  },
+  "group": {
+    "team": "Team",
+    "crumb": "Group project",
+    "callout": "Milestones are shared. Finishing a group milestone doesn't mark anyone as proficient: each person records their own contribution and explains it in review. {link}.",
+    "fullProject": "See the full project",
+    "milestones": "Milestones",
+    "statusOf": "Status of {milestone}",
+    "status": {
+      "todo": "To do",
+      "in_progress": "In progress",
+      "done": "Done"
+    },
+    "contributions": "Contributions",
+    "emptyTitle": "No contributions recorded yet",
+    "emptyBody": "Record what you did on a milestone in the form below.",
+    "form": "Record my contribution",
+    "milestone": "Milestone",
+    "noMilestone": "None in particular",
+    "bodyPlaceholder": "What you implemented, what broke and the output that proves it",
+    "aiPlaceholder": "E.g. I asked for a review of the parser",
+    "submit": "Record contribution",
+    "saved": "Contribution recorded."
+  }
+}

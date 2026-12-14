@@ -1,0 +1,84 @@
+{
+  "title": "Meu progresso",
+  "intro": "Quanto você estudou, como costuma estudar e para onde está indo. O ritmo é seu: 20 ou 40 minutos contam igual.",
+  "journey": {
+    "title": "Do ponto A ao ponto B",
+    "pointA": "ponto A",
+    "now": "agora",
+    "next": "próximo",
+    "after": "depois",
+    "pointB": "ponto B",
+    "startedOn": "Começou em {date}.",
+    "startsToday": "Seu ponto A é hoje: o primeiro bloco de foco marca o começo.",
+    "coreStage": "Etapa {index} de {total}: {title}.",
+    "branchStage": "{kind}: {title}.",
+    "loading": "Carregando a trilha…",
+    "counts": "{demonstrated}, {started} de {total}.",
+    "demonstrated_one": "{count} tópico demonstrado",
+    "demonstrated_other": "{count} tópicos demonstrados",
+    "started_one": "{count} iniciado",
+    "started_other": "{count} iniciados",
+    "open": "Abrir {title}",
+    "pickTopic": "Escolher um tópico na trilha",
+    "goal": "Etapa {index}: {title}. Não importa o ritmo, cada bloco aproxima."
+  },
+  "time": {
+    "title": "Tempo estudado",
+    "emptyTitle": "Nenhum bloco de foco ainda",
+    "emptyBody": "Use o botão “Iniciar foco”, no topo da página. Cada bloco, mesmo interrompido, entra aqui.",
+    "thisWeek": "nesta semana",
+    "total_one": "no total, em {count} bloco",
+    "total_other": "no total, em {count} blocos",
+    "weeksLabel": "Minutos por semana",
+    "weekOf": "semana de {date}: {minutes}",
+    "currentWeek": "esta semana"
+  },
+  "pattern": {
+    "title": "Seu padrão",
+    "typicalBlock": "Bloco típico",
+    "peak": "Rende mais",
+    "peakHour": "por volta das {hour}h",
+    "hour": "{hour}h",
+    "busiestDay": "Dia com mais estudo",
+    "hint": "Use isso para marcar estudo nos horários em que você já rende, em vez de lutar contra eles."
+  },
+  "topicTime": {
+    "title": "Tempo por tópico"
+  },
+  "built": {
+    "title": "O que você já construiu",
+    "emptyTitle": "Nada registrado ainda",
+    "emptyAction": "Ver projetos",
+    "emptyBody": "Repositórios e artefatos que você registrar como evidência aparecem aqui.",
+    "project": "projeto",
+    "more": "+{count} no progresso detalhado.",
+    "demonstrated": "Demonstrado em revisão",
+    "lastDemonstrated": "Última habilidade demonstrada: {topic} ({date})"
+  },
+  "stages": {
+    "title": "Progresso por etapa",
+    "started_one": "{count} iniciado",
+    "started_other": "{count} iniciados",
+    "meterLabel": "{title}: tópicos demonstrados",
+    "meterText_one": "{done} de {total} demonstrados, {count} iniciado sem demonstração",
+    "meterText_other": "{done} de {total} demonstrados, {count} iniciados sem demonstração",
+    "hint": "Barra cheia: demonstrado em revisão. Barra clara e o texto “iniciado”: começado, ainda sem revisão. Sem metas diárias."
+  },
+  "calendar": {
+    "title": "Calendário de estudo",
+    "period": "Período do calendário",
+    "last12Months": "Últimos 12 meses",
+    "summary": "{days} com estudo · {minutes} de foco no período",
+    "days_one": "{count} dia",
+    "days_other": "{count} dias",
+    "studyDays_one": "{count} dia com estudo",
+    "studyDays_other": "{count} dias com estudo",
+    "gridSummary": "{days}, {minutes} de foco",
+    "scrollLabel": "Calendário, role na horizontal para ver mais semanas",
+    "gridLabel": "Dias do calendário: {summary}",
+    "dayWithFocus": "{minutes} de foco em {date}",
+    "dayEmpty": "Sem estudo em {date}",
+    "less": "menos",
+    "more": "mais"
+  }
+}

@@ -53,6 +53,15 @@ describe('blocos de código', () => {
     expect(screen.getByRole('button', { name: 'Copiado' })).toBeInTheDocument()
   })
 
+  it('anuncia "Copiado" numa live region', async () => {
+    const user = userEvent.setup()
+    render(<Markdown text={'```bash\ngcc -c hello.c\n```'} />)
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent('')
+    await user.click(screen.getByRole('button', { name: 'Copiar código' }))
+    expect(status).toHaveTextContent('Copiado')
+  })
+
   it('mostra a linguagem do bloco na barra acima do código', () => {
     render(<Markdown text={'```bash\nls -l\n```'} />)
     expect(screen.getByText('bash', { selector: '.code-lang' })).toBeInTheDocument()

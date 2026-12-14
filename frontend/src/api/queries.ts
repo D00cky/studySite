@@ -1,14 +1,20 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { useLocale } from '../i18n/hooks'
+import { isLocale, type Locale } from '../i18n/locales'
 import { api } from './client'
 import type {
+  Activity,
+  ConceptPage,
   Attempt,
   ContinueView,
+  Course,
   Evidence,
   FocusBlock,
   FocusCalendar,
   GroupDetail,
   GroupProjectDetail,
   HelpSignal,
+  LanguagesIndex,
   Me,
   MemberProgress,
   Metrics,
@@ -23,6 +29,7 @@ import type {
   ReviewThread,
   Roadmap,
   SelfAssessment,
+  StudyGap,
   StudySession,
   Suggestion,
   TeamSession,
@@ -35,12 +42,17 @@ import type {
 // Chaves de cache. Prefixos permitem invalidar em grupo (ex.: tudo de "me").
 export const keys = {
   me: ['me'] as const,
-  roadmap: ['curriculum', 'roadmap'] as const,
-  policies: ['curriculum', 'policies'] as const,
-  topic: (id: string) => ['curriculum', 'topic', id] as const,
-  resources: (filters: Record<string, string>) => ['curriculum', 'resources', filters] as const,
-  projects: ['curriculum', 'projects'] as const,
-  project: (id: string) => ['curriculum', 'project', id] as const,
+  // Currículo: o idioma faz parte da chave. Com staleTime: Infinity, uma chave sem lang
+  // devolveria do cache o texto no idioma anterior depois da troca.
+  roadmap: (lang: Locale) => ['curriculum', 'roadmap', lang] as const,
+  policies: (lang: Locale) => ['curriculum', 'policies', lang] as const,
+  topic: (id: string, lang: Locale) => ['curriculum', 'topic', id, lang] as const,
+  resources: (filters: Record<string, string>, lang: Locale) => ['curriculum', 'resources', filters, lang] as const,
+  projects: (lang: Locale) => ['curriculum', 'projects', lang] as const,
+  project: (id: string, lang: Locale) => ['curriculum', 'project', id, lang] as const,
+  courses: (filters: CourseFilters, lang: Locale) => ['curriculum', 'courses', filters, lang] as const,
+  languages: (lang: Locale) => ['curriculum', 'languages', lang] as const,
+  concept: (id: string, lang: Locale) => ['curriculum', 'concept', id, lang] as const,
   continue: ['mine', 'continue'] as const,
   progress: ['mine', 'progress'] as const,
   workspace: (topicId: string) => ['mine', 'workspace', topicId] as const,
@@ -53,7 +65,9 @@ export const keys = {
   myReviews: ['mine', 'reviews'] as const,
   focus: ['mine', 'focus'] as const,
   metrics: ['mine', 'metrics'] as const,
-  calendar: (year: number | null) => ['mine', 'calendar', year] as const,
+  calendar: (year: number | null, tz: string) => ['mine', 'calendar', year, tz] as const,
+  activity: (days: number, tz: string) => ['mine', 'activity', days, tz] as const,
+  studyGaps: ['mine', 'study-gaps'] as const,
   group: (id: string) => ['group', id] as const,
   groupPart: (id: string, part: string) => ['group', id, part] as const,
   review: (id: string) => ['review', id] as const,
@@ -74,26 +88,42 @@ export function useMe() {
   return useQuery({ queryKey: keys.me, queryFn: () => api.get<Me>('/api/auth/me'), retry: false })
 }
 
-export function useLogin() {
+/**
+ * Troca de pessoa: descarta o cache da sessão anterior, mas mantém a query `me` viva. Com
+ * `qc.clear()` ela seria removida e o I18nProvider (que já a observa) ficaria preso na antiga,
+ * sem seguir o idioma do perfil que acabou de entrar.
+ */
+function useSignIn() {
   const qc = useQueryClient()
+  return (me: Me) => {
+    qc.removeQueries({ predicate: (q) => q.queryKey[0] !== keys.me[0] })
+    qc.setQueryData(keys.me, me)
+  }
+}
+
+/**
+ * Login. `locale`: idioma escolhido na própria tela de entrar; se diferente do perfil, o perfil
+ * é atualizado logo depois (a escolha explícita vale mais que a gravada antes).
+ */
+export function useLogin() {
+  const signIn = useSignIn()
   return useMutation({
-    mutationFn: (body: { email: string; password: string }) => api.post<Me>('/api/auth/login', body),
-    onSuccess: (me) => {
-      qc.clear()
-      qc.setQueryData(keys.me, me)
+    mutationFn: async ({ locale, ...body }: { email: string; password: string; locale?: Locale }) => {
+      const me = await api.post<Me>('/api/auth/login', body)
+      if (!locale || me.locale === locale) return me
+      // Falhar aqui não impede a entrada: segue com o idioma do perfil.
+      return api.patch<Me>('/api/auth/me', { locale }).catch(() => me)
     },
+    onSuccess: signIn,
   })
 }
 
 export function useRegister() {
-  const qc = useQueryClient()
+  const signIn = useSignIn()
   return useMutation({
-    mutationFn: (body: { email: string; displayName: string; password: string }) =>
+    mutationFn: (body: { email: string; displayName: string; password: string; locale: Locale }) =>
       api.post<Me>('/api/auth/register', body),
-    onSuccess: (me) => {
-      qc.clear()
-      qc.setQueryData(keys.me, me)
-    },
+    onSuccess: signIn,
   })
 }
 
@@ -101,70 +131,137 @@ export function useLogout() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: () => api.post<void>('/api/auth/logout'),
-    onSuccess: () => qc.clear(),
+    onSuccess: async () => {
+      // Como no login: sem qc.clear(), que removeria a query `me` debaixo do I18nProvider e o
+      // deixaria achando que ainda há sessão (idioma do perfil por cima da escolha local e PATCH
+      // sem login). Resetar `me` zera o dado no lugar e avisa quem observa; o resto é descartado.
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== keys.me[0] })
+      await qc.resetQueries({ queryKey: keys.me })
+    },
   })
 }
 
 export function useUpdateProfile() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: { displayName?: string; weeklyMode?: string }) => api.patch<Me>('/api/auth/me', body),
-    onSuccess: (me) => {
+    mutationFn: (body: { displayName?: string; weeklyMode?: string; locale?: Me['locale'] }) => api.patch<Me>('/api/auth/me', body),
+    onSuccess: (me, body) => {
+      const before = qc.getQueryData<Me>(keys.me)?.locale
       qc.setQueryData(keys.me, me)
-      void qc.invalidateQueries({ queryKey: keys.continue })
+      // Sem ?lang, /api/me/continue e /api/me/topics/{id} devolvem textos de conteúdo no locale
+      // salvo: trocar o idioma exige buscar de novo todos os dados pessoais.
+      const localeChanged = body.locale !== undefined && body.locale !== before
+      void qc.invalidateQueries({ queryKey: localeChanged ? MINE : keys.continue })
     },
   })
 }
 
 // --- Currículo ---------------------------------------------------------------------
 
-const STATIC = { staleTime: Infinity }
+/**
+ * Trocar o idioma muda a chave do currículo; sem placeholder a query volta a "pending", a página
+ * vira skeleton e desmonta (perdendo rascunhos digitados). Aqui o dado anterior fica na tela até
+ * o novo idioma chegar, mas só quando a chave difere apenas no idioma (o último elemento): ao
+ * navegar para outro tópico, mostrar o tópico anterior seria mentira.
+ */
+function keepAcrossLang<T>(previous: T | undefined, previousQuery?: { queryKey: QueryKey }, key?: QueryKey): T | undefined {
+  if (!previousQuery || !key) return undefined
+  const before = previousQuery.queryKey
+  if (before.length !== key.length) return undefined
+  const same = before.slice(0, -1).every((part, i) => JSON.stringify(part) === JSON.stringify(key[i]))
+  return same ? previous : undefined
+}
+
+/** Opções comuns das queries de currículo: cache eterno e dado anterior durante a troca de idioma. */
+function curriculumQuery<T>(queryKey: QueryKey, queryFn: () => Promise<T>) {
+  return {
+    queryKey,
+    queryFn,
+    staleTime: Infinity,
+    placeholderData: (previous: T | undefined, previousQuery?: { queryKey: QueryKey }) =>
+      keepAcrossLang(previous, previousQuery, queryKey),
+  }
+}
+
+/**
+ * Idioma do conteúdo = idioma da interface (?lang= em todo /api/curriculum). Lê o perfil aqui
+ * também: uma rota recém-montada já vê `me` no cache antes de o I18nProvider ser notificado,
+ * e buscaria uma vez no idioma anterior. Durante a troca otimista vale o idioma escolhido.
+ */
+function useContentLang(): Locale {
+  const { locale, switching } = useLocale()
+  const { data: me } = useQuery({ queryKey: keys.me, queryFn: () => api.get<Me>('/api/auth/me'), retry: false, enabled: false })
+  if (switching || !me || !isLocale(me.locale)) return locale
+  return me.locale
+}
+
+/** URL de currículo com ?lang= somado aos outros parâmetros. */
+function curriculumUrl(path: string, params: Record<string, string> = {}, lang: Locale) {
+  return `${path}?${new URLSearchParams({ ...params, lang })}`
+}
 
 export function useRoadmap() {
-  return useQuery({ queryKey: keys.roadmap, queryFn: () => api.get<Roadmap>('/api/curriculum'), ...STATIC })
+  const lang = useContentLang()
+  return useQuery(curriculumQuery(keys.roadmap(lang), () => api.get<Roadmap>(curriculumUrl('/api/curriculum', {}, lang))))
 }
 
 export function usePolicies() {
-  return useQuery({ queryKey: keys.policies, queryFn: () => api.get<Policies>('/api/curriculum/policies'), ...STATIC })
+  const lang = useContentLang()
+  return useQuery(curriculumQuery(keys.policies(lang), () => api.get<Policies>(curriculumUrl('/api/curriculum/policies', {}, lang))))
 }
 
 export function useTopicPage(id: string) {
-  return useQuery({
-    queryKey: keys.topic(id),
-    queryFn: () => api.get<TopicPage>(`/api/curriculum/topics/${encodeURIComponent(id)}`),
-    ...STATIC,
-  })
+  const lang = useContentLang()
+  return useQuery(curriculumQuery(keys.topic(id, lang), () => api.get<TopicPage>(curriculumUrl(`/api/curriculum/topics/${encodeURIComponent(id)}`, {}, lang))))
 }
 
 export function useResources(filters: Record<string, string>) {
-  const params = new URLSearchParams(Object.entries(filters).filter(([, v]) => v))
-  return useQuery({
-    queryKey: keys.resources(Object.fromEntries(params)),
-    queryFn: () => api.get<Resource[]>(`/api/curriculum/resources?${params}`),
-    ...STATIC,
-  })
+  const lang = useContentLang()
+  const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v))
+  return useQuery(curriculumQuery(keys.resources(params, lang), () => api.get<Resource[]>(curriculumUrl('/api/curriculum/resources', params, lang))))
 }
 
 /** Busca rápida na biblioteca (paleta de comandos): só consulta com 2+ caracteres. */
 export function useResourceSearch(q: string) {
+  const lang = useContentLang()
   return useQuery({
-    queryKey: keys.resources({ q }),
-    queryFn: () => api.get<Resource[]>(`/api/curriculum/resources?${new URLSearchParams({ q })}`),
+    ...curriculumQuery(keys.resources({ q }, lang), () => api.get<Resource[]>(curriculumUrl('/api/curriculum/resources', { q }, lang))),
     enabled: q.length >= 2,
-    ...STATIC,
   })
 }
 
 export function useProjects() {
-  return useQuery({ queryKey: keys.projects, queryFn: () => api.get<ProjectSummary[]>('/api/curriculum/projects'), ...STATIC })
+  const lang = useContentLang()
+  return useQuery(curriculumQuery(keys.projects(lang), () => api.get<ProjectSummary[]>(curriculumUrl('/api/curriculum/projects', {}, lang))))
 }
 
 export function useProject(id: string) {
-  return useQuery({
-    queryKey: keys.project(id),
-    queryFn: () => api.get<Project>(`/api/curriculum/projects/${encodeURIComponent(id)}`),
-    ...STATIC,
-  })
+  const lang = useContentLang()
+  return useQuery(curriculumQuery(keys.project(id, lang), () => api.get<Project>(curriculumUrl(`/api/curriculum/projects/${encodeURIComponent(id)}`, {}, lang))))
+}
+
+export interface CourseFilters {
+  stage?: string
+  topic?: string
+}
+
+/** Cursos completos que cobrem uma etapa e/ou um tópico (filtros combinam com E). */
+export function useCourses(filters: CourseFilters = {}) {
+  const lang = useContentLang()
+  const params = Object.fromEntries(Object.entries(filters).filter((e): e is [string, string] => Boolean(e[1])))
+  return useQuery(curriculumQuery(keys.courses(params, lang), () => api.get<Course[]>(curriculumUrl('/api/curriculum/courses', params, lang))))
+}
+
+/** Trilhas por linguagem e a lista de conceitos (matriz conceito × linguagem). */
+export function useLanguages() {
+  const lang = useContentLang()
+  return useQuery(curriculumQuery(keys.languages(lang), () => api.get<LanguagesIndex>(curriculumUrl('/api/curriculum/languages', {}, lang))))
+}
+
+/** Um conceito com as 5 linguagens (comparação lado a lado). */
+export function useConcept(id: string) {
+  const lang = useContentLang()
+  return useQuery(curriculumQuery(keys.concept(id, lang), () => api.get<ConceptPage>(curriculumUrl(`/api/curriculum/languages/${encodeURIComponent(id)}`, {}, lang))))
 }
 
 // --- Registros pessoais -------------------------------------------------------------
@@ -487,11 +584,28 @@ export function useMetrics() {
 }
 
 export function useFocusCalendar(year: number | null) {
+  // O fuso entra na chave: outro fuso é outro calendário de dias locais, não o mesmo cache.
+  const tz = localTimeZone()
   return useQuery({
-    queryKey: keys.calendar(year),
+    queryKey: keys.calendar(year, tz),
     queryFn: () =>
-      api.get<FocusCalendar>(
-        `/api/me/focus-calendar?${new URLSearchParams({ tz: localTimeZone(), ...(year ? { year: String(year) } : {}) })}`,
-      ),
+      api.get<FocusCalendar>(`/api/me/focus-calendar?${new URLSearchParams({ tz, ...(year ? { year: String(year) } : {}) })}`),
   })
+}
+
+// --- Painel pessoal ---------------------------------------------------------------------
+
+/** O que a pessoa fez nos últimos `days` dias locais (no fuso do navegador). */
+export function useActivity(days = 7) {
+  // O fuso entra na chave: outro fuso é outra janela de dias locais, não o mesmo cache.
+  const tz = localTimeZone()
+  return useQuery({
+    queryKey: keys.activity(days, tz),
+    queryFn: () => api.get<Activity>(`/api/me/activity?${new URLSearchParams({ days: String(days), tz })}`),
+  })
+}
+
+/** Lacunas do ciclo: tentativa sem evidência, evidência sem revisão, tópico sem autoavaliação. */
+export function useStudyGaps() {
+  return useQuery({ queryKey: keys.studyGaps, queryFn: () => api.get<StudyGap[]>('/api/me/study-gaps') })
 }

@@ -39,6 +39,7 @@ final class ApiClient {
     private final MockMvc mvc;
     private final JsonMapper json;
     private final Map<String, Cookie> cookies = new LinkedHashMap<>();
+    private final Map<String, String> headers = new LinkedHashMap<>();
     private boolean sendCsrf = true;
     String email;
 
@@ -50,6 +51,12 @@ final class ApiClient {
     /** Desliga o token CSRF para testar a proteção. */
     ApiClient withoutCsrf() {
         sendCsrf = false;
+        return this;
+    }
+
+    /** Cabeçalho enviado em todas as chamadas seguintes (ex.: Accept-Language). */
+    ApiClient header(String name, String value) {
+        headers.put(name, value);
         return this;
     }
 
@@ -87,6 +94,7 @@ final class ApiClient {
             if (body != null) {
                 req.contentType(MediaType.APPLICATION_JSON).content(body);
             }
+            headers.forEach(req::header);
             if (!cookies.isEmpty()) {
                 req.cookie(cookies.values().toArray(Cookie[]::new));
             }

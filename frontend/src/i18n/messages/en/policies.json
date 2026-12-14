@@ -1,0 +1,18 @@
+{
+  "title": "How we study",
+  "loop": "Learning cycle",
+  "origin": "Where it comes from",
+  "caveats": "Caveats",
+  "records": "Separate records",
+  "ai": "AI policy",
+  "agreements": "Agreements:",
+  "routine": {
+    "title": "Flexible routine",
+    "intro": "Pick up from the last skill you demonstrated and from your restart note. No streaks, no penalties.",
+    "noMilestones": "Does not complete learning milestones.",
+    "session": "A 25-minute session",
+    "minutes": "({minutes} min)"
+  },
+  "roles": "Roles in team sessions",
+  "levels": "Self-assessment levels"
+}

@@ -1,0 +1,10 @@
+# Fixture do self-test: notApplicable é pulado, não falha.
+id: demo-skip
+languages:
+  c:
+    notApplicable: C não tem esse mecanismo.
+  python:
+    example: examples/demo-skip/python/main.py
+    run: python3 main.py
+    expectedOutput: |
+      2

@@ -1,0 +1,109 @@
+id: values-identity
+title: Valores e identidade
+mechanism: |
+  Toda linguagem responde a duas perguntas diferentes: **estes dois valores são iguais?** e **estes dois nomes se referem ao mesmo objeto?** A segunda é *identidade*, que na prática quer dizer o mesmo endereço de memória. A primeira é *igualdade de valor*, e cada linguagem decide o que ela significa para cada tipo.
+
+  O operador `==` (ou `===`) responde a uma pergunta ou à outra conforme o tipo dos operandos. Para escalares (`int`, `double`, `bool`), ele compara o valor. Para objetos acessados por referência, na maioria das linguagens compara a identidade. Igualdade de valor entre tipos compostos é um método (`equals`, `__eq__`) ou código seu.
+
+  Experimento: antes de rodar cada exemplo, escreva a sua previsão para cada linha `true`/`false` e só depois compare com a saída.
+topics: [c-types-functions, java-fundamentals, javascript-browser]
+compareQuestions:
+  - Em quais das cinco linguagens `==` entre duas strings com o mesmo texto compara o conteúdo, e em quais compara endereços?
+  - Por que `Integer 127 == 127` é `true` e `128 == 128` é `false` em Java? Qual mecanismo parecido faz `int('100') is int('100')` ser `True` no CPython?
+  - Um `record` Java, uma `dataclass` Python e um objeto literal JS com os mesmos campos são comparados com outro igual. Qual deles dá igual, e por quê?
+  - O que muda na execução quando o TypeScript aceita um `Ponto` onde se espera um `Vetor`?
+languages:
+  c:
+    semantics: >-
+      Tudo é valor: escalares, structs e ponteiros. `==` compara escalares e ponteiros, e identidade é comparar endereços.
+      Não existe `==` para struct (não compila). Um array usado numa expressão decai para o endereço do primeiro elemento, então comparar dois arrays compara endereços.
+      Igualdade de conteúdo é sempre explícita: `strcmp`, ou comparação campo a campo.
+    pitfall: >-
+      `if (s == "abc")` compara o endereço de `s` com o de um literal e quase sempre dá falso; gcc e clang avisam com `-Wall`.
+      Para structs, `memcmp` parece funcionar, mas também compara os bytes de padding, cujo valor é indeterminado.
+    example: examples/values-identity/c/main.c
+    run: cc -std=c17 -Wall -Wextra -o /tmp/main main.c && /tmp/main
+    expectedOutput: |
+      int a == b: 1
+      e1 == e2 (enderecos): 0
+      strcmp(s1, s2) == 0 (conteudo): 1
+      p == s1: 1
+      p1 e p2 campo a campo: 1
+  java:
+    semantics: >-
+      Tipos primitivos (`int`, `double`, `boolean`...) são valores, e `==` compara esses valores. Todo o resto é referência: `==` compara identidade,
+      e `equals` é o método de igualdade de valor. O padrão herdado de `Object.equals` também é identidade. `String`, os wrappers (`Integer`...) e `record`
+      sobrescrevem `equals` e `hashCode` para comparar o conteúdo.
+    pitfall: >-
+      Comparar `String` ou `Integer` com `==`. Funciona em testes pequenos por causa da internação de literais e do cache de `Integer.valueOf` (-128 a 127),
+      e falha com valores lidos da entrada ou maiores que 127. Outro erro: sobrescrever `equals` sem `hashCode`, o que quebra `HashMap` e `HashSet`.
+    example: examples/values-identity/java/Main.java
+    run: java Main.java
+    expectedOutput: |
+      int a == b: true
+      s1 == s2: false
+      s1.equals(s2): true
+      Integer 127 == 127: true
+      Integer 128 == 128: false
+      Integer 128 equals: true
+      Object equals: false
+      record equals: true
+      Objects.equals(null, null): true
+  javascript:
+    semantics: >-
+      Primitivos (`number`, `string`, `boolean`, `bigint`, `symbol`, `undefined`, `null`) comparam por valor, strings inclusive.
+      Objetos, incluindo arrays e funções, comparam por identidade em `===` e em `==`, e não há `equals` padrão.
+      `===` tem duas exceções numéricas (`NaN !== NaN` e `0 === -0`) que `Object.is` não tem. `==` converte os tipos antes de comparar.
+    pitfall: >-
+      Esperar que `[1] === [1]` seja verdadeiro, ou usar objetos em `Set` e como chaves de `Map` achando que eles deduplicam por conteúdo.
+      Testar `NaN` com `x === NaN`, que é sempre falso; use `Number.isNaN`.
+    example: examples/values-identity/javascript/main.js
+    run: node main.js
+    expectedOutput: |
+      'abc' === 'abc': true
+      p1 === p2: false
+      p1 === p3: true
+      [1] === [1]: false
+      NaN === NaN: false
+      Object.is(NaN, NaN): true
+      0 === -0: true
+      Object.is(0, -0): false
+      '1' == 1: true
+      null == undefined: true
+      mesmoPonto(p1, p2): true
+  typescript:
+    semantics: >-
+      Na execução vale o JavaScript: os tipos são apagados, e `===` continua comparando primitivos por valor e objetos por identidade.
+      O que muda é a checagem estática. Os tipos são **estruturais**: mesma forma quer dizer tipo compatível, sem identidade nominal.
+      O compilador também recusa comparações entre tipos sem sobreposição (erro TS2367).
+    pitfall: >-
+      Achar que dois nomes de tipo impedem a mistura de valores: `UserId` e `OrderId` declarados como `string` são intercambiáveis.
+      Para ter tipos nominais, use um *brand* só de tipo, sabendo que na execução os valores continuam sendo strings comuns.
+    example: examples/values-identity/typescript/main.ts
+    run: node main.ts
+    expectedOutput: |
+      p === v: true
+      p === q: false
+      userId === orderId (como string): true
+      typeof userId: string
+      igual(p, q): true
+  python:
+    semantics: >-
+      Tudo é objeto e todo nome é uma referência. `==` chama `__eq__` (igualdade de valor, definida pelo tipo), e `is` compara identidade (o que `id()` mostra).
+      Classes comuns herdam o `__eq__` de `object`, que é identidade; `@dataclass` gera um `__eq__` que compara os campos.
+    pitfall: >-
+      Usar `is` para comparar números ou strings. No CPython, os ints de -5 a 256 são pré-alocados e strings curtas podem ser internadas,
+      então `is` acerta em testes pequenos e erra com outros valores. `is` serve para singletons como `None`, `True` e sentinelas.
+    example: examples/values-identity/python/main.py
+    run: python3 main.py
+    expectedOutput: |
+      a == b: True
+      a is b: False
+      a is c: True
+      Ponto == Ponto: True
+      Caixa == Caixa: False
+      int('100') is int('100'): True
+      int('1000') is int('1000'): False
+      x is None: True
+      nan == nan: False
+      nan in [nan]: True

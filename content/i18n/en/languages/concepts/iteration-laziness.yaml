@@ -1,0 +1,67 @@
+# Overlay EN de content/languages/concepts/iteration-laziness.yaml. Código, comando e saída não se traduzem.
+# Rascunho de agente: draft até revisão humana.
+id: iteration-laziness
+title: "Iteration and laziness: iterators, generators and streams"
+mechanism: |
+  Iterating means asking for "the next one" until there is none left. Behind every modern `for` there is a **protocol** with two parts: an *iterable*, which knows how to create an iterator, and an *iterator*, which keeps the position and hands out one element at a time (`hasNext`/`next` in Java, `next()` returning `{value, done}` in JS, `__next__` with `StopIteration` in Python).
+
+  This protocol enables **laziness**: an element is only computed when someone asks for it. Observable consequences:
+
+  - a lazy pipeline processes **element by element** (it filters and maps the first before looking at the second) and can stop early;
+  - infinite sources work, as long as something limits them (`limit`, `take`, `islice`);
+  - an iterator is **single-pass**: once exhausted, iterating again yields nothing. An iterable (list, `range`), on the other hand, creates a new iterator for each `for`.
+
+  A *generator* (`function*`, a `def` with `yield`) is a function that pauses at `yield` and resumes at the next `next()`, keeping its local variables between calls.
+
+  Experiment: in the examples with logging, predict the exact order of the lines (who prints first, the consumer or the generator) and how many elements are read from the source.
+compareQuestions:
+  - >-
+    Why does the Java stream log end with `[f1, f2, m2]` instead of processing all six elements? What would change with `.toList()` instead of `findFirst()`?
+  - >-
+    Does iterating twice over the same object give everything again or nothing, for a generator (JS and Python), a `range`, a `Stream` and a Java `Iterable`? What is the difference between an iterable and an iterator?
+  - >-
+    How much memory does `[1, 2, 3, 4].map(f).find(g)` use compared to `naturais().map(f).find(g)`? And how many calls to `f` happen in each case?
+  - >-
+    Without an iteration protocol in C, where is the position state kept? What happens when you copy that state?
+languages:
+  c:
+    semantics: >-
+      There is no iteration protocol and no generators. You iterate by index or by pointer, with the end marked by a "one past the last" pointer, which may be computed
+      but not read. An iterator is a struct with the position plus a `next` function that returns whether there is another element; copying it copies the position. The language's only
+      lazy evaluation is the short-circuiting of `&&`, `||` and `?:`.
+    pitfall: >-
+      Reading `*fim` or going past the limit with `<=` instead of `<`: undefined behavior, which often does not fail right away. Keeping a pointer into a
+      dynamic array and then calling `realloc`: the "iterator" now points to freed memory.
+  java:
+    semantics: >-
+      The `for-each` calls `iterator()` on the `Iterable` and then `hasNext()`/`next()`; each loop asks for a new iterator. `Stream` is lazy: intermediate operations
+      (`filter`, `map`) only build the pipeline, and nothing runs until a terminal operation (`findFirst`, `toList`, `count`). Elements pass one at a time through the whole pipeline,
+      short-circuiting when the terminal operation allows it. A stream can only be consumed once.
+    pitfall: >-
+      Putting a side effect (logging, writing to a list) inside `map`/`filter` and expecting it to run for every element: with short-circuiting, it does not.
+      Storing a `Stream` in a field and consuming it twice throws `IllegalStateException`. Modifying the collection during a `for-each` usually throws `ConcurrentModificationException` (fail-fast detection, not guaranteed).
+  javascript:
+    semantics: >-
+      An object is iterable if it has `[Symbol.iterator]()`, which returns an iterator whose `next()` returns `{ value, done }`; `for...of`, spread and destructuring use this protocol.
+      `function*` creates generators, which pause at `yield`. `Array` methods (`map`, `filter`) are eager and build whole arrays; *iterator helpers*
+      (`Iterator.prototype.map/filter/take`, available in Node 22+) are lazy.
+    pitfall: >-
+      Keeping a generator and iterating it twice: the second pass comes back empty, with no error. Chaining `.map().filter().find()` on large arrays, which processes
+      everything and allocates intermediate arrays even when the first element already had the answer.
+  typescript:
+    semantics: >-
+      The protocol is JavaScript's, with types: `Iterable<T>`, `Iterator<T>` and `Generator<Y, R, N>` (the type of each `yield`, of the `return` and of the value received by `next()`).
+      The result of `next()` is a union (`IteratorResult`), and `tsc` only gives `value` the `yield` type after you check `done`. Generic generators let you
+      build typed lazy pipelines; leaving a `for...of` early calls `return()` on the generator, and its `finally` runs.
+    pitfall: >-
+      Expecting a generator's `return` value in a `for...of` or spread: they discard it, only `next()` shows it with `done: true`. Accessing `r.value` without checking `done`
+      and treating the return value as if it were an element.
+  python:
+    semantics: >-
+      `for` calls `iter()` on the object and then `next()` until `StopIteration`. Iterables (`list`, `range`, `dict`) create a new iterator on each `iter()`; iterators
+      return themselves, so they are single-pass. Functions with `yield`, genexps, `map`, `filter`, `zip` and the `itertools` module are lazy.
+      `in` on an iterator consumes elements until it finds the value.
+    pitfall: >-
+      Passing a `map` or genexp to two functions that iterate: the second one gets nothing, with no error. Testing `x in generator` and then iterating the same generator expecting
+      the elements from the beginning.
+review: {status: draft}

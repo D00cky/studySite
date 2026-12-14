@@ -1,0 +1,64 @@
+# Overlay EN de content/languages/concepts/numbers-arithmetic.yaml. Código, comando e saída não se traduzem.
+# Rascunho de agente: draft até revisão humana.
+id: numbers-arithmetic
+title: "Numbers and operators: division, overflow, floating point and coercion"
+mechanism: |
+  An arithmetic operator is not the mathematical operation: it is the operation **on a representation** of fixed size (or not). Three questions explain almost every surprise:
+
+  - **What type does the result have?** Integer with integer gives an integer in C and Java (`7 / 2` is 3); JavaScript only has doubles; in Python `/` always gives a float and `//` is integer division.
+  - **What happens when it does not fit?** Signed integer overflow is undefined behavior in C, wraps around in Java, becomes loss of precision above 2^53 in JavaScript, and does not exist in Python, whose `int` grows without limit.
+  - **Which way does it round?** Truncating toward zero (C, Java, `Math.trunc`) and rounding down (Python's `//`, `Math.floorDiv`) only differ for negative numbers: `-7 / 2` gives -3 in one case and -4 in the other.
+
+  All five use the same IEEE 754 double, so `0.1 + 0.2 != 0.3` in all of them. On top of that, each has rules for **implicit conversion** (promotion of `char` to `int` in C, `"5" * 2` in JS).
+
+  Experiment: write down your prediction for each line of output before running, especially the ones with negative numbers and with values near the limit of the type.
+compareQuestions:
+  - >-
+    What are `-7 / 2` and `-7 % 2` in each language? Which rule (truncating toward zero or rounding down) explains each result?
+  - >-
+    What happens with `MAX + 1` for the largest integer in C, Java, JavaScript and Python? In which one can the compiler assume it never happens?
+  - >-
+    Why does `30 * 24 * 60 * 60 * 1000` come out negative in Java even when stored in a `long`, and why is the same calculation correct in Python and JavaScript?
+  - >-
+    In which languages is `"5" + 2` an error, in which does it concatenate, and in which does the compiler warn you before running?
+languages:
+  c:
+    semantics: >-
+      Before an operation, operands smaller than `int` (`char`, `short`) are promoted to `int`, and operands of different types go through the *usual arithmetic conversions*;
+      if one of them is `unsigned int`, the `int` becomes unsigned. Since C99, integer division truncates toward zero. `unsigned` wraps around by definition (modulo 2^N);
+      signed integer overflow is undefined behavior, and the optimizer may assume it never happens. Integer division by zero is also undefined.
+    pitfall: >-
+      Comparing signed with unsigned: `-1 < 1u` is false, because -1 becomes `UINT_MAX` (`-Wall -Wextra` warns via `-Wsign-compare`). Testing for overflow after the operation
+      (`if (x + 1 < x)`): since overflow is undefined, the compiler may delete the test. Test beforehand, against `INT_MAX`, or use C23's `ckd_add`.
+  java:
+    semantics: >-
+      Fixed sizes defined by the specification (`int` is 32 bits, `long` is 64), and overflow always wraps around in two's complement, with no exception.
+      `Math.addExact` and similar methods throw `ArithmeticException` on overflow. Integer division truncates toward zero; `Math.floorDiv`/`floorMod` round down.
+      Integer division by zero throws an exception, but in `double` it gives `Infinity`. `byte`/`short`/`char` operands are promoted to `int`.
+    pitfall: >-
+      `long ms = 30 * 24 * 60 * 60 * 1000;` overflows in `int` before the assignment: the type of the target does not change the type of the expression. One `long` operand (`30L`) fixes it.
+      Using `double` for money instead of `BigDecimal` or cents in a `long`.
+  javascript:
+    semantics: >-
+      `number` is always an IEEE 754 double: there is no integer division (use `Math.trunc` or `Math.floor`), and integers are only exact up to 2^53 (`Number.MAX_SAFE_INTEGER`).
+      Bitwise operators convert to a signed 32-bit integer before the operation. `+` with a string concatenates; `-`, `*` and `/` convert the operands to numbers
+      and give `NaN` when they cannot. `BigInt` (`10n`) has arbitrary precision and throws `TypeError` when mixed with `number`.
+    pitfall: >-
+      64-bit IDs coming from JSON (database IDs, social network IDs) lose their last digits when they become a `number`. `x | 0` to "truncate" breaks above 2^31.
+      A form value is a string, and `valor + 1` concatenates instead of adding.
+  typescript:
+    semantics: >-
+      The arithmetic is JavaScript's; what changes is what `tsc` rejects. Operands of `-`, `*`, `/` must be `number`, `bigint` or `any` (`"5" * 2` is error TS2362),
+      and `bigint` does not mix with `number` (TS2365). `+` with a string is still allowed, because the result has type `string`. The `number` type does not distinguish integers from fractions.
+    pitfall: >-
+      Thinking the `number` type guarantees a number at runtime: a field typed as `number` that came from JSON may be a string, and then `+ 1` concatenates without any error.
+      Convert with `Number(...)` or validate at the boundary.
+  python:
+    semantics: >-
+      `int` has arbitrary precision (it grows in memory, with no overflow). `/` always returns a `float`; `//` rounds down (floor), and `%` follows `//`, so
+      `-7 % 2` is 1. `float` is an IEEE 754 double; `decimal.Decimal` does exact decimal arithmetic. `round` rounds ties to the nearest even number.
+      There is no implicit conversion between `str` and numbers (`"5" + 2` is a `TypeError`), but `bool` is a subclass of `int`.
+    pitfall: >-
+      Porting code from C or Java with negative numbers: `-7 // 2` is -4, not -3. Expecting `round(2.5)` to give 3. Converting a large `int` to a `float`
+      (for example, by dividing with `/`) and losing the trailing digits.
+review: {status: draft}

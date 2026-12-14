@@ -1,0 +1,394 @@
+# Overlay EN de content/topics/s04-memory-runtime.yaml (Etapa 4 — Memória e runtime).
+# Só campos traduzíveis; listas na mesma contagem e ordem do original. Rascunho de agente: draft até revisão humana.
+# Nomes de funções e literais de laboratório foram traduzidos de forma consistente dentro de cada tópico
+# (swap_errado → swap_wrong, meu_strlen → my_strlen, copia_segura → safe_copy, "oi" → "hi", ambos com 3 bytes);
+# "ação" fica em português porque é o dado UTF-8 do exercício (6 bytes).
+
+- id: pointers
+  title: Pointers
+  objective: Use pointers to read and modify data by address, explaining the relationship between pointers, arrays and parameter passing.
+  whyItMatters: Pointers explain references in Java, objects in JavaScript, linked data structures and the operating system's interface. Pointer mistakes are among the most common security vulnerabilities in software written in C.
+  explanation: |
+    A **pointer** is a variable that holds a memory address. `int *p = &x;` makes `p` hold the address of `x`; `*p` accesses the value at that address. Changing `*p` changes `x`.
+
+    That is how a function changes its caller's data: instead of the value, it receives the address (`void increment(int *n) { (*n)++; }`).
+
+    **Pointer arithmetic** moves in units of the pointed-to type: if `p` points to an `int`, `p + 1` points to the next `int`, `sizeof(int)` bytes further. `v[i]` is defined as `*(v + i)`; that is why arrays and pointers go together.
+
+    `NULL` means "points to nothing". Dereferencing NULL, an uninitialized pointer or an address that has already been freed is undefined behavior.
+  misconceptions:
+    - claim: A pointer and an array are the same thing.
+      correction: An array is a block of memory; a pointer holds an address. The array decays into a pointer in many expressions, but sizeof and assignment behave differently.
+    - claim: p + 1 moves forward one byte.
+      correction: It moves forward sizeof(*p) bytes.
+    - claim: An uninitialized pointer is NULL.
+      correction: Uninitialized local variables have an indeterminate value. Initialize them explicitly.
+  exercise:
+    title: swap and walking with a pointer
+    prediction: Write down what happens to `a` and `b` if `swap` receives the values instead of the addresses.
+    steps:
+      - Write `swap_wrong(int a, int b)` and `swap(int *a, int *b)` and show the difference.
+      - Print the addresses of local variables and of an array's elements with `%p`.
+      - Walk an array using only pointer arithmetic, without indices.
+      - Draw the memory (boxes and arrows) before and after the swap.
+    checks:
+      - The drawing shows addresses and values consistent with the output.
+      - You can explain the address difference between consecutive elements.
+  experiment:
+    title: Watch pointers in the debugger
+    steps:
+      - Compile with `-g -O0` and open the program in gdb.
+      - Set a breakpoint in swap and use `print a`, `print *a`, `print &x` and `x/4xw` on an array.
+      - Pass a NULL pointer to swap, run it and observe the crash; use `bt` to see the stack.
+    observe:
+      - The addresses and values gdb shows.
+      - The segmentation fault message and the backtrace.
+  reflectionQuestions:
+    - Why are v[i] and *(v + i) equivalent?
+    - What does a Java reference have in common with a pointer, and what does it forbid?
+    - How would you protect a function against receiving NULL?
+  completionCriteria:
+    - Implements swap with pointers and explains how it differs from the by-value version.
+    - Walks an array with pointer arithmetic and explains the offset in bytes.
+    - Uses gdb to inspect pointers and diagnose a NULL dereference.
+  evidencePrompts:
+    - The code and a drawing of the memory during the swap.
+    - A gdb session with print, x and bt, annotated.
+  firstAction: Declare `int x = 5; int *p = &x;` and print `p`, `*p` and `&p`.
+  kit:
+    - term: "int *p = &x;"
+      use: "Store a variable's address in a pointer (always initialize it, even if only with `NULL`)."
+    - term: "*p = 10;"
+      use: "Read or change the value at the address pointed to; changing `*p` changes `x`."
+    - term: "void f(int *out)  +  f(&x)"
+      use: "Let a function change its caller's data."
+    - term: "if (p == NULL) ..."
+      use: "Check the pointer before dereferencing it, so you don't cause a segfault."
+    - term: "v[i] == *(v + i)"
+      use: "Walk arrays with pointer arithmetic; each `+1` moves `sizeof(*p)` bytes."
+    - term: "printf(\"%p\\n\", (void *)p)"
+      use: "Print addresses to draw boxes and arrows and check what points where."
+    - term: "gdb: print p, print *p, x/4dw p, bt"
+      use: "Inspect pointers and memory, and see the call stack on a segfault."
+  deepDive:
+    - title: Pointers to pointers and arrays of pointers (`char **argv`)
+      why: When building linked lists, changing a pointer inside a function, or processing argv and dynamic matrices.
+    - title: Function pointers and callbacks
+      why: When using `qsort`, implementing dispatch tables or reading library and kernel APIs.
+    - title: Strict aliasing, `restrict` and `void *`
+      why: When reinterpreting bytes as another type or optimizing hot loops, where the compiler can break code "that used to work".
+  review: {status: draft}
+
+- id: stack-heap-lifetime
+  title: Stack, heap and lifetime
+  objective: Explain where each kind of variable lives, how long it exists and why returning the address of a local variable is a bug.
+  whyItMatters: Dangling pointers, stack overflows from recursion and leaks come from not knowing how long a piece of data lives. The same reasoning shows up in Java's garbage collection and in JavaScript closures.
+  explanation: |
+    A process has memory regions with different roles. The main ones to start with:
+
+    - **Stack**: holds local variables and the information for each function call (the *stack frame*). It grows when a function is called and shrinks when it returns. Fast and automatic, but limited in size.
+    - **Heap**: memory requested explicitly with `malloc` and returned with `free`. It lives until someone frees it.
+    - **Static data**: global and `static` variables, which exist for the whole execution.
+
+    **Lifetime** is the interval during which an object exists. A local variable ceases to exist when the function returns; a pointer to it becomes a *dangling pointer*. The value may even look correct for a while, until the next call reuses that stack space.
+
+    Very deep recursion exhausts the stack and causes a *stack overflow*.
+  misconceptions:
+    - claim: If the value still looks right, returning the address of a local variable works.
+      correction: It is undefined behavior; the space will be reused by the next call.
+    - claim: The heap is slower because it lives in a different part of RAM.
+      correction: The stack and the heap are both in the process's memory. The difference lies in the cost of managing allocation and in the access pattern.
+    - claim: Global variables live on main's stack.
+      correction: They live in the static data region, for the whole execution.
+  exercise:
+    title: Address map
+    prediction: Order by address (lowest to highest) a global, a local in main, a local in a called function and a malloc'd block.
+    steps:
+      - Write a program that prints the four addresses from the prediction with `%p`.
+      - Run the program and compare with `cat /proc/<pid>/maps` (use a `getchar()` to pause it).
+      - Identify which `maps` region each address falls into.
+      - Run it twice and explain why the addresses change (look up ASLR).
+    checks:
+      - Each address is matched to the correct region of /proc/pid/maps.
+      - You mention ASLR when explaining the variation.
+  experiment:
+    title: Dangling pointer and stack overflow
+    steps:
+      - Write a function that returns the address of a local array, and use it after calling another function.
+      - Compile with `-Wall` and then with `-fsanitize=address`, and compare.
+      - Write a recursion with no base case, run it and observe the crash; check the limit with `ulimit -s`.
+    observe:
+      - The compiler warning and the sanitizer report.
+      - Roughly how deep the recursion gets before it crashes, and the value of `ulimit -s`.
+  reflectionQuestions:
+    - Why is the stack unsuitable for data that must live after the function returns?
+    - Who decides when heap memory is freed in C? And in Java?
+    - How do JavaScript closures keep variables alive after the outer function returns?
+  completionCriteria:
+    - Matches real addresses to the process's memory regions.
+    - Reproduces a dangling pointer and shows a tool's diagnosis.
+    - Explains the lifetime of locals, globals and heap allocations.
+  evidencePrompts:
+    - The program's output next to the relevant excerpt of /proc/pid/maps.
+    - The sanitizer report about the dangling pointer.
+  firstAction: Print the address of a local variable in main and of another inside a function called by main. Which one is higher?
+  kit:
+    - term: "local variable (stack)"
+      use: "Hold data that only needs to exist until the function returns; never return its address."
+    - term: "malloc / free (heap)"
+      use: "Hold data that must outlive the function that created it."
+    - term: "global or static"
+      use: "Keep a value for the whole program, sparingly, because it becomes shared state."
+    - term: "printf(\"%p\") + cat /proc/<pid>/maps"
+      use: "See which region (stack, heap, data) each address falls into."
+    - term: "ulimit -s"
+      use: "Check the stack size when deep recursion or a huge local array brings the program down."
+    - term: "gcc -Wall -fsanitize=address"
+      use: "Detect returning the address of a local variable and using a dangling pointer."
+  deepDive:
+    - title: Virtual address space and paging
+      why: When studying operating systems and needing to explain why two processes have the same addresses.
+    - title: ASLR, stack canaries and exploit mitigations
+      why: When studying software security, or to understand why addresses change on every run.
+    - title: "How malloc gets memory from the kernel (`brk`, `mmap`)"
+      why: When investigating a process's memory usage or implementing your own allocator.
+    - title: Garbage collection and escape analysis in Java
+      why: When working with Java on the backend and needing to reason about GC pauses and short-lived objects.
+  review: {status: draft}
+
+- id: dynamic-allocation-ownership
+  title: Dynamic allocation and ownership
+  objective: Allocate, resize and free memory correctly, explicitly defining who owns each block.
+  whyItMatters: Leaks, double frees and use-after-free bring servers down and open security holes. Explicit ownership is what languages like Rust formalize and what well-documented APIs make clear.
+  explanation: |
+    `malloc(n)` reserves n bytes on the heap and returns a pointer (or NULL if it fails). `calloc` also zeroes the memory. `realloc(p, n)` changes the size and **may move the block**: the old pointer is no longer valid. `free(p)` returns the block.
+
+    C does not say who must call `free`. That is why we define an **ownership** rule: for each block, exactly one owner is responsible for freeing it. Document it in the interface: "the function returns memory that the caller must free" or "the function only borrows the pointer".
+
+    The classic errors:
+    - **Leak**: the last pointer to a block is lost without a free.
+    - **Double free**: freeing the same block twice.
+    - **Use-after-free**: using a pointer after the free.
+
+    A good habit: write the `free` together with the `malloc`, and handle a NULL from `realloc` without losing the original pointer.
+  misconceptions:
+    - claim: realloc always grows the block in place.
+      correction: It may move the block to another address; always use the pointer it returns.
+    - claim: After free, the pointer becomes NULL.
+      correction: It still holds the old address. Set it to NULL by hand if you are going to reuse the variable.
+    - claim: Leaks don't matter because the system frees everything when the program ends.
+      correction: In long-running processes such as servers, leaks pile up until memory runs out.
+  exercise:
+    title: A vector that grows
+    prediction: How many calls to realloc happen when inserting 1000 elements if the capacity doubles starting from 4?
+    steps:
+      - Implement `struct vec { int *data; size_t len, cap; }` with `vec_init`, `vec_push`, `vec_get` and `vec_free`.
+      - Double the capacity when it is full, handling realloc failure without losing the data.
+      - Count and print how many times realloc was called, and compare with your prediction.
+      - Document in the header who owns the buffer and when it is freed.
+    checks:
+      - Valgrind or ASan report no leaks and no invalid accesses.
+      - The realloc failure handling preserves the original pointer.
+  experiment:
+    title: Trigger the three errors and see how the tools show them
+    steps:
+      - Remove the free and run with `valgrind --leak-check=full`.
+      - Call free twice and run with `-fsanitize=address`.
+      - Read an element after the free and run with ASan again.
+    observe:
+      - The kind of error each tool reports, and the call stack.
+      - Where the block was allocated and where it was freed, according to the report.
+  reflectionQuestions:
+    - Why does doubling the capacity make push cheap on average?
+    - How would you document ownership for a function that returns a string?
+    - What does a garbage collector solve, and what doesn't it solve?
+  completionCriteria:
+    - Implements a dynamic vector with no leaks or invalid accesses, verified by a tool.
+    - Reproduces a leak, a double free and a use-after-free and interprets the reports.
+    - Clearly documents the ownership rules of their own interface.
+  evidencePrompts:
+    - A link to the vector's code and a clean valgrind or ASan run.
+    - The reports for the three errors you triggered, with the guilty line highlighted.
+  firstAction: Write a program with a malloc and no free and run `valgrind ./program`. Find the word "definitely".
+  kit:
+    - term: "p = malloc(n * sizeof *p); if (!p) ..."
+      use: "Allocate n elements on the heap and handle allocation failure."
+    - term: "calloc(n, sizeof *p)"
+      use: "Allocate memory that is already zeroed, useful for counters and structs that must start clean."
+    - term: "tmp = realloc(p, new_size); if (tmp) p = tmp;"
+      use: "Resize without losing the original block if it fails; the block may change address."
+    - term: "free(p); p = NULL;"
+      use: "Free each block exactly once and avoid an accidental use-after-free."
+    - term: "ownership comment in the header"
+      use: "Document who owns the block and who frees it (e.g., the caller frees it with `vec_free`)."
+    - term: "valgrind --leak-check=full ./prog"
+      use: "Find leaks, double frees and use-after-free, with the stack where the block was allocated."
+  deepDive:
+    - title: How allocators work (free lists, fragmentation, coalescing)
+      why: When implementing an allocator, investigating fragmentation or understanding the real cost of many small allocations.
+    - title: Memory arenas and pools
+      why: In servers, parsers and games that allocate many objects with the same lifetime and want to free them all at once.
+    - title: Heap profiling over time
+      why: When a long-running process keeps growing in memory without an obvious leak.
+    - title: Formalized ownership (RAII in C++, the borrow checker in Rust)
+      why: When comparing languages or adopting Rust/C++ and wanting to understand which rules the compiler starts checking for you.
+  review: {status: draft}
+
+- id: c-strings
+  title: Strings in C
+  objective: Manipulate strings as byte arrays terminated by `\0`, avoiding buffer overflows and explaining the relationship with encoding.
+  whyItMatters: String buffer overflows have caused some of the best-known security vulnerabilities. Understanding the representation explains why other languages store the length together with the text.
+  explanation: |
+    In C, a string is an array of `char` terminated by the byte **`\0`**. There is no length field: `strlen` walks the bytes until it finds the zero. That is why `strlen` is O(n), and a string without a terminator makes functions read memory past the end.
+
+    Literals like `"hi"` take 3 bytes (`h`, `i`, `\0`) and usually live in read-only memory; modifying them is undefined behavior. `char s[] = "hi";` creates a modifiable copy on the stack.
+
+    `strcpy` and `strcat` don't know the size of the destination. Prefer functions that take the size, such as `snprintf`, and always reserve room for the terminator. `strncpy` has traps: it may not write the `\0`.
+
+    Since strings are bytes, `strlen("ação")` in UTF-8 is 6.
+  misconceptions:
+    - claim: strlen counts characters.
+      correction: It counts bytes up to the first \0.
+    - claim: strncpy always terminates the string with \0.
+      correction: It does not if the source is as long as the limit or longer.
+    - claim: char *s = "text"; s[0] = 'T'; works.
+      correction: Literals usually live in read-only memory; modifying one is undefined behavior.
+  exercise:
+    title: Implement strlen and a safe copy
+    prediction: How many bytes do you need to reserve to copy "ação", including the terminator?
+    steps:
+      - Implement `my_strlen` with pointers and compare it with `strlen` in several cases, including the empty string.
+      - Implement `safe_copy(char *dst, size_t cap, const char *src)`, which always terminates with `\0` and returns whether it truncated.
+      - Test with a source shorter than, equal to and longer than the destination.
+      - Explain why `my_strlen` is O(n).
+    checks:
+      - All test cases pass, including the truncation one.
+      - The function never writes more than cap bytes.
+  experiment:
+    title: Overflow a buffer and watch the sanitizer catch it
+    steps:
+      - Use `strcpy` to copy a long string into a small buffer.
+      - Run with and without `-fsanitize=address` and compare.
+      - Replace it with `snprintf` or your `safe_copy` and repeat.
+    observe:
+      - The behavior without the sanitizer (it may seem to work).
+      - ASan's stack-buffer-overflow report.
+  reflectionQuestions:
+    - Why does storing the length together with the string prevent a whole class of bugs?
+    - What information does strcpy lack to be safe?
+    - How does user input turn into buffer overflows?
+  completionCriteria:
+    - Implements strlen and a bounded copy, with tests for edge cases.
+    - Demonstrates a buffer overflow detected by ASan, and the fix.
+    - Explains the terminator-based representation and its consequences.
+  evidencePrompts:
+    - The code and test output of the string functions.
+    - The ASan report before the fix and a clean run after it.
+  firstAction: Print `sizeof("hi")` and `strlen("hi")` and explain the difference.
+  kit:
+    - term: "char s[] = \"hi\";  /* 3 bytes with \\0 */"
+      use: "Create a modifiable string, remembering that the terminator also takes a byte."
+    - term: "malloc(strlen(src) + 1)"
+      use: "Reserve room for a copy, including the `\\0`."
+    - term: "snprintf(dst, cap, \"%s\", src)"
+      use: "Copy or build text without overflowing the buffer; a return value `>= cap` means it truncated."
+    - term: "strlen / strcmp / strchr"
+      use: "Measure in bytes, compare (0 = equal) and search for a character in a terminated string."
+    - term: "const char *s = \"literal\";"
+      use: "Point to literals, which are read-only, without trying to modify them."
+    - term: "gcc -g -fsanitize=address"
+      use: "Catch the stack-buffer-overflow of a misused `strcpy` right away."
+  deepDive:
+    - title: Strings with an explicit length (pointer + length)
+      why: When writing parsers, network protocols or libraries in which data may contain zero bytes.
+    - title: Unicode in C (code points, `wchar_t`, UTF-8 validation)
+      why: When you need to count characters, truncate text or validate input from users in several languages.
+    - title: Fuzzing text functions with ASan
+      why: When testing parsers that receive untrusted input and you want to find overflows automatically.
+    - title: CERT C rules for strings
+      why: In security-focused code review, or when writing C that processes external input.
+  review: {status: draft}
+
+- id: memory-debugging
+  title: Debugging memory and programs
+  objective: Diagnose failures with gdb, Valgrind and sanitizers, going from a symptom to the cause with evidence.
+  whyItMatters: Knowing how to debug is what separates guessing from investigating. The same habits (reproduce, isolate, observe, form a hypothesis) apply to bugs in Java, in production and in distributed systems.
+  explanation: |
+    Debugging is a method, not a talent:
+
+    1. **Reproduce** the problem reliably and minimally.
+    2. **Observe** instead of assuming: add prints, use a debugger, run with sanitizers.
+    3. **Form a hypothesis** that explains all the symptoms.
+    4. **Test the hypothesis** by changing one thing at a time.
+    5. **Record** the cause, the fix and how you confirmed it.
+
+    Tools for C:
+    - **gdb**: breakpoints, step-by-step execution, inspection of variables and memory, a backtrace after a crash.
+    - **AddressSanitizer** (`-fsanitize=address`): detects out-of-bounds accesses and use-after-free at the moment they happen.
+    - **UndefinedBehaviorSanitizer** (`-fsanitize=undefined`): points out signed overflow, invalid shifts and the like.
+    - **Valgrind** (memcheck): detects leaks and invalid accesses without recompiling, with much slower execution.
+
+    Compile with `-g` so that the tools show source lines.
+  misconceptions:
+    - claim: If it didn't crash, there is no memory bug.
+      correction: Memory corruption can go unnoticed and cause failures somewhere else. Sanitizers reveal the error where it happens.
+    - claim: Debugging means reading the code until you find the bug.
+      correction: Observing the execution with tools is usually faster and more reliable than rereading the code.
+    - claim: I can use ASan and Valgrind together.
+      correction: Use one at a time; they instrument memory in incompatible ways.
+  exercise:
+    title: Debugging journal
+    prediction: Before using any tool, write down your hypothesis about the cause of the failure.
+    steps:
+      - Take a buggy program (swap with a peer or use one of the earlier experiments).
+      - Reproduce the failure with as few steps as possible.
+      - Use gdb to get the backtrace and inspect the variables at the point of failure.
+      - Confirm with ASan or Valgrind and fix it.
+      - "Write a journal: symptom, hypotheses, observations, cause, fix and verification."
+    checks:
+      - The journal shows at least one hypothesis ruled out by evidence.
+      - The fix comes with a clean run under the tool.
+  experiment:
+    title: Same bug, three tools
+    steps:
+      - Write a program with an out-of-bounds access on the heap.
+      - Run it with no tools, with Valgrind and with ASan; compare speed and information.
+      - In gdb, use a watchpoint to find out who unexpectedly changes a variable.
+    observe:
+      - What each tool reports and how long each run takes.
+      - On which line the watchpoint fires.
+  reflectionQuestions:
+    - Which part of the debugging method do you tend to skip?
+    - When would you pick Valgrind over ASan?
+    - How does a minimal reproduction case help in a code review?
+  completionCriteria:
+    - Produces a debugging journal with hypotheses, observations and verification.
+    - Uses gdb to get a backtrace and inspect state in a real failure.
+    - Compares Valgrind and ASan on the same bug and justifies when to use each.
+  evidencePrompts:
+    - A complete debugging journal.
+    - The output of the three tools on the same bug, with comments.
+  firstAction: Compile one of your programs with `-g -fsanitize=address,undefined` and run it. Note whether anything shows up.
+  kit:
+    - term: "gcc -g -O0 -fsanitize=address,undefined"
+      use: "Compile for development and see the memory error or UB on the line where it happens."
+    - term: "gdb ./prog → run, bt, frame N, print var"
+      use: "Go from the crash to the cause by inspecting the stack and the variables before changing code."
+    - term: "break file.c:42, next, step, watch var"
+      use: "Stop at a point, step line by line and find out who changes a variable."
+    - term: "valgrind --leak-check=full ./prog"
+      use: "Find leaks and invalid accesses without recompiling (don't mix it with ASan)."
+    - term: "journal: symptom → hypothesis → evidence → fix"
+      use: "Record the investigation, change one thing at a time and turn the minimal case into a test."
+  deepDive:
+    - title: Watchpoints, conditional breakpoints and core dumps in gdb
+      why: When a variable changes "by itself", or the crash happens in production and all you have left is the core.
+    - title: Reverse debugging with rr
+      why: For intermittent bugs where you need to go back in time from the failure.
+    - title: "UBSan in detail and the families of undefined behavior"
+      why: When hunting bugs that only show up with optimization or on another compiler.
+    - title: Debugging concurrency (ThreadSanitizer, Helgrind)
+      why: When you get to threads and face race conditions that no memory sanitizer shows.
+    - title: Profiling with perf and flame graphs
+      why: When the problem is not a crash but slowness.
+  review: {status: draft}

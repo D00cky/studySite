@@ -1,0 +1,22 @@
+/* Ponto de entrada dos estilos. A ordem dos imports é a ordem da cascata:
+   tokens → base → componentes → uma folha por área. Regras de área que precisam
+   vencer outras de mesma especificidade dependem de vir depois; não reordene. */
+
+/* Fonte única de títulos e corpo (--font, --font-display): Plus Jakarta Sans Variable,
+   OFL 1.1, self-hosted, eixo de peso normal e itálico (a nota de retomada e o blockquote
+   são itálicos; itálico sintético fica feio). O unicode-range de cada @font-face faz o
+   navegador baixar só o subconjunto usado. JetBrains Mono (código) vem de main.tsx. */
+@import "@fontsource-variable/plus-jakarta-sans/wght.css";
+@import "@fontsource-variable/plus-jakarta-sans/wght-italic.css";
+@import "./tokens.css";
+@import "./base.css";
+@import "./components.css";
+@import "./shell.css";
+@import "./home.css";
+@import "./progress.css";
+@import "./roadmap.css";
+@import "./topic.css";
+@import "./focus.css";
+@import "./projects-review.css";
+@import "./courses.css";
+@import "./languages.css";

@@ -1,0 +1,174 @@
+{
+  "progress": {
+    "not_started": "Not started",
+    "exploring": "Exploring",
+    "practicing": "Practicing",
+    "evidence": "Has evidence",
+    "demonstrated": "Demonstrated"
+  },
+  "reviewStatus": {
+    "open": "Open",
+    "changes_requested": "Changes requested",
+    "accepted": "Approved",
+    "closed": "Closed"
+  },
+  "requestStatus": {
+    "open": "Awaiting review",
+    "changes_requested": "Changes requested",
+    "accepted": "Approved",
+    "closed": "Closed"
+  },
+  "verdict": {
+    "comment": "Comment",
+    "changes_requested": "Changes requested",
+    "accepted": "Approved"
+  },
+  "stageKind": {
+    "core": "Core track",
+    "branch": "Branch"
+  },
+  "team": {
+    "red": "Red Team",
+    "blue": "Blue Team"
+  },
+  "role": {
+    "mentor": "Mentor",
+    "learner": "Learner"
+  },
+  "sessionRole": {
+    "author": "Author",
+    "challenger": "Challenger",
+    "reviewer": "Reviewer",
+    "synthesizer": "Synthesizer"
+  },
+  "format": {
+    "book": "Book",
+    "article": "Article",
+    "course": "Course",
+    "documentation": "Documentation",
+    "video": "Video",
+    "tool": "Tool",
+    "lab": "Lab"
+  },
+  "difficulty": {
+    "intro": "Introductory",
+    "intermediate": "Intermediate",
+    "advanced": "Advanced"
+  },
+  "access": {
+    "free": "Free",
+    "paid": "Paid",
+    "mixed": "Partly free"
+  },
+  "language": {
+    "pt-BR": "Portuguese",
+    "en": "English"
+  },
+  "courseAccess": {
+    "open": "Open",
+    "free-enrollment": "Free enrollment",
+    "audit": "Free audit — check the terms"
+  },
+  "certificate": {
+    "none": "No certificate",
+    "free": "Free certificate",
+    "paid": "Paid certificate"
+  },
+  "platform": {
+    "ocw": "MIT OpenCourseWare",
+    "mit-learn": "MIT Learn",
+    "edx": "edX",
+    "coursera": "Coursera",
+    "oli": "Open Learning Initiative",
+    "mooc-fi": "MOOC.fi",
+    "youtube": "YouTube",
+    "course-site": "course website",
+    "platform": "own platform"
+  },
+  "attempt": {
+    "in_progress": "In progress",
+    "submitted": "Completed",
+    "abandoned": "Abandoned"
+  },
+  "visibility": {
+    "group": "Shared",
+    "private": "Private"
+  },
+  "projectTrack": {
+    "lab": "Lab",
+    "build": "Build your own"
+  },
+  "duration": {
+    "minutes": "{minutes} min",
+    "hours": "{hours}h",
+    "hoursMinutes": "{hours}h {minutes}m"
+  },
+  "loading": "Loading…",
+  "newTab": "(opens in a new tab)",
+  "error": {
+    "generic": "Something went wrong.",
+    "status": {
+      "400": "Check what you sent and try again.",
+      "401": "Your session has expired. Sign in again to continue.",
+      "403": "You don't have permission to do that.",
+      "404": "We couldn't find what you were looking for.",
+      "409": "This conflicts with something that already exists. Reload and try again.",
+      "429": "Too many attempts. Wait a few minutes and try again."
+    },
+    "server": "The server had a problem. Try again in a moment."
+  },
+  "copy": {
+    "action": "Copy",
+    "done": "Copied",
+    "doneVisible": "✓ Copied",
+    "code": "Copy code",
+    "term": "Copy {term}"
+  },
+  "editor": {
+    "status_one": "Ln {lines} · {count} character",
+    "status_other": "Ln {lines} · {count} characters",
+    "mode": "Editor mode",
+    "write": "Write",
+    "preview": "Preview",
+    "emptyPreview": "Nothing to preview yet.",
+    "markdownHint": "Markdown: **bold**, `code`, - lists, ```blocks```, [links](url)"
+  },
+  "markdown": {
+    "plainText": "text"
+  },
+  "resource": {
+    "verifiedOn": "Link checked on {date}",
+    "pending": "Awaiting verification",
+    "whereToRead": "Where to read:",
+    "open": "Open resource",
+    "openNamed": ": {title} (opens in a new tab)",
+    "opened": "Opening recorded. Opening a resource doesn't count as finished study."
+  },
+  "video": {
+    "watch": "Watch: {title}",
+    "startsAt": "▶ from {time}",
+    "openYoutube": "Open on YouTube",
+    "open": "Open"
+  },
+  "kit": {
+    "title": "Starter kit",
+    "intro": "With this you can get started and handle most day-to-day work; the rest comes with time"
+  },
+  "deepDive": {
+    "summary": "Going deeper — for later ({count})",
+    "intro": "Subjects worth it once the essentials are solid or when a problem calls for them.",
+    "when": "When: "
+  },
+  "translation": {
+    "draft": "Unreviewed draft",
+    "missing": "Translation pending",
+    "page": {
+      "draft": "Draft translation, not reviewed",
+      "missing": "Translation pending: this page is still in Portuguese"
+    },
+    "section": {
+      "draft": "Descriptions in this section are draft translations, not reviewed",
+      "missing": "Descriptions in this section are still in Portuguese (translation pending)"
+    }
+  }
+}

@@ -145,11 +145,63 @@ class AuthorizationIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void activityIsOwnerOnly() {
+        anonymous().get("/api/me/activity").expect(401);
+        String evidence = aliceEvidence("group");
+        alice.post("/api/me/resource-events", """
+                {"resourceId": "cs50-memory", "topicId": "pointers", "kind": "opened"}""").expect(201);
+        String reviewId = alice.post("/api/evidence/" + evidence + "/review-requests", """
+                {"groupId": "%s"}""".formatted(groupId)).expect(201).json().get("request").get("id").asString();
+        bob.post("/api/review-requests/" + reviewId + "/feedback", """
+                {"verdict": "comment", "body": "Olhei."}""").expect(201);
+
+        // Mesmo com evidência compartilhada e feedback dado, o painel de Bob e da mentora mostra só o deles.
+        for (ApiClient other : java.util.List.of(bob, mentor, outsider)) {
+            JsonNode activity = other.get("/api/me/activity?days=90&tz=UTC").expect(200).json();
+            assertThat(activity.get("events").size()).isZero();
+            assertThat(activity.get("topics").size()).isZero();
+        }
+        assertThat(alice.get("/api/me/activity?tz=UTC").expect(200).json().get("events").findValuesAsString("type"))
+                .contains("evidence_created", "resource_opened", "feedback_received");
+    }
+
+    @Test
+    void gapsNeverExposeOtherUsers() {
+        anonymous().get("/api/me/study-gaps").expect(401);
+        String attempt = alice.post("/api/me/attempts", """
+                {"topicId": "pointers"}""").expect(201).text("id");
+        alice.patch("/api/me/attempts/" + attempt, "{\"status\": \"submitted\"}").expect(200);
+        String shared = aliceEvidence("group");
+        assertThat(alice.get("/api/me/study-gaps").expect(200).json().findValuesAsString("refId"))
+                .contains(attempt, shared);
+
+        for (ApiClient other : java.util.List.of(bob, mentor, outsider)) {
+            assertThat(other.get("/api/me/study-gaps").expect(200).json().size()).isZero();
+        }
+    }
+
+    @Test
     void unknownCurriculumIdsAreRejected() {
         alice.post("/api/me/attempts", "{\"topicId\": \"nao-existe\"}").expect(400);
         alice.post("/api/me/resource-events", """
                 {"resourceId": "nao-existe", "kind": "opened"}""").expect(400);
         alice.post("/api/evidence", """
                 {"topicId": "pointers", "kind": "repository", "title": "sem url"}""").expect(400);
+    }
+
+    @Test
+    void localePreferenceIsPrivateToItsOwner() {
+        // O PATCH de perfil não tem alvo: só altera quem está logado, mesmo se o corpo citar outro id.
+        String aliceId = alice.get("/api/auth/me").expect(200).text("id");
+        bob.patch("/api/auth/me", """
+                {"id": "%s", "locale": "en"}""".formatted(aliceId)).expect(200);
+        assertThat(bob.get("/api/auth/me").expect(200).text("locale")).isEqualTo("en");
+        assertThat(alice.get("/api/auth/me").expect(200).text("locale")).isEqualTo("pt-BR");
+
+        anonymous().patch("/api/auth/me", """
+                {"locale": "en"}""").expect(401);
+
+        // Preferência pessoal não vaza na visão do grupo.
+        assertThat(mentor.get("/api/groups/" + groupId).expect(200).raw()).doesNotContain("locale");
     }
 }

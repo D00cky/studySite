@@ -1,0 +1,66 @@
+# Overlay EN de content/languages/concepts/modules-visibility.yaml. Código, comando e saída não se traduzem.
+# Rascunho de agente: draft até revisão humana.
+id: modules-visibility
+title: "Modules and visibility: linkage, packages, exports and conventions"
+mechanism: |
+  A module separates the **interface** (what others may use) from the **implementation** (what may change without telling anyone). To compare the languages, ask three questions:
+
+  - **Who enforces the boundary?** The linker (C, with `static` giving internal linkage), the compiler and the JVM (Java access modifiers), the module loader (JavaScript exports), only `tsc` (TypeScript's `private`) or nobody (Python's `_name` is a convention).
+  - **How many times does the module run?** In Java, JavaScript and Python, the module's initialization code runs **once**, on first use or import, and the result is cached. C has no module initialization code: global variables come with their initial value already in the executable.
+  - **What does the importer receive?** A copy of the value, a reference to the module object, or a *live binding* that follows the changes (ESM).
+
+  The examples have more than one file; the `run` command shows how the units are compiled and linked.
+
+  Experiment: in each language, try to use from outside a name that the module meant to hide. Predict at which stage the attempt fails (compilation, linking, runtime, or never) and confirm it.
+compareQuestions:
+  - >-
+    Accessing the "private" counter from outside fails at which stage in each language: in the linker (C), in the compiler (Java, TS), at runtime (`#field`, reflection) or never (`_total` in Python)?
+  - >-
+    Why does the imported module's log line appear before `main comecou` in JS and TS, but after `main comecou` in Java?
+  - >-
+    In JavaScript, the imported `publico` shows 4 after `inc()`. In Python, would `from contador import _total` show the updated value? Why?
+  - >-
+    What prevents `setAccessible(true)` on `String`'s `value` field, if it works on `Caixa`'s `total` field?
+languages:
+  c:
+    semantics: >-
+      The unit is the `.c` file after preprocessing (the *translation unit*). The header only repeats declarations for the compiler; the linker is what connects names across units.
+      `static` at file scope gives internal linkage: the symbol appears in the `.o` with a lowercase letter in `nm` (`t`, `b`) and is not visible to other units.
+      Without `static`, the symbol is global (`T`, `B`) and any unit can declare it with `extern` and use it.
+    pitfall: >-
+      Forgetting `static` on helper functions: the name becomes global and can collide with another of the same name in another library (a *multiple definition* error, or worse,
+      the wrong version gets picked). Defining (not just declaring) a variable in a header included by several `.c` files.
+  java:
+    semantics: >-
+      Four visibility levels: `private` (the class), no modifier (the package), `protected` (package and subclasses) and `public`. The compiler checks, and the JVM
+      checks again at runtime (reflection throws `IllegalAccessException`). Since Java 9, modules (JPMS) add a boundary above packages: JDK modules
+      do not open their packages, and `setAccessible(true)` on them throws `InaccessibleObjectException`. The class is initialized once, on first active use.
+      `java Main.java` compiles the other files in the same source tree on demand (multi-file programs, JDK 22+).
+    pitfall: >-
+      Making everything `public` "to make testing easier", which turns internal details into API. Using reflection with `setAccessible` to poke at private fields of libraries,
+      which stops working once the library becomes a named module.
+  javascript:
+    semantics: >-
+      In ES modules, only what is `export`ed is visible; everything else is private to the file. Static imports are resolved, linked and evaluated before the body of the importing module.
+      Each module is evaluated once and cached (dynamic `import()` returns the same namespace). Imports are *live bindings* and read-only:
+      the importer sees the changes the module makes, but cannot assign to them.
+    pitfall: >-
+      Circular dependencies: one module may read an export of the other before it is initialized and get a `ReferenceError`. Keeping mutable state in the module and forgetting that
+      it is shared by every importer (an implicit singleton).
+  typescript:
+    semantics: >-
+      Modules are ES modules, as in JavaScript. TypeScript adds visibility on classes: `private` and `protected` only exist for `tsc`
+      (at runtime they are ordinary properties, and `tsc` itself accepts access through brackets), while `#field` is a JavaScript private field enforced by the runtime.
+      `import type` disappears when types are stripped and does not load the module at runtime.
+    pitfall: >-
+      Treating `private` as protection: the field shows up in `Object.keys`, in `JSON.stringify` and to any JavaScript code. For real secrecy on the instance,
+      use `#field` or closures.
+  python:
+    semantics: >-
+      Each `.py` file is a module. The first `import` executes the file from top to bottom and stores the module object in `sys.modules`; later imports just reuse it.
+      There is no enforced visibility: `_name` is a convention, and `__all__` only controls `from module import *`. Inside classes, `__name` undergoes *name mangling*
+      (it becomes `_Class__name`), which prevents collisions in subclasses but does not hide the attribute.
+    pitfall: >-
+      `from module import value` copies the reference at that moment: if the module rebinds `value` later, the importer keeps the old one. Naming a file of yours after a module
+      of the standard library (`random.py`, `email.py`), which then gets imported instead.
+review: {status: draft}

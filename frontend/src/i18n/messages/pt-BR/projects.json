@@ -1,0 +1,103 @@
+{
+  "eyebrow": "projetos",
+  "title": "Projetos",
+  "intro": "Projetos que expõem mecanismos: investigar como o software funciona, implementar o essencial, provocar falhas e explicar as decisões. Todos começam redigitando uma referência e usam o mesmo domínio — tarefas.",
+  "groups": {
+    "build": {
+      "title": "Construa o seu",
+      "intro": "Recriar do zero ferramentas que você usa todo dia — compilador, banco de dados, Git, malloc, emulador, Raft. É o jeito mais direto de entender o mecanismo por dentro."
+    },
+    "labs": {
+      "title": "Laboratórios por etapa",
+      "intro": "Projetos menores, presos a uma etapa do roadmap, que expõem um mecanismo de cada vez."
+    },
+    "cumulative": {
+      "title": "Projeto cumulativo",
+      "intro": "A CLI de tarefas que cresce até virar uma plataforma, juntando o que as etapas ensinam."
+    }
+  },
+  "card": {
+    "topics": "Tópicos",
+    "milestones_one": "{count} marco · ~{duration}",
+    "milestones_other": "{count} marcos · ~{duration}",
+    "cumulative": "Cumulativo",
+    "planned": "Detalhes planejados"
+  },
+  "page": {
+    "back": "Projetos",
+    "planned": "Os detalhes deste projeto ainda estão planejados: há pergunta, versão mínima e marcos, mas critérios e experimentos completos virão depois.",
+    "minimal": "Versão mínima",
+    "prerequisites": "Pré-requisitos:",
+    "constraints": "Restrições que preservam a habilidade",
+    "extensions": "Extensões",
+    "edgeCases": "Casos-limite",
+    "failureExperiments": "Experimentos de falha",
+    "tools": "Ferramentas para observar",
+    "acceptance": "Critérios de aceitação",
+    "evidence": "Evidência para a revisão",
+    "reviewQuestions": "Perguntas para a explicação oral",
+    "milestones": "Marcos",
+    "minutes": "~{minutes} min",
+    "milestoneCode": "Código do marco: {milestone}"
+  },
+  "practice": {
+    "tab": "Prática",
+    "title": "Prática antes de construir",
+    "comment": "# referências para redigitar à mão (sem colar)",
+    "license": "licença {license}",
+    "method": "Ver o método completo e as fontes"
+  },
+  "start": {
+    "title": "Por onde começar",
+    "group": "Grupo",
+    "alreadyStarted": "{group} já começou este projeto. Os marcos e as contribuições estão lá.",
+    "openInTeam": "Abrir no time",
+    "createHint": "Cria o projeto em {group}: o status dos marcos é compartilhado e cada pessoa registra a própria contribuição. Concluir um marco do grupo não conta como proficiência individual; isso vem da sua evidência revisada.",
+    "startInTeam": "Começar no time",
+    "soloHint": "Comece pelo primeiro marco e registre o que fez como evidência ligada a ele. A evidência fica privada: só você vê.",
+    "firstMilestone": "Começar pelo marco 0: {title}",
+    "noMilestones": "Este projeto ainda não tem marcos definidos.",
+    "withOthers": "Quer fazer com outras pessoas? {link}.",
+    "joinGroup": "Entre num grupo para acompanhar os marcos"
+  },
+  "evidence": {
+    "title": "Registrar evidência: {milestone}",
+    "hint": "Registre o que fez e o que observou: commits, a saída real de um erro provocado, o que ainda não entendeu.",
+    "fieldTitle": "Título",
+    "kind": "Tipo",
+    "kinds": {
+      "text": "Texto",
+      "repository": "Repositório",
+      "artifact": "Artefato (link)"
+    },
+    "link": "Link",
+    "body": "O que você fez e o que observou",
+    "bodyPlaceholder": "O que você redigitou, o que quebrou e a saída que comprova",
+    "ai": "Assistência de IA (se houve)",
+    "submit": "Registrar evidência",
+    "saved": "Evidência registrada no marco. Ela fica privada."
+  },
+  "group": {
+    "team": "Time",
+    "crumb": "Projeto do grupo",
+    "callout": "Os marcos são compartilhados. Concluir um marco do grupo não marca ninguém como proficiente: cada pessoa registra a própria contribuição e a explica na revisão. {link}.",
+    "fullProject": "Ver o projeto completo",
+    "milestones": "Marcos",
+    "statusOf": "Status de {milestone}",
+    "status": {
+      "todo": "A fazer",
+      "in_progress": "Em andamento",
+      "done": "Concluído"
+    },
+    "contributions": "Contribuições",
+    "emptyTitle": "Ninguém registrou contribuição ainda",
+    "emptyBody": "Registre o que você fez num marco no formulário abaixo.",
+    "form": "Registrar minha contribuição",
+    "milestone": "Marco",
+    "noMilestone": "Nenhum específico",
+    "bodyPlaceholder": "O que você implementou, o que quebrou e a saída que comprova",
+    "aiPlaceholder": "Ex.: pedi uma revisão do parser",
+    "submit": "Registrar contribuição",
+    "saved": "Contribuição registrada."
+  }
+}

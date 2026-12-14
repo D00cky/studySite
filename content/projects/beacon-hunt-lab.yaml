@@ -1,0 +1,104 @@
+- id: beacon-hunt-lab
+  title: Caçar beaconing num PCAP do próprio lab
+  status: authored
+  cumulative: false
+  topics: [packet-capture-analysis, network-security-monitoring, threat-intel-sharing]
+  question: Como transformar um PCAP em logs de conexão e pontuar, por par de origem e destino, a regularidade de intervalos e tamanhos para separar um beacon sintético do tráfego normal e dos periódicos legítimos?
+  prerequisites: [network-security-monitoring]
+  minimalVersion: |
+    Um gerador de tráfego e um pontuador, ambos em Python com a biblioteca padrão. O **gerador** roda na VM
+    de lab e faz requisições HTTP a servidores locais (o nginx do lab e um segundo container): um "beacon"
+    para `/lab-beacon` a cada N segundos com jitter configurável e tamanho de corpo quase constante, e
+    "uso normal" com intervalos e caminhos irregulares. Você captura com tcpdump, transforma o PCAP em logs
+    com `zeek -r ... LogAscii::use_json=T` e o **pontuador** lê o conn.log (e o http.log), agrupa por par
+    (origem, destino, porta), calcula número de conexões, mediana e desvio absoluto mediano dos intervalos,
+    dispersão dos tamanhos e uma nota final, e lista os pares em ordem. O relatório explica a nota do beacon,
+    a do ruído e a de pelo menos um periódico legítimo da VM. Nenhum tráfego sai da VM ou do host do lab.
+  extensions:
+    - Rodar o RITA sobre os mesmos logs do Zeek e comparar a classificação dele com a sua.
+    - Uma regra do Suricata para o caminho do beacon e outra para o User-Agent do gerador, mostrando no eve.json o alerta e no http.log o mesmo evento.
+    - Beacon por DNS (consultas periódicas a subdomínios de lab-beacon.example num resolvedor local do lab) e pontuação sobre o dns.log.
+    - Exportar os pares suspeitos como indicadores STIX 2.1 com validade e Sighting.
+    - Aplicar o pontuador a um PCAP de exercício do malware-traffic-analysis.net numa VM isolada e comparar com a resposta publicada.
+  constraints:
+    - Gerador e pontuador em Python 3 com a biblioteca padrão (urllib, json, statistics, argparse, unittest).
+    - Todo tráfego gerado vai para servidores do próprio lab (localhost ou rede host-only); nenhum destino na internet.
+    - O pontuador só lê arquivos locais; nada de sockets ou requisições.
+    - Medidas robustas (mediana, desvio absoluto mediano) em vez de só média e desvio padrão, com o motivo no README.
+    - Pares com menos de um número mínimo de conexões (parâmetro) não recebem nota, para não pontuar ruído.
+    - PCAPs de terceiros, se usados, só numa VM isolada e sem extrair arquivos de dentro deles.
+  milestones:
+    - id: m0-redigitar
+      title: Redigitar a referência
+      description: "Redigitar à mão o script `example.zeek` da seção Scripting do Quick Start Guide do Zeek e os exemplos de `median`, `median_low` e `pstdev` da documentação do módulo `statistics` do Python. Evidência: commits incrementais, um comentário \"o que faz / por quê\" em cada bloco (o evento http_request, os campos c$id$orig_h e c$id$resp_h, a diferença entre média e mediana) e um erro provocado registrado com a saída real (por exemplo, trocar `http_request` por um evento que não existe e ler o erro do Zeek, ou chamar `statistics.median([])`)."
+      minutes: 40
+    - id: m1-gerar-pcap
+      title: Gerar o tráfego e o PCAP com gabarito
+      description: "Subir dois servidores locais, rodar o gerador por 30 a 60 minutos com um beacon de 30 s e jitter de 15%, uso normal irregular e captura com `tcpdump -i any -n -w lab.pcap` filtrando as portas do lab. Anotar o gabarito (qual par é o beacon) e o número de requisições de cada tipo."
+      minutes: 60
+    - id: m2-zeek
+      title: Do PCAP aos logs do Zeek
+      description: "Rodar `zeek -r lab.pcap LogAscii::use_json=T`, conferir conn.log e http.log, explicar uid, conn_state e history de uma conexão do beacon e de uma do ruído, e escrever o leitor de conn.log em JSON com testes sobre um trecho real."
+      minutes: 45
+    - id: m3-pontuador
+      title: Pontuador de beaconing
+      description: "Agrupar por (id.orig_h, id.resp_h, id.resp_p), ordenar por ts, calcular intervalos, mediana, desvio absoluto mediano, dispersão relativa e consistência de tamanho (orig_bytes, resp_bytes), combinar numa nota de 0 a 1 documentada e listar os pares. Testes com séries sintéticas: perfeitamente periódica, com jitter, aleatória e com um intervalo enorme no meio (a máquina dormiu)."
+      minutes: 75
+    - id: m4-periodicos-legitimos
+      title: Periódicos legítimos e contexto
+      description: "Capturar 30 minutos de tráfego normal da VM sem o gerador, rodar o pontuador, identificar o serviço de cada par com nota alta (NTP, atualização, telemetria) e escrever a lista de contexto que a triagem usaria para descartá-los."
+      minutes: 45
+    - id: m5-relatorio
+      title: Relatório de caçada
+      description: "README com a hipótese, os dados, o método, a nota de cada par, a decisão (achado, falso positivo explicado, lacuna) e as limitações (o que acontece com jitter maior, com beacon por DNS, com intervalos de horas)."
+      minutes: 40
+  edgeCases:
+    - Par com poucas conexões (2 ou 3), em que qualquer medida de dispersão engana.
+    - Um intervalo muito longo no meio da série (suspensão da VM), que distorce média e desvio padrão.
+    - Conexões persistentes (keep-alive) em que várias requisições HTTP viajam numa só linha do conn.log.
+    - Mesmo destino em portas diferentes, ou vários processos da mesma origem falando com o mesmo destino.
+    - Horários do conn.log em segundos com fração e fuso do PCAP.
+  failureExperiments:
+    - Usar média e desvio padrão em vez de mediana e desvio absoluto mediano e mostrar um único intervalo longo derrubando a nota do beacon.
+    - Agrupar só por destino (sem origem) e ver o beacon se misturar com o uso normal de outra máquina.
+    - Aumentar o jitter do gerador para 100% e registrar a partir de onde a nota deixa de separar beacon de ruído.
+    - Ignorar keep-alive e contar linhas do conn.log como requisições, comparando com o http.log.
+    - Rodar o pontuador sem número mínimo de conexões e mostrar a lista de falsos positivos.
+  tools: [python3, statistics, unittest, tcpdump, wireshark, zeek, jq, docker, suricata]
+  acceptanceCriteria:
+    - O gerador produz um PCAP do lab com beacon e ruído conhecidos, e o gabarito está no repositório.
+    - O pontuador lê o conn.log do Zeek e coloca o par do beacon no topo, com nota explicada.
+    - Os testes com séries sintéticas cobrem periódica, com jitter, aleatória e com intervalo longo.
+    - O relatório identifica pelo menos um periódico legítimo da VM e o contexto que o descarta.
+    - Nenhum tráfego do projeto sai do lab.
+  evidence:
+    - Link do repositório com README, gerador, pontuador, testes e gabarito.
+    - Trechos do conn.log e do http.log usados e a lista de pares com notas.
+    - Gráfico ou tabela dos intervalos do beacon e do ruído.
+    - Relatório de caçada com hipótese, método, decisão e limitações.
+  reviewQuestions:
+    - Por que a mediana e o desvio absoluto mediano são melhores que média e desvio padrão para intervalos de beacon?
+    - Que parâmetro do seu pontuador um atacante ajustaria primeiro para fugir dele, e quanto isso custaria ao atacante?
+    - Como o keep-alive do HTTP muda o que o conn.log mostra?
+    - Que contexto você precisa antes de chamar um par periódico de comando e controle?
+  practice:
+    guidance: >-
+      Antes do marco 1, redigite à mão (sem colar), num diretório novo, o `example.zeek` da seção Scripting do
+      Quick Start Guide do Zeek e rode-o contra um PCAP seu com `zeek example.zeek -r arquivo.pcap`. Em
+      seguida, redigite os exemplos de `median`, `median_low`, `median_high` e `pstdev` da documentação do
+      módulo `statistics`. Anote o que cada um calcula e por que a mediana resiste a um valor extremo.
+      Quebre de propósito: troque o evento por um que não existe, passe uma lista vazia para median, compare
+      média e mediana com um intervalo de 3600 s no meio de uma série de 30 s. Modifique o script do Zeek
+      para imprimir o horário de cada requisição e, dias depois, reescreva de memória o cálculo do desvio
+      absoluto mediano antes de começar o pontuador.
+    references:
+      - title: "Quick Start Guide: Scripting (example.zeek)"
+        author: The Zeek Project
+        url: https://docs.zeek.org/en/master/quickstart.html
+        language: Zeek
+        license: "Licença BSD do Zeek (arquivo COPYING do repositório zeek/zeek)"
+      - title: "statistics — Mathematical statistics functions"
+        author: Python Software Foundation
+        url: https://docs.python.org/3/library/statistics.html
+        language: Python
+        license: "PSF License Version 2 e Zero-Clause BSD (código da documentação, a partir do Python 3.8.6)"

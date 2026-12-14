@@ -1,0 +1,8 @@
+# Fixture do self-test: roda e imprime o esperado, mas não passa no tsc --strict.
+id: demo-type-error
+languages:
+  typescript:
+    example: examples/demo-type-error/typescript/main.ts
+    run: node main.ts
+    expectedOutput: |
+      4

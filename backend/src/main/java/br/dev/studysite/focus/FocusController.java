@@ -1,6 +1,7 @@
 package br.dev.studysite.focus;
 
 import br.dev.studysite.common.ApiException;
+import br.dev.studysite.common.TimeZones;
 import br.dev.studysite.curriculum.Curriculum;
 import br.dev.studysite.focus.FocusRepository.DayMinutes;
 import br.dev.studysite.focus.FocusRepository.FocusBlock;
@@ -84,14 +85,7 @@ class FocusController {
     FocusBlock update(@AuthenticationPrincipal AppUser user, @PathVariable UUID id,
             @Valid @RequestBody FocusBlockUpdate body) {
         return focus.update(user.id(), id, body.plannedMinutes(), Boolean.TRUE.equals(body.end()))
-                .orElseThrow(() -> ApiException.notFound("Bloco não encontrado."));
-    }
-
-    /** Só nomes IANA: offsets como "+03:00" têm o sinal invertido no PostgreSQL. */
-    private static void checkZone(String tz) {
-        if (!"UTC".equals(tz) && !ZoneId.getAvailableZoneIds().contains(tz)) {
-            throw ApiException.badRequest("Fuso horário desconhecido: " + tz);
-        }
+                .orElseThrow(() -> ApiException.notFound("Bloco não encontrado.", "Block not found."));
     }
 
     /**
@@ -101,7 +95,7 @@ class FocusController {
     @GetMapping("/focus-calendar")
     Calendar calendar(@AuthenticationPrincipal AppUser user, @RequestParam(defaultValue = "UTC") String tz,
             @RequestParam(required = false) Integer year) {
-        checkZone(tz);
+        TimeZones.requireIana(tz);
         if (year != null && (year < 2000 || year > 2100)) {
             throw ApiException.badRequest("Ano fora do intervalo: " + year);
         }
@@ -118,7 +112,7 @@ class FocusController {
     @GetMapping("/metrics")
     Metrics metrics(@AuthenticationPrincipal AppUser user, @RequestParam(defaultValue = "UTC") String tz,
             @RequestParam(defaultValue = "8") int weeks) {
-        checkZone(tz);
+        TimeZones.requireIana(tz);
         int window = Math.clamp(weeks, 1, 52);
         focus.closeStale(user.id());
         var totals = focus.totals(user.id());

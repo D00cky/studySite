@@ -1,0 +1,79 @@
+{
+  "names": {
+    "c": "C",
+    "java": "Java",
+    "javascript": "JavaScript",
+    "typescript": "TypeScript",
+    "python": "Python"
+  },
+  "index": {
+    "title": "Languages",
+    "intro": "The same concepts in C, Java, JavaScript, TypeScript and Python, side by side. Each example is a short program you run on your machine and compare with the expected output.",
+    "matrix": {
+      "title": "Concepts",
+      "caption": "Concepts by language",
+      "concept": "Concept",
+      "exampleIn": "Example in {language}: {concept}",
+      "scroll": "Table of concepts by language",
+      "notApplicableIn": "Not applicable in {language}",
+      "notApplicableReason": "Not applicable in {language}: {reason}",
+      "notesTitle": "Where it does not apply",
+      "note": "{language}: {reason}",
+      "legend": "✓ example to run · — does not apply to the language"
+    },
+    "tracks": {
+      "title": "Tracks by language",
+      "intro": "Each track has the suggested order of concepts and the toolchain used in the examples.",
+      "count_one": "{count} concept",
+      "count_other": "{count} concepts"
+    },
+    "empty": "No concepts published yet",
+    "emptyBody": "Meanwhile, the roadmap has the topics of each stage.",
+    "emptyAction": "Open the roadmap"
+  },
+  "track": {
+    "eyebrow": "Language track",
+    "back": "All languages",
+    "toolchain": "Toolchain for the examples",
+    "order": "Suggested order",
+    "orderIntro": "Each concept opens compared with {other}; change the comparison on the page itself.",
+    "notFound": "Language not found",
+    "notFoundBody": "There is no track for “{lang}”. The tracks are C, Java, JavaScript, TypeScript and Python.",
+    "all": "See all languages",
+    "progressIn": "Linked topic: {topic}"
+  },
+  "concept": {
+    "eyebrow": "Compared concept",
+    "back": "Back to Languages",
+    "breadcrumb": "You are here",
+    "mechanism": "The mechanism",
+    "questions": "Questions to compare",
+    "practice": {
+      "title": "Record your practice",
+      "in": "Record your practice in:",
+      "body": "Progress is still tracked per topic: record the attempt and the evidence in the linked topic."
+    },
+    "local": "The examples run on your machine: **StudySite does not execute code**. Copy the command, run it and compare with the expected output.",
+    "picker": {
+      "label": "Languages compared",
+      "first": "First language",
+      "second": "Second language"
+    },
+    "compare": "Comparison",
+    "semantics": "How it works",
+    "pitfall": "Common pitfall",
+    "code": "{language} code: {file}",
+    "run": "To run it",
+    "copyRun": "Copy the command to run in {language}",
+    "copyCode": "Copy the {language} code",
+    "output": "Expected output",
+    "outputIn": "Expected output in {language}",
+    "notApplicable": "Not applicable",
+    "tabs": "Language shown",
+    "runIn": "Command to run in {language}"
+  },
+  "notice": {
+    "draft": "The English texts are drafts, not yet reviewed.",
+    "missing": "English translation pending: the texts are shown in Portuguese."
+  }
+}

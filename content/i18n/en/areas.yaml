@@ -1,0 +1,16 @@
+# Overlay EN de content/areas.yaml. Rascunho de agente: review.status draft até revisão humana.
+
+- id: cs
+  title: Computer Science
+  description: How the machine, data, algorithms, operating systems, networks and databases work on the inside.
+  review: {status: draft}
+
+- id: se
+  title: Software Engineering
+  description: Building, testing, observing and operating software with other people, from design to deploy.
+  review: {status: draft}
+
+- id: cyber
+  title: Cybersecurity
+  description: Threat models, vulnerabilities and defense. Red Team (authorized attack) and Blue Team (detection and response) are separate branches.
+  review: {status: draft}

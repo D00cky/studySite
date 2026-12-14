@@ -1,0 +1,113 @@
+id: modules-visibility
+title: 'Módulos e visibilidade: linkage, pacotes, exports e convenções'
+mechanism: |
+  Um módulo separa **interface** (o que outros podem usar) de **implementação** (o que pode mudar sem avisar ninguém). Para comparar as linguagens, faça três perguntas:
+
+  - **Quem impõe a fronteira?** O linker (C, com `static` dando linkage interno), o compilador e a JVM (modificadores de acesso Java), o carregador de módulos (exports de JavaScript), só o `tsc` (o `private` do TypeScript) ou ninguém (o `_nome` do Python é convenção).
+  - **O módulo roda quantas vezes?** Em Java, JavaScript e Python, o código de inicialização do módulo roda **uma vez**, no primeiro uso ou import, e o resultado fica em cache. Em C não há código de inicialização de módulo: as variáveis globais já vêm com o valor inicial no executável.
+  - **O que o importador recebe?** Uma cópia do valor, uma referência ao objeto do módulo, ou um *binding vivo* que acompanha as mudanças (ESM).
+
+  Os exemplos têm mais de um arquivo; o `run` mostra como as unidades são compiladas e ligadas.
+
+  Experimento: em cada linguagem, tente usar de fora um nome que o módulo quis esconder. Preveja em que etapa a tentativa falha (compilação, link, runtime ou nunca) e confirme.
+topics: [linking-object-files, c-preprocessor, requirements-modularity]
+compareQuestions:
+  - "Acessar de fora o contador \"privado\" falha em que etapa em cada linguagem: no linker (C), no compilador (Java, TS), em runtime (`#campo`, reflexão) ou nunca (`_total` em Python)?"
+  - Por que a linha de log do módulo importado aparece antes de `main comecou` em JS e TS, mas depois de `main comecou` em Java?
+  - Em JavaScript, `publico` importado mostra 4 depois de `inc()`. Em Python, `from contador import _total` mostraria o valor atualizado? Por quê?
+  - O que impede o `setAccessible(true)` no campo `value` de `String`, se ele funciona no campo `total` da `Caixa`?
+languages:
+  c:
+    semantics: >-
+      A unidade é o arquivo `.c` depois do pré-processador (a *unidade de tradução*). O header só repete declarações para o compilador; quem liga nomes entre unidades
+      é o linker. `static` em escopo de arquivo dá linkage interno: o símbolo aparece no `.o` com letra minúscula no `nm` (`t`, `b`) e não é visível para outras unidades.
+      Sem `static`, o símbolo é global (`T`, `B`) e qualquer unidade pode declará-lo com `extern` e usá-lo.
+    pitfall: >-
+      Esquecer o `static` em funções auxiliares: o nome vira global e pode colidir com outro de mesmo nome em outra biblioteca (erro de *multiple definition*, ou pior,
+      a versão errada escolhida). Definir (não só declarar) uma variável num header incluído por vários `.c`.
+    example: examples/modules-visibility/c/main.c
+    run: >-
+      cc -std=c17 -Wall -Wextra -c contador.c -o /tmp/contador.o && cc -std=c17 -Wall -Wextra -c main.c -o /tmp/main.o
+      && cc /tmp/main.o /tmp/contador.o -o /tmp/main && nm --defined-only /tmp/contador.o | cut -d' ' -f2- && /tmp/main
+    expectedOutput: |
+      T contador_inc
+      B contador_publico
+      t dobra
+      b total
+      contador_inc: 3 | contador_publico: 6
+      escrito de fora: 100
+  java:
+    semantics: >-
+      Visibilidade em quatro níveis: `private` (a classe), sem modificador (o pacote), `protected` (pacote e subclasses) e `public`. O compilador verifica, e a JVM
+      verifica de novo em runtime (a reflexão lança `IllegalAccessException`). Desde o Java 9, módulos (JPMS) acrescentam uma fronteira acima dos pacotes: os módulos do JDK
+      não abrem seus pacotes, e `setAccessible(true)` neles lança `InaccessibleObjectException`. A classe é inicializada uma vez, no primeiro uso ativo.
+      `java Main.java` compila sob demanda os outros arquivos da mesma árvore (programas de vários arquivos, JDK 22+).
+    pitfall: >-
+      Deixar tudo `public` "para facilitar os testes", o que transforma detalhes internos em API. Reflexão com `setAccessible` para mexer em campos privados de bibliotecas,
+      que para de funcionar quando a biblioteca vira um módulo nomeado.
+    example: examples/modules-visibility/java/Main.java
+    run: java Main.java
+    expectedOutput: |
+      main comecou
+        [loja.Caixa inicializada]
+      total(): 15
+      reflexao sem setAccessible: IllegalAccessException
+      com setAccessible: 15
+      java.base nao abre java.lang: InaccessibleObjectException
+      fim
+  javascript:
+    semantics: >-
+      Em ES modules, só o que tem `export` é visível; o resto é privado ao arquivo. Imports estáticos são resolvidos, ligados e avaliados antes do corpo do módulo que importa.
+      Cada módulo é avaliado uma vez e fica em cache (o `import()` dinâmico devolve o mesmo namespace). Imports são *bindings vivos* e somente leitura:
+      o importador vê as mudanças que o módulo faz, mas não pode atribuir.
+    pitfall: >-
+      Dependência circular: um módulo pode ler um export do outro antes de ele ser inicializado e receber `ReferenceError`. Guardar estado mutável no módulo e esquecer que
+      ele é compartilhado por todos os importadores (um singleton implícito).
+    example: examples/modules-visibility/javascript/main.mjs
+    run: node main.mjs
+    expectedOutput: |2
+        [contador.mjs avaliado]
+      main comecou
+      publico (binding vivo): 4
+      ns.total: undefined | ns.dobra: undefined
+      exportados: inc,publico
+      atribuir ao import: TypeError
+      atribuir no namespace: TypeError
+      mesmo modulo: true | inc(): 3
+  typescript:
+    semantics: >-
+      Os módulos são ES modules, como em JavaScript. O TypeScript acrescenta visibilidade em classes: `private` e `protected` só existem para o `tsc`
+      (em runtime são propriedades comuns, e o próprio `tsc` aceita o acesso com colchetes), enquanto `#campo` é privado do JavaScript e garantido pelo runtime.
+      `import type` some na remoção de tipos e não carrega o módulo em runtime.
+    pitfall: >-
+      Tratar `private` como proteção: o campo aparece em `Object.keys`, em `JSON.stringify` e para qualquer código JavaScript. Para segredo de verdade na instância,
+      use `#campo` ou closures.
+    example: examples/modules-visibility/typescript/main.ts
+    run: node main.ts
+    expectedOutput: |2
+        [contador.ts avaliado]
+      main comecou
+      inc(): 4
+      c['soTs']: 4
+      Object.keys: soTs,passo | JSON: {"soTs":4,"passo":2}
+      '#real' in c: false
+      mesma classe: true
+  python:
+    semantics: >-
+      Cada arquivo `.py` é um módulo. O primeiro `import` executa o arquivo de cima a baixo e guarda o objeto módulo em `sys.modules`; os seguintes só o reaproveitam.
+      Não há visibilidade imposta: `_nome` é convenção, e `__all__` só controla o `from modulo import *`. Dentro de classes, `__nome` sofre *name mangling*
+      (vira `_Classe__nome`), o que evita colisão em subclasses, mas não esconde o atributo.
+    pitfall: >-
+      `from modulo import valor` copia a referência do momento: se o módulo reatribuir `valor` depois, quem importou continua com o antigo. Dar o nome de um módulo
+      da biblioteca padrão a um arquivo seu (`random.py`, `email.py`), que passa a ser importado no lugar.
+    example: examples/modules-visibility/python/main.py
+    run: python3 -B main.py
+    expectedOutput: |2
+        [contador.py executado]
+      main seguiu
+      mesmo objeto: True | em sys.modules: True
+      _total lido de fora: 2
+      inc depois de escrever: 101
+      import * trouxe inc? True | trouxe _total? False
+      c.__saldo: AttributeError
+      c._Caixa__saldo: 10

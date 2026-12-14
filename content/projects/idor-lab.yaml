@@ -1,0 +1,287 @@
+- id: idor-lab
+  title: "Lab de IDOR: encontrar, explorar e corrigir"
+  status: authored
+  track: lab
+  cumulative: false
+  topics: [broken-access-control-idor]
+  question: Como um id vindo do cliente, usado sem checar o dono, deixa qualquer usuário logado ler o objeto de outro — e como uma linha de SQL fecha isso?
+  prerequisites: [authorization, authentication-sessions]
+  minimalVersion: |
+    Um app próprio em `127.0.0.1` (Python stdlib, sem dependências) com login por sessão e uma rota
+    `GET /notes/{id}` vulnerável de propósito: ela busca a nota pelo id e não pergunta de quem é.
+    Com dois usuários sintéticos (alice e bob), você reproduz o IDOR (bob lê as notas de alice),
+    corrige com `WHERE id = ? AND owner_id = ?` e prova com um teste de matriz de acesso que, depois
+    da correção, nota alheia e nota inexistente devolvem exatamente o mesmo `404`. Tudo local, com
+    dados sintéticos; nada de alvo real.
+  milestones:
+    - id: m0-redigitar
+      title: Redigitar a referência
+      minutes: 50
+      description: |
+        Redigite à mão (sem colar) o app de referência num diretório novo e leia cada linha em voz alta,
+        anotando onde a autorização deveria estar. A rota `/notes/{id}` abaixo é vulnerável DE PROPÓSITO.
+
+        ```python
+        # app.py: lab de IDOR. Escuta só em 127.0.0.1 e usa dados sintéticos.
+        import json
+        import secrets
+        import sqlite3
+        from http.cookies import SimpleCookie
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from urllib.parse import urlparse
+
+        DB = "lab.db"
+        SESSIONS = {}  # token -> user_id, em memória: reiniciar o servidor desloga todo mundo
+
+
+        def db():
+            conn = sqlite3.connect(DB)
+            conn.row_factory = sqlite3.Row
+            return conn
+
+
+        def seed():
+            # Senha em texto puro só porque o foco aqui é autorização (hash fica em auth-attacks-lab).
+            with db() as c:
+                c.executescript("""
+                    DROP TABLE IF EXISTS notes;
+                    DROP TABLE IF EXISTS users;
+                    CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL, password TEXT NOT NULL);
+                    CREATE TABLE notes (id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id), body TEXT NOT NULL);
+                """)
+                c.executemany("INSERT INTO users (id, name, password) VALUES (?, ?, ?)",
+                              [(1, "alice", "alice-lab"), (2, "bob", "bob-lab")])
+                c.executemany("INSERT INTO notes (owner_id, body) VALUES (?, ?)",
+                              [(1, "alice: nota sintetica 1"), (1, "alice: nota sintetica 2"), (2, "bob: nota sintetica 1")])
+
+
+        class Handler(BaseHTTPRequestHandler):
+            def send_json(self, status, body):
+                data = json.dumps(body, ensure_ascii=False).encode()
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def current_user(self):
+                cookie = SimpleCookie(self.headers.get("Cookie", ""))
+                return SESSIONS.get(cookie["sid"].value) if "sid" in cookie else None
+
+            def do_POST(self):
+                if urlparse(self.path).path != "/login":
+                    return self.send_json(404, {"error": "nao encontrado"})
+                length = int(self.headers.get("Content-Length", 0))
+                form = json.loads(self.rfile.read(length) or b"{}")
+                with db() as c:
+                    row = c.execute("SELECT id FROM users WHERE name = ? AND password = ?",
+                                    (form.get("name"), form.get("password"))).fetchone()
+                if row is None:
+                    return self.send_json(401, {"error": "nome ou senha invalidos"})
+                token = secrets.token_urlsafe(32)
+                SESSIONS[token] = row["id"]
+                self.send_response(204)
+                self.send_header("Set-Cookie", f"sid={token}; HttpOnly; SameSite=Lax; Path=/")
+                self.end_headers()
+
+            def do_GET(self):
+                user_id = self.current_user()
+                if user_id is None:
+                    return self.send_json(401, {"error": "faca login"})
+                parts = urlparse(self.path).path.strip("/").split("/")
+                if parts == ["notes"]:
+                    with db() as c:
+                        rows = c.execute("SELECT id, body FROM notes WHERE owner_id = ?", (user_id,)).fetchall()
+                    return self.send_json(200, [dict(r) for r in rows])
+                if len(parts) == 2 and parts[0] == "notes" and parts[1].isdigit():
+                    # VULNERAVEL DE PROPOSITO: busca pelo id e nao pergunta de quem e a nota.
+                    with db() as c:
+                        row = c.execute("SELECT id, owner_id, body FROM notes WHERE id = ?",
+                                        (int(parts[1]),)).fetchone()
+                    if row is None:
+                        return self.send_json(404, {"error": "nao encontrado"})
+                    return self.send_json(200, dict(row))
+                return self.send_json(404, {"error": "nao encontrado"})
+
+
+        if __name__ == "__main__":
+            seed()
+            server = ThreadingHTTPServer(("127.0.0.1", 8000), Handler)  # nunca 0.0.0.0
+            print("lab em http://127.0.0.1:8000 (Ctrl+C para parar)")
+            server.serve_forever()
+        ```
+
+        Evidência: commits incrementais e uma anotação apontando a linha `WHERE id = ?` como o defeito.
+    - id: m1-explorar
+      title: Reproduzir o IDOR
+      minutes: 40
+      description: |
+        Suba o app e explore a falha como um atacante autorizado faria no próprio lab.
+
+        ```bash
+        python3 app.py &
+        # login como bob e guarda o cookie de sessao
+        curl -s -c cookies.txt -X POST http://127.0.0.1:8000/login \
+          -d '{"name":"bob","password":"bob-lab"}'
+        # bob pede a nota 1, que e da alice:
+        curl -s -b cookies.txt http://127.0.0.1:8000/notes/1
+        # -> devolve a nota de alice: o IDOR esta confirmado
+        ```
+
+        Monte a matriz de acesso (bob/alice x nota 1/2/3/9999) e registre o status de cada célula.
+    - id: m2-corrigir
+      title: Corrigir com o dono na consulta
+      minutes: 40
+      description: |
+        Mova a autorização para dentro da consulta: o banco só devolve a linha se ela for do dono da sessão.
+        Objeto alheio passa a ser indistinguível de objeto inexistente (mesmo `404`).
+
+        ```diff
+        --- app.py
+        +++ app.py
+        @@ do_GET: rota /notes/{id}
+                 if len(parts) == 2 and parts[0] == "notes" and parts[1].isdigit():
+        -            # VULNERAVEL DE PROPOSITO: busca pelo id e nao pergunta de quem e a nota.
+        +            # Corrigido: o dono entra na consulta; nota alheia e inexistente dao o mesmo 404.
+                     with db() as c:
+        -                row = c.execute("SELECT id, owner_id, body FROM notes WHERE id = ?",
+        -                                (int(parts[1]),)).fetchone()
+        +                row = c.execute("SELECT id, owner_id, body FROM notes WHERE id = ? AND owner_id = ?",
+        +                                (int(parts[1]), user_id)).fetchone()
+                     if row is None:
+                         return self.send_json(404, {"error": "nao encontrado"})
+                     return self.send_json(200, dict(row))
+        ```
+
+        A regra do `404` em vez de `403` é a mesma da própria v1 do StudySite: um não-membro de um grupo
+        recebe 404, não 403, para a existência do recurso não ser revelada por diferença de resposta.
+    - id: m3-provar
+      title: Provar com a matriz de acesso
+      minutes: 45
+      description: |
+        Escreva um teste que trava a correção. Ele sobe o app numa porta livre, loga os dois usuários e
+        afirma a matriz inteira, incluindo que nota alheia e nota inexistente são idênticas.
+
+        ```python
+        # test_access.py: matriz de acesso de GET /notes/{id}. Roda com: python3 -m unittest -v
+        import json
+        import threading
+        import unittest
+        import urllib.error
+        import urllib.request
+        from http.server import ThreadingHTTPServer
+
+        import app
+
+
+        class AccessTest(unittest.TestCase):
+            @classmethod
+            def setUpClass(cls):
+                app.DB = "test-lab.db"
+                app.seed()
+                cls.server = ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)  # porta livre do kernel
+                cls.base = f"http://127.0.0.1:{cls.server.server_address[1]}"
+                threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+
+            @classmethod
+            def tearDownClass(cls):
+                cls.server.shutdown()
+                cls.server.server_close()
+
+            def login(self, name, password):
+                body = json.dumps({"name": name, "password": password}).encode()
+                req = urllib.request.Request(self.base + "/login", data=body, method="POST")
+                with urllib.request.urlopen(req) as resp:
+                    return resp.headers["Set-Cookie"].split(";")[0]  # "sid=..."
+
+            def get(self, path, cookie=None):
+                req = urllib.request.Request(self.base + path, headers={"Cookie": cookie} if cookie else {})
+                try:
+                    with urllib.request.urlopen(req) as resp:
+                        return resp.status, json.loads(resp.read())
+                except urllib.error.HTTPError as e:
+                    return e.code, json.loads(e.read())
+
+            def test_owner_reads_own_note(self):
+                status, body = self.get("/notes/1", self.login("alice", "alice-lab"))
+                self.assertEqual(200, status)
+                self.assertEqual("alice: nota sintetica 1", body["body"])
+
+            def test_other_user_gets_404_not_403(self):
+                status, _ = self.get("/notes/1", self.login("bob", "bob-lab"))
+                self.assertEqual(404, status)
+
+            def test_foreign_note_looks_like_missing_note(self):
+                bob = self.login("bob", "bob-lab")
+                self.assertEqual(self.get("/notes/9999", bob), self.get("/notes/1", bob))
+
+            def test_anonymous_gets_401(self):
+                status, _ = self.get("/notes/1")
+                self.assertEqual(401, status)
+
+
+        if __name__ == "__main__":
+            unittest.main()
+        ```
+
+        Rode o teste contra o app vulnerável (vermelho em `test_other_user_gets_404_not_403`) e depois do
+        patch (verde). Esse é o critério de pronto.
+  extensions:
+    - Adicionar escrita (`POST /notes/{id}`) e provar que o IDOR também vale para alteração, não só leitura.
+    - Trocar o id sequencial por UUID e mostrar que, sem o `AND owner_id = ?`, o IDOR continua se o UUID vazar.
+    - Centralizar a checagem de dono numa função única, para a autorização não depender de lembrar em cada rota.
+    - Adicionar um papel de admin e explorar o IDOR vertical (ler nota de qualquer um) antes de corrigi-lo.
+  constraints:
+    - Apenas Python stdlib; o servidor escuta só em 127.0.0.1, nunca 0.0.0.0.
+    - Todos os usuários, notas e senhas são sintéticos; nenhum dado real.
+    - A correção acontece na consulta ao banco, não num if solto antes dela.
+    - Nenhum teste e nenhum experimento toca em host que não seja o próprio laboratório.
+  edgeCases:
+    - Requisição anônima (sem cookie) deve dar 401, não 404.
+    - id inexistente (9999) e id de nota alheia devem dar respostas idênticas.
+    - id não numérico (`/notes/abc`) deve cair no 404 genérico.
+    - Sessão de um usuário já deslogado (servidor reiniciado) volta a 401.
+  failureExperiments:
+    - Corrigir só com um if comparando owner_id e devolvendo 403, e mostrar que o 403 ainda vaza a existência da nota.
+    - Esquecer de reiniciar o seed entre testes e ver a matriz falhar por estado sujo do banco.
+    - Expor o servidor em 0.0.0.0 numa VM e, com `ss -tlnp`, ver que ele passou a escutar fora do loopback (depois reverter).
+  tools: [python3, curl, sqlite3, "python3 -m unittest", "ss -tlnp", git]
+  acceptanceCriteria:
+    - O app vulnerável reproduz o IDOR (bob lê a nota de alice) em 127.0.0.1.
+    - A correção usa `WHERE id = ? AND owner_id = ?` e nota alheia fica indistinguível de inexistente.
+    - O test_access.py passa de vermelho (pré-correção) a verde (pós-correção).
+    - A matriz de acesso completa está documentada com os status observados.
+  evidence:
+    - Repositório com README explicando como subir o lab, os dados sintéticos e a limitação a 127.0.0.1.
+    - O diff da correção e a saída do unittest antes e depois.
+    - A matriz de acesso preenchida e o curl que mostra nota alheia == nota inexistente.
+    - "O app.py reescrito de memória, com a linha vulnerável e a corrigida comentadas."
+  reviewQuestions:
+    - Por que a checagem de dono tem de estar na consulta e não num if posterior?
+    - Como o 403 para objeto alheio vaza informação que o 404 esconde, e por que isso é a mesma regra do 404-não-403 da v1?
+    - Depois de fechar este IDOR, onde você procuraria o próximo num CRUD com dez rotas?
+    - Por que trocar id sequencial por UUID não substitui a checagem de dono?
+  practice:
+    guidance: >-
+      Antes do marco 1, redigite à mão (sem colar), num diretório novo, o app.py de referência do marco 0
+      e o test_access.py, acompanhando a documentação oficial da Python stdlib (http.server e sqlite3) para
+      entender cada chamada. Anote por que `WHERE id = ?` é o defeito e quebre de propósito 2-3 pontos
+      (remover o filtro de owner no `GET /notes`, trocar o 404 por 403, expor em 0.0.0.0) observando o efeito.
+      Depois, resolva primeiro o lab de IDOR da PortSwigger Academy para ver a mesma falha num alvo autorizado
+      da plataforma, e dias depois reescreva o do_GET de memória.
+    references:
+      - title: "http.server — HTTP servers (Python Standard Library)"
+        author: "Python Software Foundation"
+        url: https://docs.python.org/3/library/http.server.html
+        language: Python
+        license: "PSF License"
+      - title: "sqlite3 — DB-API 2.0 interface for SQLite (Python Standard Library)"
+        author: "Python Software Foundation"
+        url: https://docs.python.org/3/library/sqlite3.html
+        language: Python
+        license: "PSF License"
+      - title: "Lab: Insecure direct object references (PortSwigger Web Security Academy)"
+        author: "PortSwigger"
+        url: https://portswigger.net/web-security/access-control/idor
+        language: HTTP
+        license: "Acesso gratuito com conta"

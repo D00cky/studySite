@@ -33,7 +33,7 @@ public class Access {
 
     /** Garante que a pessoa participa do grupo e devolve o papel dela. */
     public String requireMember(UUID groupId, UUID userId) {
-        return role(groupId, userId).orElseThrow(() -> ApiException.notFound("Grupo não encontrado."));
+        return role(groupId, userId).orElseThrow(() -> ApiException.notFound("Grupo não encontrado.", "Group not found."));
     }
 
     public void requireMentor(UUID groupId, UUID userId) {

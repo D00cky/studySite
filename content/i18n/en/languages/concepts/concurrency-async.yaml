@@ -1,0 +1,64 @@
+# Overlay EN de content/languages/concepts/concurrency-async.yaml. Código, comando e saída não se traduzem;
+# identificadores que vêm dos exemplos (`contador`, `tarefa()`, o rótulo `mutex` da saída) ficam como no código.
+# Rascunho de agente: draft até revisão humana.
+id: concurrency-async
+title: "Concurrency and asynchrony: threads, the event loop and the GIL"
+mechanism: |
+  *Concurrency* is having several tasks in progress; *parallelism* is running them at the same time, on different cores. The central question is **at which point a task can be interrupted**:
+
+  - **Preemptive threads** (C, Java, Python threads): the operating system scheduler can switch threads between any two instructions. A `contador++` (read, add, write) can lose updates. Correctness comes from mutual exclusion (a mutex, `synchronized`, `Lock`) or from atomic operations.
+  - **Cooperative event loop** (JavaScript, TypeScript, `asyncio`): a single thread, and task switches only happen at explicit points (`await`, the end of a callback). Between two `await`s, the code runs all the way through without interruption. There are no memory races, but there are **logical races**: read some state, `await`, and write based on what was read.
+  - **GIL** (default CPython): several operating system threads, but only one executes Python bytecode at a time. This limits CPU parallelism, but it does not make locks unnecessary.
+
+  The examples only print results whose order is guaranteed: after `join`/`await`, or by the rule that runs microtasks before timers.
+
+  Experiment: run each example several times and confirm the output does not change. Then remove the mutex from the C example, run it again a few times and watch the `mutex` total vary between runs.
+compareQuestions:
+  - >-
+    In which models can `contador += 1` lose increments, and what is the interruption point in each one (machine instruction, bytecode, `await`)?
+  - >-
+    Why do the two deposits with an `await` in between come to 10, not 20, in JS and in Python, with no threads involved?
+  - >-
+    Does the GIL make `contador += 1` safe in Python? What changes in the free-threaded build?
+  - >-
+    In what order does the event loop run synchronous code, microtasks and timers? Why is that order deterministic while the order between threads is not?
+languages:
+  c:
+    semantics: >-
+      C11 provides `<threads.h>` and `<stdatomic.h>`; on Linux, the usual choice is POSIX threads (`pthread`). Threads are operating system threads, preemptive and parallel.
+      Two concurrent accesses to the same data without synchronization, at least one of which is a write, form a *data race*, which is undefined behavior in the C11 memory model.
+      Correctness comes from `pthread_mutex_t`, from atomics or from not sharing (each thread with its own slot).
+    pitfall: >-
+      Protecting the write and forgetting the read, or reading the result before `pthread_join`. An unlocked counter can give the right value in tests with few iterations
+      and the wrong one in production; compile with `-fsanitize=thread` to detect the race.
+  java:
+    semantics: >-
+      Java threads are either operating system (platform) threads or virtual threads (Java 21+, multiplexed onto a few operating system threads), and both run in parallel, with no GIL.
+      The Java Memory Model defines when a write becomes visible to another thread (*happens-before*): `synchronized`, `volatile`, the classes in `java.util.concurrent.atomic`,
+      `Thread.start` and `join` establish that relationship.
+    pitfall: >-
+      Thinking virtual threads make synchronization unnecessary: they change the cost of creating and blocking threads, not the memory model.
+      Using `volatile` on a counter: it guarantees visibility, but `x++` is still not atomic.
+  javascript:
+    semantics: >-
+      One thread per event loop, and each callback or stretch between `await`s runs to the end (*run-to-completion*). The order is well defined: the synchronous code finishes,
+      the **microtask** queue (promises, `queueMicrotask`) drains completely, and only then does the next **macrotask** (timers, I/O) run.
+      Real parallelism requires Workers, which do not share objects (only memory, via `SharedArrayBuffer`).
+    pitfall: >-
+      Reading some state, `await`ing and writing based on the value read: another task interleaves at the `await`, and one of the updates is lost.
+      Blocking the event loop with heavy synchronous work: timers and I/O are left waiting.
+  typescript:
+    semantics: >-
+      The event loop is JavaScript's. Types describe what a promise delivers (`Promise<T>`, tuples in `Promise.all`), not when or in what order.
+      `Promise.all` returns the results in input order, whatever the completion order; `Promise.race` resolves with the first one to finish, and the losers keep running.
+    pitfall: >-
+      Forgetting the `await`: `const p = tarefa()` compiles, because `p` is just a `Promise<string>`, and the type error only shows up if `p` is used as a string.
+      Lint rules such as `no-floating-promises` (typescript-eslint) cover what the compiler does not.
+  python:
+    semantics: >-
+      `threading` creates operating system threads, but in default CPython the GIL lets only one execute bytecode at a time: threads help with I/O, not with CPU
+      (for CPU, use `multiprocessing` or the free-threaded build). A thread switch can land between the bytecodes of `x += 1`, so a `Lock` is still needed.
+      `asyncio` is a cooperative event loop like JS's, which only switches tasks at an `await`.
+    pitfall: >-
+      Concluding that the GIL makes compound operations atomic and dropping the `Lock`. In `asyncio`, repeating the JS mistake: reading, `await`ing and writing loses updates.
+review: {status: draft}

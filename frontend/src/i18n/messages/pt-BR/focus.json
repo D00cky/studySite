@@ -1,0 +1,41 @@
+{
+  "start": {
+    "label": "Iniciar foco",
+    "verb": "Iniciar",
+    "noun": "foco"
+  },
+  "kind": {
+    "focus": "Foco",
+    "break": "Pausa"
+  },
+  "tabTitle": "({time}) {kind} · StudySite",
+  "notice": {
+    "focusDone": "Bloco concluído: {count} min de foco.",
+    "breakDone": "Pausa concluída.",
+    "focusStopped_one": "Bloco encerrado: {count} min de foco conta no seu progresso.",
+    "focusStopped_other": "Bloco encerrado: {count} min de foco contam no seu progresso.",
+    "breakStopped": "Pausa encerrada."
+  },
+  "sound": {
+    "label": "Som ao terminar",
+    "short": "Som",
+    "rest": " ao terminar"
+  },
+  "extend": "+5 min",
+  "stop": "Encerrar bloco",
+  "picker": {
+    "legend": "Duração do bloco",
+    "minutes": "{count} min",
+    "linkedTo": "Ligado a: {title}",
+    "noTopic": "Abra um tópico antes para ligar o tempo a ele.",
+    "begin": "Começar",
+    "cancel": "Cancelar"
+  },
+  "next": {
+    "break": "Pausa de 5 min",
+    "oneMore": "Mais um bloco",
+    "backToFocus": "Voltar ao foco",
+    "restartNote": "Deixar nota de retomada",
+    "dismiss": "Fechar aviso"
+  }
+}

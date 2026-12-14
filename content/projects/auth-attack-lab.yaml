@@ -1,0 +1,306 @@
+- id: auth-attack-lab
+  title: "Lab de ataque a autenticação: força bruta, lockout e rate limit"
+  status: authored
+  track: lab
+  cumulative: false
+  topics: [auth-attacks-lab]
+  question: Como uma lista pequena e sintética de senhas quebra um login sem defesa — e como lockout, rate limit e respostas constantes fecham a porta?
+  prerequisites: [authentication-sessions, input-validation]
+  minimalVersion: |
+    Um app de login próprio em `127.0.0.1` (Python stdlib) com três contas sintéticas e senhas fracas
+    DE PROPÓSITO. Você escreve um `attack.py` que percorre uma wordlist pequena e sintética (montada à
+    mão, nunca de um vazamento) contra o seu app e mede quantas contas caem. Depois fecha a enumeração
+    de usuário (mensagem genérica e tempo constante) e adiciona lockout por conta e rate limit (`429`),
+    provando com um teste que o mesmo `attack.py` deixa de achar senhas. Tudo local, com dados sintéticos.
+  milestones:
+    - id: m0-redigitar
+      title: Redigitar a referência
+      minutes: 50
+      description: |
+        Redigite à mão (sem colar) o app de login de referência. Ele é ingênuo DE PROPÓSITO: devolve
+        mensagens diferentes para "usuário não existe" e "senha errada" (vaza enumeração) e não tem
+        nenhuma proteção contra força bruta.
+
+        ```python
+        # auth_app.py: lab de ataque a autenticacao. Escuta so em 127.0.0.1, dados sinteticos.
+        import hashlib
+        import hmac
+        import json
+        import secrets
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from urllib.parse import urlparse
+
+
+        def kdf(salt, password):
+            return hashlib.scrypt(password.encode(), salt=salt, n=16384, r=8, p=1).hex()
+
+
+        def make(password):
+            salt = secrets.token_bytes(16)
+            return (salt, kdf(salt, password))
+
+
+        # Contas sinteticas; senhas fracas DE PROPOSITO, nao vem de nenhum vazamento real.
+        USERS = {
+            "alice": make("outono-2024"),
+            "bob": make("bob123"),
+            "carol": make("senha-forte-9f3a-k2"),
+        }
+
+
+        def verify(user, password):
+            salt, stored = USERS[user]
+            return hmac.compare_digest(stored, kdf(salt, password))
+
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                if urlparse(self.path).path != "/login":
+                    return self.reply(404, {"error": "nao encontrado"})
+                length = int(self.headers.get("Content-Length", 0))
+                form = json.loads(self.rfile.read(length) or b"{}")
+                user = form.get("user")
+                password = form.get("password")
+                if user not in USERS:
+                    return self.reply(401, {"error": "usuario nao existe"})   # VAZA: enumeracao
+                if not verify(user, password):
+                    return self.reply(401, {"error": "senha incorreta"})       # VAZA: confirma o usuario
+                return self.reply(200, {"ok": True})
+
+            def reply(self, status, body):
+                data = json.dumps(body, ensure_ascii=False).encode()
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *args):
+                pass
+
+
+        if __name__ == "__main__":
+            print("login lab em http://127.0.0.1:8001 (Ctrl+C para parar)")
+            ThreadingHTTPServer(("127.0.0.1", 8001), Handler).serve_forever()  # nunca 0.0.0.0
+        ```
+
+        Evidência: commits incrementais e uma anotação marcando as duas mensagens que vazam e a ausência
+        de qualquer limite de tentativas.
+    - id: m1-atacar
+      title: Enumerar e aplicar força bruta
+      minutes: 45
+      description: |
+        Primeiro observe a enumeração; depois automatize a força bruta com uma wordlist sintética.
+
+        ```bash
+        python3 auth_app.py &
+        # usuario inexistente vs usuario existente com senha errada: mensagens (e tempos) diferentes
+        curl -s -w ' %{time_total}s\n' -X POST http://127.0.0.1:8001/login -d '{"user":"naoexiste","password":"x"}'
+        curl -s -w ' %{time_total}s\n' -X POST http://127.0.0.1:8001/login -d '{"user":"bob","password":"x"}'
+        ```
+
+        ```python
+        # attack.py: testa uma lista pequena e sintetica de senhas contra o SEU app local.
+        # So contra 127.0.0.1. Rodar isto contra terceiros sem autorizacao e crime (Art. 154-A).
+        import json
+        import urllib.error
+        import urllib.request
+
+        BASE = "http://127.0.0.1:8001"
+        USERS = ["alice", "bob", "carol"]
+        # Lista montada a mao para o lab; nao e uma wordlist de vazamento.
+        WORDLIST = ["123456", "senha", "bob123", "admin", "outono-2024", "qwerty", "teste"]
+
+
+        def login(user, password):
+            body = json.dumps({"user": user, "password": password}).encode()
+            req = urllib.request.Request(BASE + "/login", data=body, method="POST")
+            try:
+                with urllib.request.urlopen(req) as resp:
+                    return resp.status, json.loads(resp.read())
+            except urllib.error.HTTPError as e:
+                return e.code, json.loads(e.read())
+
+
+        for user in USERS:
+            for pw in WORDLIST:
+                status, body = login(user, pw)
+                if status == 200:
+                    print(f"[+] {user}:{pw}")
+                    break
+                if status == 429:
+                    print(f"[!] {user}: bloqueado ({body.get('error')})")
+                    break
+        ```
+
+        Conte quantas contas caem e em quantas tentativas. alice e bob devem cair; carol, não.
+    - id: m2-fechar-enumeracao
+      title: Fechar a enumeração (mensagem e tempo constantes)
+      minutes: 35
+      description: |
+        Unifique a resposta e calcule o hash mesmo quando o usuário não existe, para o tempo não vazar.
+
+        ```diff
+        --- auth_app.py
+        +++ auth_app.py
+        @@
+        -def verify(user, password):
+        -    salt, stored = USERS[user]
+        -    return hmac.compare_digest(stored, kdf(salt, password))
+        +def check(user, password):
+        +    entry = USERS.get(user)
+        +    if entry is None:
+        +        kdf(b"x" * 16, password)  # gasta o mesmo custo mesmo sem usuario: nao vaza por timing
+        +        return False
+        +    salt, stored = entry
+        +    return hmac.compare_digest(stored, kdf(salt, password))
+        @@ do_POST
+        -        user = form.get("user")
+        -        password = form.get("password")
+        -        if user not in USERS:
+        -            return self.reply(401, {"error": "usuario nao existe"})
+        -        if not verify(user, password):
+        -            return self.reply(401, {"error": "senha incorreta"})
+        -        return self.reply(200, {"ok": True})
+        +        user = form.get("user")
+        +        password = form.get("password")
+        +        if check(user, password):
+        +            return self.reply(200, {"ok": True})
+        +        return self.reply(401, {"error": "usuario ou senha invalidos"})  # mensagem generica
+        ```
+
+        Repita os dois `curl` do marco 1 e confirme que mensagem e tempo ficaram indistinguíveis.
+    - id: m3-lockout
+      title: Lockout por conta, rate limit e prova
+      minutes: 50
+      description: |
+        Adicione um contador de falhas por conta e um bloqueio temporário que devolve `429`. Conte por
+        conta (não por IP) e inclua a conta inexistente no contador, para o bloqueio não voltar a vazar
+        enumeração.
+
+        ```python
+        # Acrescente ao topo de auth_app.py:
+        import time
+
+        FAILS = {}          # user -> (quantidade_de_falhas, bloqueado_ate)
+        MAX_FAILS = 5
+        LOCK_SECONDS = 60
+
+        # do_POST, logo apos ler user e password:
+        #   count, until = FAILS.get(user, (0, 0.0))
+        #   if time.time() < until:
+        #       return self.reply(429, {"error": "muitas tentativas; conta bloqueada"})
+        #   if check(user, password):
+        #       FAILS.pop(user, None)                 # sucesso zera o contador
+        #       return self.reply(200, {"ok": True})
+        #   count += 1
+        #   locked = time.time() + LOCK_SECONDS if count >= MAX_FAILS else 0.0
+        #   FAILS[user] = (count, locked)
+        #   return self.reply(401, {"error": "usuario ou senha invalidos"})
+        ```
+
+        ```python
+        # test_lockout.py: prova que o lockout fecha a forca bruta. python3 -m unittest -v
+        import json
+        import threading
+        import unittest
+        import urllib.error
+        import urllib.request
+        from http.server import ThreadingHTTPServer
+
+        import auth_app
+
+
+        class LockoutTest(unittest.TestCase):
+            @classmethod
+            def setUpClass(cls):
+                cls.server = ThreadingHTTPServer(("127.0.0.1", 0), auth_app.Handler)  # porta livre
+                cls.base = f"http://127.0.0.1:{cls.server.server_address[1]}"
+                threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+
+            @classmethod
+            def tearDownClass(cls):
+                cls.server.shutdown()
+                cls.server.server_close()
+
+            def post(self, user, password):
+                body = json.dumps({"user": user, "password": password}).encode()
+                req = urllib.request.Request(self.base + "/login", data=body, method="POST")
+                try:
+                    with urllib.request.urlopen(req) as resp:
+                        return resp.status
+                except urllib.error.HTTPError as e:
+                    return e.code
+
+            def test_locks_after_five_fails(self):
+                for _ in range(auth_app.MAX_FAILS):
+                    self.assertEqual(401, self.post("bob", "errada"))
+                # mesmo a senha certa agora e barrada: a conta esta bloqueada
+                self.assertEqual(429, self.post("bob", "bob123"))
+
+
+        if __name__ == "__main__":
+            unittest.main()
+        ```
+
+        Rode o `attack.py` do marco 1 de novo: ele agora é bloqueado por `429`. Depois demonstre o custo:
+        bloqueie de propósito a conta de um usuário legítimo (DoS) e explique como o reset de senha o contorna.
+  extensions:
+    - Implementar rate limit por janela de tempo (por exemplo, no máximo 10 tentativas por minuto) além do lockout por conta.
+    - Mostrar password spraying — uma senha comum contra as três contas, escapando do lockout por conta.
+    - Trocar o lockout fixo por backoff exponencial (atraso dobrando a cada falha) e medir o efeito no attack.py.
+    - Adicionar checagem contra uma lista sintética de "senhas proibidas" no cadastro e ver quais contas deixariam de existir.
+  constraints:
+    - Apenas Python stdlib; o servidor escuta só em 127.0.0.1, nunca 0.0.0.0.
+    - Contas, senhas e wordlist são sintéticas e montadas à mão; nada vem de vazamento real.
+    - A comparação de hash usa `hmac.compare_digest`; o custo do hash é o mesmo para usuário inexistente.
+    - O attack.py e todos os experimentos só apontam para o próprio laboratório.
+  edgeCases:
+    - Usuário inexistente e usuário existente com senha errada devem dar respostas e tempos iguais (após o marco 2).
+    - A conta bloqueada recusa até a senha certa durante a janela de lockout.
+    - Uma conta inexistente também acumula falhas, para o 429 não revelar quais contas existem.
+    - Sucesso zera o contador de falhas daquela conta.
+  failureExperiments:
+    - Contar falhas por IP em vez de por conta e mostrar o bypass — variar a origem (ou rodar atrás de proxy) escapa do limite.
+    - Deixar o lockout só para usuários existentes e ver que o 429 volta a vazar enumeração.
+    - Manter a mensagem "senha incorreta" e medir, com `curl -w`, o tempo maior quando o usuário existe (timing leak).
+  tools: [python3, curl, "curl -w '%{time_total}'", "python3 -m unittest", git]
+  acceptanceCriteria:
+    - O app ingênuo revela usuários válidos por mensagem/tempo e cai na força bruta do attack.py.
+    - Após o marco 2, usuário inexistente e senha errada ficam indistinguíveis.
+    - Lockout por conta e rate limit devolvem 429 e o attack.py deixa de achar senhas.
+    - O test_lockout.py prova o bloqueio e o DoS do lockout é demonstrado e explicado.
+  evidence:
+    - Repositório com README explicando como subir o lab, as contas sintéticas e a limitação a 127.0.0.1.
+    - A saída do attack.py antes (acertos) e depois (bloqueado por 429) das defesas.
+    - As medições de `curl -w` mostrando a enumeração aberta e depois fechada.
+    - "O do_POST reescrito de memória, com as versões ingênua e com lockout comentadas."
+  reviewQuestions:
+    - Por que calcular o hash mesmo para usuário inexistente faz parte da defesa, e não é desperdício?
+    - Por que contar falhas por conta supera contar por IP, e onde cada um falha?
+    - Que problema novo o lockout cria, e como o fluxo de reset de senha o contorna?
+    - Como o password spraying escapa do lockout por conta, e o que você somaria para detectá-lo?
+  practice:
+    guidance: >-
+      Antes do marco 1, redigite à mão (sem colar), num diretório novo, o auth_app.py de referência e o
+      attack.py, acompanhando a documentação oficial da Python stdlib (http.server e hashlib) para entender
+      scrypt, salt e `hmac.compare_digest`. Quebre de propósito 2-3 pontos (remover o compare_digest e usar
+      `==`, contar lockout por IP, não calcular o hash para usuário inexistente) e meça o efeito com
+      `curl -w`. Depois resolva o módulo de autenticação da PortSwigger Academy para ver os mesmos ataques
+      num alvo autorizado da plataforma, e dias depois reescreva o do_POST de memória.
+    references:
+      - title: "http.server — HTTP servers (Python Standard Library)"
+        author: "Python Software Foundation"
+        url: https://docs.python.org/3/library/http.server.html
+        language: Python
+        license: "PSF License"
+      - title: "hashlib — Secure hashes and message digests (Python Standard Library)"
+        author: "Python Software Foundation"
+        url: https://docs.python.org/3/library/hashlib.html
+        language: Python
+        license: "PSF License"
+      - title: "Vulnerabilities in password-based login (PortSwigger Web Security Academy)"
+        author: "PortSwigger"
+        url: https://portswigger.net/web-security/authentication/password-based
+        language: HTTP
+        license: "Acesso gratuito com conta"

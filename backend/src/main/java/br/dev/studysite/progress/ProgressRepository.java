@@ -35,6 +35,14 @@ class ProgressRepository {
      * apenas evidências da própria pessoa: trabalho de grupo não transfere proficiência.
      */
     List<TopicCounts> topicCounts(UUID userId) {
+        return topicCounts(userId, null);
+    }
+
+    /**
+     * Mesmas contagens, considerando só registros anteriores a {@code before} (null = todos).
+     * Revisão aceita conta pelo momento do feedback "accepted"; envio de tentativa, por submitted_at.
+     */
+    List<TopicCounts> topicCounts(UUID userId, OffsetDateTime before) {
         return jdbc.sql("""
                 WITH topics AS (
                   SELECT topic_id FROM resource_event WHERE user_id = :u AND topic_id IS NOT NULL
@@ -43,17 +51,28 @@ class ProgressRepository {
                   UNION SELECT topic_id FROM self_assessment WHERE user_id = :u
                 )
                 SELECT t.topic_id,
-                  (SELECT count(DISTINCT resource_id) FROM resource_event r WHERE r.user_id = :u AND r.topic_id = t.topic_id AND r.kind = 'opened') AS resources_opened,
-                  (SELECT count(DISTINCT resource_id) FROM resource_event r WHERE r.user_id = :u AND r.topic_id = t.topic_id AND r.kind = 'finished') AS resources_finished,
-                  (SELECT count(*) FROM exercise_attempt a WHERE a.user_id = :u AND a.topic_id = t.topic_id) AS attempts,
-                  (SELECT count(*) FROM exercise_attempt a WHERE a.user_id = :u AND a.topic_id = t.topic_id AND a.status = 'submitted') AS submitted_attempts,
-                  (SELECT count(*) FROM evidence e WHERE e.user_id = :u AND e.topic_id = t.topic_id) AS evidence,
-                  (SELECT count(*) FROM evidence e WHERE e.user_id = :u AND e.topic_id = t.topic_id AND e.visibility = 'group') AS shared_evidence,
+                  (SELECT count(DISTINCT resource_id) FROM resource_event r WHERE r.user_id = :u AND r.topic_id = t.topic_id AND r.kind = 'opened'
+                     AND (:all OR r.created_at < :before)) AS resources_opened,
+                  (SELECT count(DISTINCT resource_id) FROM resource_event r WHERE r.user_id = :u AND r.topic_id = t.topic_id AND r.kind = 'finished'
+                     AND (:all OR r.created_at < :before)) AS resources_finished,
+                  (SELECT count(*) FROM exercise_attempt a WHERE a.user_id = :u AND a.topic_id = t.topic_id
+                     AND (:all OR a.started_at < :before)) AS attempts,
+                  (SELECT count(*) FROM exercise_attempt a WHERE a.user_id = :u AND a.topic_id = t.topic_id AND a.status = 'submitted'
+                     AND (:all OR a.submitted_at < :before)) AS submitted_attempts,
+                  (SELECT count(*) FROM evidence e WHERE e.user_id = :u AND e.topic_id = t.topic_id
+                     AND (:all OR e.created_at < :before)) AS evidence,
+                  (SELECT count(*) FROM evidence e WHERE e.user_id = :u AND e.topic_id = t.topic_id AND e.visibility = 'group'
+                     AND (:all OR e.created_at < :before)) AS shared_evidence,
                   (SELECT count(*) FROM review_request rr JOIN evidence e ON e.id = rr.evidence_id
-                     WHERE rr.requester_id = :u AND e.user_id = :u AND e.topic_id = t.topic_id AND rr.status = 'accepted') AS accepted_reviews,
-                  (SELECT level FROM self_assessment s WHERE s.user_id = :u AND s.topic_id = t.topic_id ORDER BY created_at DESC LIMIT 1) AS self_level
+                     WHERE rr.requester_id = :u AND e.user_id = :u AND e.topic_id = t.topic_id AND rr.status = 'accepted'
+                       AND (:all OR EXISTS (SELECT 1 FROM review_feedback f WHERE f.review_request_id = rr.id
+                                              AND f.verdict = 'accepted' AND f.created_at < :before))) AS accepted_reviews,
+                  (SELECT level FROM self_assessment s WHERE s.user_id = :u AND s.topic_id = t.topic_id
+                     AND (:all OR s.created_at < :before) ORDER BY created_at DESC LIMIT 1) AS self_level
                 FROM topics t
-                """).param("u", userId).query(TopicCounts.class).list();
+                """).param("u", userId).param("all", before == null)
+                .param("before", before == null ? OffsetDateTime.now() : before)
+                .query(TopicCounts.class).list();
     }
 
     /** Versão restrita para colegas de grupo: só evidência compartilhada, revisões e autoavaliação. */

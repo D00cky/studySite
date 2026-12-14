@@ -1,0 +1,162 @@
+{
+  "hello": "Hi, {name}",
+  "title": "Pick up where you left off",
+  "next": {
+    "title": "Next action",
+    "stageContext": "Stage {order} · {stage}",
+    "branchContext": "Branch · {stage}",
+    "restartNote": "Your restart note",
+    "restartNoteDated": "Your restart note, {date}",
+    "respondFeedback": "Reply to the feedback",
+    "seeReviewRequests": "See review requests",
+    "resume": "Resume: {topic}",
+    "pickInRoadmap": "Pick one in the roadmap",
+    "continueAttempt": "Continue the exercise",
+    "start": "Start: {topic}",
+    "continue": "Continue: {topic}",
+    "goTo": "Go to: {topic}"
+  },
+  "pending": {
+    "title": "To do",
+    "items_one": "item",
+    "items_other": "items",
+    "none": "Nothing to do: no feedback waiting for a reply and no review to give.",
+    "changesTitle": "Feedback waiting for your reply",
+    "replyToReopen": "{topic} · reply to reopen",
+    "reviewsWaiting_one": "{count} review waiting for you",
+    "reviewsWaiting_other": "{count} reviews waiting for you"
+  },
+  "feedback": {
+    "title": "Recent feedback"
+  },
+  "where": {
+    "title": "Where you are",
+    "stageOf": "Stage {index} of {total}",
+    "area": "Area: {area}",
+    "areaTeam": "Area: {area} · {team}",
+    "whyOldest": "Your oldest open stage in the core track.",
+    "whySuggested": "Stage of the next topic suggested by the roadmap.",
+    "aheadBranch": "Your next action is in a branch: {stage}.",
+    "aheadLater": "Your next action is already in stage {index}: {stage}.",
+    "aheadEarlier": "Your next action goes back to stage {index}: {stage}.",
+    "coreDemonstrated": "topics demonstrated in the core track",
+    "branchDemonstrated_one": "+ {count} demonstrated in branches",
+    "branchDemonstrated_other": "+ {count} demonstrated in branches",
+    "strip": "Core track stages",
+    "stripItem": "Stage {index}, {stage}: {state}, {demonstrated} of {total} demonstrated",
+    "state": {
+      "done": "done",
+      "partial": "in progress",
+      "current": "you are here",
+      "todo": "not started"
+    },
+    "stageScore_one": "In this stage: {demonstrated} of {count} topic demonstrated.",
+    "stageScore_other": "In this stage: {demonstrated} of {count} topics demonstrated.",
+    "branchScore_one": "In this branch: {demonstrated} of {count} topic demonstrated.",
+    "branchScore_other": "In this branch: {demonstrated} of {count} topics demonstrated.",
+    "after": "Next: {index}. {stage}.",
+    "seeProgress": "See detailed progress",
+    "seeRoadmap": "See the full roadmap"
+  },
+  "advanced": {
+    "title": "What moved forward",
+    "meta": "last seven days",
+    "emptyTitle": "Nothing recorded in the last seven days",
+    "emptyBody": "Opening a resource, trying an exercise or recording evidence shows up here. Pick it back up when you can.",
+    "changesTitle": "Status changes",
+    "to": "to",
+    "recordsTitle": "Records",
+    "moreTopics": "{topics} and {count} more",
+    "openedNote": "opening a resource counts as exploring, not as mastery",
+    "event": {
+      "review_accepted_one": "review approved",
+      "review_accepted_other": "reviews approved",
+      "feedback_received_one": "piece of feedback received",
+      "feedback_received_other": "pieces of feedback received",
+      "evidence_created_one": "piece of evidence recorded",
+      "evidence_created_other": "pieces of evidence recorded",
+      "attempt_submitted_one": "attempt submitted",
+      "attempt_submitted_other": "attempts submitted",
+      "attempt_started_one": "exercise attempt started",
+      "attempt_started_other": "exercise attempts started",
+      "self_assessed_one": "self-assessment",
+      "self_assessed_other": "self-assessments",
+      "resource_finished_one": "resource finished",
+      "resource_finished_other": "resources finished",
+      "resource_opened_one": "resource opened",
+      "resource_opened_other": "resources opened",
+      "focus_completed_one": "focus block completed",
+      "focus_completed_other": "focus blocks completed"
+    }
+  },
+  "gaps": {
+    "title": "What's missing",
+    "meta": "in the cycle of your open topics",
+    "noneOpened": "You haven't opened any topic yet.",
+    "noGaps": "No gaps in the cycle of the topics you opened.",
+    "recordEvidence": "Record evidence: {topic}",
+    "recordEvidenceAttempt": "Record evidence for the attempt",
+    "whyAttempt": "Attempt submitted, with no evidence linked to it yet.",
+    "requestReview": "Request a review: {topic}",
+    "requestReviewProject": "Request a review of project evidence",
+    "whyEvidence": "Evidence recorded that hasn't been reviewed yet.",
+    "selfAssess": "Self-assess: {topic}",
+    "selfTitle": "Missing self-assessment",
+    "selfWhy": "You're already practicing these topics but haven't recorded how you rate yourself.",
+    "stillInStage": "Still in stage {index}: {stage}",
+    "stillInBranch": "Still in this branch: {stage}",
+    "allDone": "Every topic in this stage has been demonstrated.",
+    "prereqHint": "Prerequisites guide, they don't block: open any topic in the order that makes sense to you."
+  },
+  "session": {
+    "title": "Study session",
+    "mode": "Session mode",
+    "shortTime": {
+      "survival": "2 × 25 min/week",
+      "compact": "~90 min/week",
+      "standard": "3–4 h/week",
+      "expansion": "6–7 h/week",
+      "rescue": "10 min"
+    },
+    "rescueNote": "A rescue session keeps you in touch but doesn't complete milestones.",
+    "start": "Start session",
+    "activeTitle": "Session in progress",
+    "since": "Since {date}",
+    "stepMinutes": "({minutes} min)",
+    "summary": "What I did",
+    "summaryPlaceholder": "E.g.: read section 2 and ran gcc -E hello.c",
+    "restartNote": "Restart note",
+    "restartPlaceholder": "E.g.: stopped at the linking error; still need to understand the undefined reference",
+    "restartHint": "What you need to remember when you come back.",
+    "nextAction": "Next action when you return",
+    "nextActionHint": "Small and concrete: a command, a file, a question.",
+    "end": "End session"
+  },
+  "weeklyModes": {
+    "survival": {
+      "title": "Survival",
+      "time": "Two 25-minute sessions on different days",
+      "description": "Keeps you in touch and holds the thread during hard weeks."
+    },
+    "compact": {
+      "title": "Compact",
+      "time": "About 90 minutes a week",
+      "description": "One short, complete cycle a week — prediction, practice and evidence."
+    },
+    "standard": {
+      "title": "Standard",
+      "time": "3 to 4 hours a week",
+      "description": "Moves one topic forward with an exercise and an experiment."
+    },
+    "expansion": {
+      "title": "Expansion",
+      "time": "6 to 7 hours a week",
+      "description": "Room for project extensions and deeper investigation."
+    },
+    "rescue": {
+      "title": "Exceptional rescue",
+      "time": "10 minutes",
+      "description": "Run something, observe it and leave a restart note. Keeps you in touch; doesn't complete learning milestones."
+    }
+  }
+}

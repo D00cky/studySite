@@ -1,0 +1,99 @@
+id: errors
+title: 'Erros: códigos de retorno, exceções e Result'
+mechanism: |
+  Um erro é detectado num ponto do programa e só pode ser tratado em outro, às vezes vários níveis de chamada acima. As linguagens diferem em **como a falha viaja** até lá:
+
+  - **Valor de retorno** (C): a função devolve um código (ou `NULL`) e às vezes grava o motivo em `errno`. O caminho do erro fica visível, mas nada obriga quem chama a checá-lo.
+  - **Exceção** (Java, JavaScript, Python): `throw` interrompe a função e *desempilha* as chamadas até o primeiro `catch` compatível, rodando os `finally` pelo caminho. O código do caminho feliz fica limpo, mas o desvio não aparece no ponto da chamada.
+  - **Erro como valor tipado** (o padrão Result, aqui em TypeScript): o retorno é sucesso *ou* falha, e o sistema de tipos obriga a verificar qual dos dois antes de usar o valor.
+
+  Java acrescenta as **checked exceptions**: o compilador exige que a função trate ou declare certas exceções. É a única das cinco linguagens com essa checagem.
+
+  Experimento: em cada exemplo, marque a linha onde o erro nasce e a linha onde ele é tratado, e preveja quais linhas depois do erro ainda rodam.
+topics: [processes-streams-exit-codes, java-fundamentals]
+compareQuestions:
+  - Em quais linguagens o compilador avisa que um erro não foi tratado, e com qual mecanismo (checked exception, união discriminada)?
+  - Em C e em Python, o que acontece quando quem chama ignora uma falha de conversão de texto para número?
+  - Por que um `try` sem `await` em volta de uma chamada `async` não captura o erro dela?
+  - Ao embrulhar um erro em outro, onde fica guardada a causa original em Java e em Python?
+languages:
+  c:
+    semantics: >-
+      Não há exceções. A convenção é a função devolver um código (`0`/`-1`, `NULL`, `EOF`) e, nas funções da libc, gravar o motivo em `errno`.
+      `errno` só é escrito em caso de erro, então, com funções como `strtol`, é preciso zerá-lo antes da chamada e checar também o ponteiro de fim.
+      O erro é explícito em cada chamada, e cada camada precisa repassá-lo para cima à mão.
+    pitfall: >-
+      Ignorar o retorno: o programa segue com uma variável de saída antiga ou não inicializada, sem nenhum aviso. Usar `atoi`, que não tem como sinalizar erro
+      (`atoi("abc")` e `atoi("0")` devolvem 0). Ler `errno` sem que a função tenha falhado: o valor pode ser resto de outra chamada.
+    example: examples/errors/c/main.c
+    run: cc -std=c17 -Wall -Wextra -o /tmp/main main.c && /tmp/main
+    expectedOutput: |
+      42 -> rc=0 v=42
+      4x -> rc=-1 v=-7
+      99999999999999999999 -> rc=-1 v=-7
+      atoi("abc") = 0
+      fopen: NULL, errno == ENOENT: 1
+  java:
+    semantics: >-
+      Exceções são objetos `Throwable` que desempilham chamadas até um `catch` compatível. Subclasses de `Exception` que não herdam de `RuntimeException` são **checked**:
+      o compilador exige `catch` ou `throws` na assinatura. `RuntimeException` e `Error` são unchecked. `finally` (e try-with-resources, para `AutoCloseable`)
+      roda em qualquer saída do bloco, e o construtor `(mensagem, causa)` preserva a exceção original em `getCause()`.
+    pitfall: >-
+      Um `catch (Exception e) {}` vazio para calar o compilador: o erro some e o programa segue em estado inválido. Checked exceptions também não atravessam
+      as interfaces funcionais de `java.util.function`, o que leva a embrulhar tudo em `RuntimeException` e, muitas vezes, a perder a causa.
+    example: examples/errors/java/Main.java
+    run: java Main.java
+    expectedOutput: |
+      conteudo de a.txt
+      checked: nome vazio
+      finally roda sempre
+      unchecked: NumberFormatException
+      config invalida <- NumberFormatException
+  javascript:
+    semantics: >-
+      Qualquer valor pode ser lançado com `throw`, não só `Error`. Não há checked exceptions nem declaração dos erros que uma função lança.
+      Em uma função `async`, um `throw` vira uma promise rejeitada; só um `await` (ou um `.catch`) transforma a rejeição de volta em exceção capturável.
+    pitfall: >-
+      Chamar uma função `async` sem `await` dentro de um `try`: o `try` termina antes da falha, e a rejeição sem tratamento vira `unhandledRejection`,
+      que no Node atual encerra o processo. Lançar strings, que não têm `stack` nem `name`.
+    example: examples/errors/javascript/main.js
+    run: node main.js
+    expectedOutput: |
+      1 capturado: SyntaxError true
+      2 finally
+      3 tipo do erro: string | stack: undefined
+      4 try sem await terminou sem erro
+      4.5 main() devolveu a promise e o codigo sincrono seguiu
+      5 capturado com await: async falhou
+  typescript:
+    semantics: >-
+      A execução é a do JavaScript, e o sistema de tipos não descreve exceções: não existe `throws`, e com `strict` (`useUnknownInCatchVariables`)
+      a variável do `catch` tem tipo `unknown`, que precisa ser estreitado com `instanceof` antes do uso. Para erros esperados, o padrão é devolvê-los como valor
+      numa união discriminada (`{ ok: true, value } | { ok: false, error }`): o compilador só libera `value` depois de checar `ok`.
+    pitfall: >-
+      Supor que a assinatura lista os erros possíveis: `JSON.parse` lança sem que o tipo diga nada. Escrever `catch (e: any)` e acessar `e.message`
+      em algo que pode nem ser um `Error`.
+    example: examples/errors/typescript/main.ts
+    run: node main.ts
+    expectedOutput: |
+      ok: 8081
+      erro: porta invalida: http
+      erro: porta invalida: 70000
+      catch estreitado para: SyntaxError
+  python:
+    semantics: >-
+      Todo erro é exceção, e nenhuma é checada antes da execução; o estilo idiomático é tentar e tratar (EAFP). Em `try/except/else/finally`,
+      o `else` só roda se o `try` não lançou, e o `finally` roda em qualquer saída, inclusive num `return`.
+      `raise Novo(...) from e` guarda a causa em `__cause__`, que aparece no traceback.
+    pitfall: >-
+      `except Exception:` em volta de muito código captura bugs (um `KeyError` de digitação, por exemplo) junto com a falha esperada.
+      Mantenha o `try` com o mínimo de linhas e capture só o tipo que você sabe tratar.
+    example: examples/errors/python/main.py
+    run: python3 main.py
+    expectedOutput: |
+      ok: 8080
+      erro: invalid literal for int() with base 10: 'http'
+      erro: porta fora do intervalo: 70000
+      finally roda antes do return sair
+      valor do try
+      config incompleta <- KeyError

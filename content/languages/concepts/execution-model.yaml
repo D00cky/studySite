@@ -1,0 +1,101 @@
+id: execution-model
+title: 'Execução: compilação, bytecode, interpretação e apagamento de tipos'
+mechanism: |
+  Entre o texto do programa e a CPU há etapas, e cada linguagem as divide de um jeito. A pergunta que organiza tudo é **quando cada coisa é decidida**: antes de rodar (compilação) ou durante a execução (runtime).
+
+  - **Compilação antecipada para código nativo** (C): pré-processador, compilador, montador e linker produzem um executável. Tipos, macros, `sizeof` e nomes de variáveis locais deixam de existir; o que roda é código de máquina.
+  - **Bytecode + máquina virtual** (Java): `javac` gera `.class` com bytecode verificado; a JVM carrega cada classe só no primeiro uso, interpreta e compila os trechos quentes com um JIT.
+  - **Parse do arquivo inteiro e execução por um motor** (JavaScript, Python): o código é analisado por completo antes da primeira linha rodar, então um erro de sintaxe impede tudo. Já nomes inexistentes só falham quando a linha executa.
+  - **Checagem separada da execução** (TypeScript): o `tsc` verifica os tipos e o runtime (aqui, o Node) só remove as anotações. Nenhum tipo sobrevive até a execução.
+
+  Experimento: antes de rodar, marque em cada exemplo quais linhas são decididas na compilação e quais só na execução. Depois provoque um erro de sintaxe no fim de cada arquivo e veja se alguma linha anterior chega a rodar.
+topics: [compilation-pipeline, java-fundamentals, javascript-browser]
+compareQuestions:
+  - Um erro de sintaxe na última linha do arquivo impede a primeira linha de rodar em quais das cinco linguagens? E um nome de variável inexistente?
+  - O que sobra dos tipos em runtime em C, Java (genéricos), TypeScript e Python (anotações)? Como você comprovaria isso com um experimento?
+  - Por que ler `Config.FIXO` não inicializa a classe em Java, mas ler `Config.CALCULADO` inicializa? Que etapa copiou o valor?
+  - Em que etapa a macro `DOBRO(1 + 2)` vira `1 + 2 * 2`, e por que o resultado é 5 e não 6?
+languages:
+  c:
+    semantics: >-
+      As quatro etapas são programas separados e deixam artefatos: `cc -E` gera o texto pré-processado (`.i`), `-S` gera assembly (`.s`), `-c` gera o objeto (`.o`)
+      e a última chamada liga os objetos com a libc. O pré-processador só troca texto (`#define`, `#include`, `__LINE__`); o compilador resolve tipos, `sizeof`
+      e `_Static_assert`. O executável não guarda tipos nem nomes de variáveis locais (a não ser como informação de debug, com `-g`).
+    pitfall: >-
+      Tratar macro como função: `DOBRO(1 + 2)` vira `1 + 2 * 2`, e um argumento com efeito colateral (`DOBRO(i++)`) pode ser avaliado duas vezes.
+      Esperar que a expressão dentro de `sizeof` rode: ela não é avaliada (exceto com VLA).
+    example: examples/execution-model/c/main.c
+    run: >-
+      cc -std=c17 -Wall -Wextra -E main.c -o /tmp/main.i && cc -std=c17 -Wall -Wextra -S /tmp/main.i -o /tmp/main.s
+      && cc -c /tmp/main.s -o /tmp/main.o && cc /tmp/main.o -o /tmp/main
+      && grep -F 'printf("DOBRO' /tmp/main.i | sed 's/^ */main.i: /' && /tmp/main
+    expectedOutput: |
+      main.i: printf("DOBRO(1 + 2) = %d\n", 1 + 2 * 2);
+      sizeof(i++) = 4, i = 0
+      DOBRO(1 + 2) = 5
+      linha no fonte: 18
+  java:
+    semantics: >-
+      `javac` compila para bytecode num formato fixo (o `.class` começa com `CAFEBABE` e traz a versão do formato: 69 no JDK 25). A JVM carrega e verifica cada classe
+      sob demanda e roda o inicializador `static` no primeiro uso ativo, uma vez só. Constantes de compilação (`static final` com valor literal) são copiadas pelo `javac`
+      para quem as usa, então lê-las não inicializa a classe. Depois, o JIT compila para código nativo os métodos executados muitas vezes.
+    pitfall: >-
+      Supor que o bloco `static` roda quando o programa começa: ele roda no primeiro uso, e pode nem rodar. Mudar o valor de uma constante `static final` e recompilar só a classe
+      que a declara: as outras continuam com o valor antigo copiado no bytecode delas.
+    example: examples/execution-model/java/Main.java
+    run: javac -d /tmp/out Main.java && java -cp /tmp/out Main
+    expectedOutput: |
+      main comecou
+      magic: CAFEBABE
+      versao do class file: 69.0
+      Config.FIXO = app
+        [Config inicializada]
+      Config.CALCULADO = app-3
+      de novo: app-3
+  javascript:
+    semantics: >-
+      O motor (V8, no Node) faz o parse do script ou módulo inteiro antes de executar; um `SyntaxError` em qualquer ponto impede que qualquer linha rode. Na criação do escopo,
+      declarações de função já ficam disponíveis (hoisting). Nomes são resolvidos na execução, então referenciar uma variável inexistente só falha quando a linha roda.
+      Internamente, o V8 interpreta bytecode e otimiza com JIT as funções quentes, mas isso não muda a semântica.
+    pitfall: >-
+      Achar que, se o arquivo carregou, todos os nomes existem: um erro de digitação dentro de uma função só aparece quando ela é chamada, às vezes só em produção.
+      `new Function` e `eval` adiam o parse para a execução e escapam dessa checagem antecipada.
+    example: examples/execution-model/javascript/main.js
+    run: node main.js
+    expectedOutput: |
+      1 dobro(4) antes da declaracao: 8
+      2 parse falhou e nada rodou: SyntaxError
+      3 parse ok, ainda nao executou
+      3 primeira linha rodou
+      3 falhou so ao executar: ReferenceError
+      4 funcao com nome inexistente definida: function
+  typescript:
+    semantics: >-
+      Duas ferramentas independentes: o `tsc` checa os tipos e não executa nada; o Node (type stripping) troca as anotações por espaços e roda o JavaScript restante sem checar.
+      Por isso só sintaxe apagável é aceita (`enum` e parameter properties não são). `as` é uma afirmação para o compilador, não uma conversão, e interfaces não existem em runtime.
+    pitfall: >-
+      Confiar em `JSON.parse(...) as number`: o tipo diz `number`, o valor continua string, e `lido + 1` concatena. Dados de fora (rede, JSON, `process.env`)
+      precisam de validação em runtime, porque o tipo foi apagado.
+    example: examples/execution-model/typescript/main.ts
+    run: node main.ts
+    expectedOutput: |
+      typeof lido: string | lido + 1: 80801
+      Number.isInteger(lido): false
+      chaves: numero | constructor: Object
+      soma.length: 2 | fonte tem ': number'? false
+  python:
+    semantics: >-
+      CPython compila o módulo inteiro para bytecode (um `code object`) antes de executar; um `SyntaxError` impede qualquer linha de rodar. Depois, uma máquina virtual de pilha
+      executa o bytecode. Nomes são procurados na execução: uma função pode citar uma global que ainda não existe, desde que ela exista quando a função for chamada.
+      Módulos importados têm o bytecode guardado em `__pycache__/*.pyc`.
+    pitfall: >-
+      Um erro de digitação num ramo raro (`except`, `if` de erro) só vira `NameError` quando o ramo executa. Linters e checadores de tipo pegam isso antes; o interpretador, não.
+    example: examples/execution-model/python/main.py
+    run: python3 main.py
+    expectedOutput: |
+      1 compile falhou na linha 2 e nada rodou
+      2 compilou para: code
+      2 primeira linha rodou
+      2 falhou so ao executar: name 'nao_existe' is not defined
+      3 nome resolvido na chamada: 42
+      4 co_names: ('limite',)

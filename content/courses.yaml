@@ -1,0 +1,1810 @@
+# Cursos completos (unidade inteira: plataforma, acesso, certificado), ligados a etapas e tópicos.
+#
+# Regras (o CurriculumValidator recusa o conteúdo quando alguma falha):
+# - Nada inventado: título, instituição, URL, carga e pré-requisitos vêm do que a página mostra.
+#   Campo que a página não informa fica ausente (ex.: certificate, term, effort).
+# - verification.status = verified exige checkedOn (data em que a página foi aberta).
+#   pending NÃO tem data.
+# - access: open | free-enrollment | audit. Cursos paid ou restricted não entram aqui;
+#   a exclusão fica documentada no relatório de levantamento.
+# - access: audit exige caveat (o que a auditoria inclui muda com frequência).
+# - Todo tópico em topics precisa pertencer a uma etapa listada em stages;
+#   units[].topics precisa estar contido em topics.
+# - O mapeamento para etapas e tópicos é curadoria do StudySite, não um claim da instituição.
+#
+# Fonte: levantamento de cursos de 2026-12-13.
+
+# Ids com sufixo -course (missing-semester-course, nand2tetris-course) evitam colisão com
+# recursos da biblioteca que já usam o id curto.
+
+# ---------------------------------------------------------------- Harvard: família CS50
+
+- id: cs50x
+  title: "CS50's Introduction to Computer Science (CS50x 2026)"
+  institution: Harvard University
+  platform: ocw
+  url: https://cs50.harvard.edu/x/
+  altUrls:
+    - https://www.edx.org/learn/computer-science/harvard-university-cs50-s-introduction-to-computer-science
+  term: "2026"
+  language: en
+  otherLanguages: [pt-BR]
+  formats: [video, problem-sets, projects]
+  access: open
+  certificate: free
+  effort: "12 weeks, 6-18 hours per week (página do edX)"
+  prerequisitesNote: "Prerequisites: None (página do edX)"
+  stages: [s03-c-compilation, s04-memory-runtime, s05-algorithms-basics, s06-trees-hashing-graphs, s10-data-modeling-sql, b-frontend]
+  topics: [c-types-functions, c-arrays-structs, c-preprocessor, compilation-pipeline, pointers, dynamic-allocation-ownership, c-strings, memory-debugging, complexity-analysis, searching-sorting, linked-lists, stacks-queues, hash-tables, binary-search-trees, joins-aggregation, semantic-html-accessibility, javascript-browser]
+  units:
+    - title: "Week 2: Compiling (preprocessing, compiling, assembling, linking)"
+      url: https://cs50.harvard.edu/x/notes/2/
+      topics: [c-preprocessor, compilation-pipeline]
+  why: Leva de C até ponteiros, malloc e estruturas encadeadas; os psets obrigam a gerenciar a memória na mão.
+  caveat: 'A página diz que as aulas têm dublagem em português e espanhol. O "free CS50 Certificate" exige nota de pelo menos 70% em cada problem set e no projeto final; para enviar os psets basta uma conta edX. O certificado verificado do edX é pago (o card mostra $219). SQL e web são cobertura parcial. Pré-processador e pipeline de compilação são só a seção "Compiling" das notas da Week 2 (o #include colado no arquivo); as notas das Weeks 1 a 5 não mostram #define, #ifdef/#ifndef nem macros.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: cs50p
+  title: "CS50's Introduction to Programming with Python"
+  institution: Harvard University
+  platform: ocw
+  url: https://cs50.harvard.edu/python/
+  altUrls:
+    - https://www.edx.org/learn/python/harvard-university-cs50-s-introduction-to-programming-with-python
+  language: en
+  formats: [video, problem-sets, projects]
+  access: open
+  effort: "10 weeks, 3-9 hours per week (página do edX)"
+  prerequisitesNote: "Prerequisites: None (página do edX)"
+  stages: [s12-software-engineering]
+  topics: [interfaces-testing]
+  units:
+    - title: Unit Tests
+      topics: [interfaces-testing]
+  why: Python do zero com exceptions, regex e unit tests; serve de base antes do CS50W e do CS50 AI.
+  caveat: 'O encaixe no StudySite é só a semana "Unit Tests"; o resto é programação introdutória. No edX, o curso aparece como "Audit course" ou pago.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: cs50w
+  title: "CS50's Web Programming with Python and JavaScript"
+  institution: Harvard University
+  platform: ocw
+  url: https://cs50.harvard.edu/web/
+  altUrls:
+    - https://www.edx.org/learn/web-development/harvard-university-cs50-s-web-programming-with-python-and-javascript
+  language: en
+  formats: [video, projects]
+  access: open
+  effort: "12 weeks, 6-9 hours per week (página do edX)"
+  prerequisitesNote: "CS50x or prior experience in any programming language"
+  stages: [b-frontend, s01-tools, s10-data-modeling-sql, s12-software-engineering]
+  topics: [semantic-html-accessibility, css-layout, javascript-browser, frontend-testing, git-fundamentals, relational-modeling-constraints, architecture-ci]
+  units:
+    - title: "SQL, Models, and Migrations"
+      topics: [relational-modeling-constraints]
+    - title: "Testing, CI/CD"
+      topics: [architecture-ci]
+  why: Do HTML ao Django com migrations, testes e CI, num ciclo de projetos.
+  caveat: 'A aula "Scalability and Security" toca a s14 só de leve. No edX, o curso aparece como "Audit course" ou pago.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: cs50-cybersecurity
+  title: "CS50's Introduction to Cybersecurity"
+  institution: Harvard University
+  platform: ocw
+  url: https://cs50.harvard.edu/cybersecurity/
+  altUrls:
+    - https://www.edx.org/learn/cybersecurity/harvard-university-cs50-s-introduction-to-cybersecurity
+  language: en
+  formats: [video, problem-sets, projects]
+  access: open
+  effort: "5 weeks, 2-6 hours per week (página do edX)"
+  prerequisitesNote: '"technical and non-technical audiences alike"'
+  stages: [s14-security, s09-networking, b-blue-team]
+  topics: [authentication-sessions, secrets-threat-modeling, input-validation, tls-concepts, auth-log-sources]
+  units:
+    - title: Securing Accounts
+      topics: [authentication-sessions, auth-log-sources]
+      resource: cs50-cybersecurity-lecture-0-securing-accounts
+    - title: Securing Data
+      topics: [secrets-threat-modeling]
+    - title: Securing Systems
+      topics: [secrets-threat-modeling]
+    - title: Securing Software
+      topics: [input-validation]
+  why: Visão de defesa curta e ampla (contas, dados, sistemas, software) antes dos labs ofensivos.
+  caveat: 'TLS (s09) é cobertura parcial. Blue Team é parcial: a aula 0 trata de brute force, credential stuffing e de limitar tentativas falhas (recomendação do NIST), mas não de ler logs. No edX, o curso aparece como "Audit course" ou pago.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso; a ligação com b-blue-team foi conferida nas notas da semana 0 (cs50.harvard.edu/cybersecurity/notes/0/).
+
+- id: cs50-sql
+  title: "CS50's Introduction to Databases with SQL"
+  institution: Harvard University
+  platform: ocw
+  url: https://cs50.harvard.edu/sql/
+  altUrls:
+    - https://www.edx.org/learn/sql/harvard-university-cs50-s-introduction-to-databases-with-sql
+  language: en
+  formats: [video, problem-sets, projects]
+  access: open
+  effort: "7 weeks, 6-12 hours per week (página do edX)"
+  prerequisitesNote: 'Nenhum; "before, during or after CS50x".'
+  stages: [s10-data-modeling-sql, s11-database-internals]
+  topics: [relational-modeling-constraints, joins-aggregation, transactions-basics, indexes, query-plans]
+  units:
+    - title: Writing
+      topics: [transactions-basics]
+    - title: Optimizing
+      topics: [indexes, query-plans]
+  why: Curso de SQL completo com exercícios graduados, ponte direta para PostgreSQL.
+  caveat: 'Problem sets com datasets reais, em SQLite e depois PostgreSQL/MySQL. A ligação com a s11 (semana "Optimizing") é parcial. No edX, o curso aparece como "Audit course" ou pago.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: cs50-ai
+  title: "CS50's Introduction to Artificial Intelligence with Python"
+  institution: Harvard University
+  platform: ocw
+  url: https://cs50.harvard.edu/ai/
+  altUrls:
+    - https://www.edx.org/learn/artificial-intelligence/harvard-university-cs50-s-introduction-to-artificial-intelligence-with-python
+  language: en
+  formats: [video, projects]
+  access: open
+  effort: "7 weeks, 10-30 hours per week (página do edX)"
+  prerequisitesNote: "CS50x or at least one year of experience with Python"
+  stages: [s06-trees-hashing-graphs]
+  topics: [graphs-traversal]
+  units:
+    - title: Search
+      topics: [graphs-traversal]
+  why: A semana Search trata busca em grafos como algoritmo que você implementa em projeto, antes de ML e LLMs.
+  caveat: 'Cobre ML e LLMs só no nível conceitual; não ensina avaliação de saídas, então não conta para ai-evaluation-structured-outputs (s16). No edX, o curso aparece como "Audit course" ou pago.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+# ---------------------------------------------------------------- MIT
+
+- id: mit-6006-s20
+  title: "6.006 Introduction to Algorithms (Spring 2020)"
+  institution: MIT
+  platform: ocw
+  url: https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/
+  term: Spring 2020
+  language: en
+  formats: [video, notes, problem-sets]
+  access: open
+  certificate: none
+  stages: [s05-algorithms-basics, s06-trees-hashing-graphs]
+  topics: [complexity-analysis, searching-sorting, dynamic-arrays, linked-lists, stacks-queues, binary-search-trees, hash-tables, heaps-priority-queues, graphs-traversal, dependency-graphs]
+  why: Algoritmos com provas de custo e problem sets resolvidos, para você corrigir o próprio raciocínio.
+  caveat: "Professores: Demaine, Ku e Solomon. Licença CC BY-NC-SA 4.0. Provas e psets vêm com soluções."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: mit-6004-s17
+  title: "6.004 Computation Structures (Spring 2017)"
+  institution: MIT
+  platform: ocw
+  url: https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/
+  term: Spring 2017
+  language: en
+  formats: [video, notes, labs]
+  access: open
+  stages: [s02-data-machine, s07-operating-systems]
+  topics: [binary-hexadecimal, integer-representation-overflow, cpu-memory-caches, virtual-memory]
+  why: Do bit ao processador com pipeline e caches; complementa o nand2tetris.
+  caveat: "Professor: Chris Terman. Memória virtual (s07) é cobertura parcial."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: mit-6033-s18
+  title: "6.033 Computer System Engineering (Spring 2018)"
+  institution: MIT
+  platform: ocw
+  url: https://ocw.mit.edu/courses/6-033-computer-system-engineering-spring-2018/
+  term: Spring 2018
+  language: en
+  formats: [notes, projects]
+  access: open
+  stages: [s13-distributed-systems, s12-software-engineering]
+  topics: [partial-failure-retries, consistency-models, requirements-modularity]
+  why: Design de sistemas por leitura de papers clássicos e escrita técnica sobre falhas e trade-offs.
+  caveat: "Professora: Katrina LaCurts. O OCW não lista vídeos de aula; o curso é de notas, projetos e redação. Modularidade (s12) é parcial."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: mit-6031-sp22
+  title: "6.031 Software Construction (Spring 2022)"
+  institution: MIT
+  platform: course-site
+  url: https://web.mit.edu/6.031/www/sp22/
+  altUrls:
+    - https://ocw.mit.edu/courses/6-005-software-construction-spring-2016/
+  term: Spring 2022
+  language: en
+  formats: [notes, problem-sets]
+  access: open
+  stages: [s12-software-engineering, s08-concurrency, b-interpreters]
+  topics: [interfaces-testing, refactoring, requirements-modularity, race-conditions-synchronization, bounded-queues, tokenizing-parsing]
+  units:
+    - title: Mutual Exclusion
+      topics: [race-conditions-synchronization]
+    - title: Message Passing
+      topics: [bounded-queues]
+    - title: "Regular Expressions & Grammars"
+      topics: [tokenizing-parsing]
+    - title: Parsers
+      topics: [tokenizing-parsing]
+  why: Specs, ADTs, rep invariants e testes; ensina a escrever o contrato antes e checar o código contra ele.
+  caveat: "A edição sp22 usa TypeScript e o site não declara licença. A versão antiga no OCW (6.005, 2016) usa Java e é CC BY-NC-SA."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido das readings do curso.
+
+- id: mit-6172-f18
+  title: "6.172 Performance Engineering of Software Systems (Fall 2018)"
+  institution: MIT
+  platform: ocw
+  url: https://ocw.mit.edu/courses/6-172-performance-engineering-of-software-systems-fall-2018/
+  term: Fall 2018
+  language: en
+  formats: [video, notes, labs, projects]
+  access: open
+  stages: [s15-observability-performance, b-systems, s02-data-machine]
+  topics: [profiling-benchmarks, systems-io-performance, low-level-concurrency, cpu-memory-caches]
+  why: Engenharia de desempenho com projetos de otimização medidos; único curso completo achado para a parte de desempenho da s15.
+  caveat: "Professores: Leiserson e Shun. Cobre profiling, não logs, métricas e traces nem diagnóstico de latência em produção."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: mit-6-1810
+  title: "6.1810 Operating System Engineering (Fall 2026)"
+  institution: MIT
+  platform: course-site
+  url: https://pdos.csail.mit.edu/6.1810/
+  term: Fall 2026
+  language: en
+  formats: [labs, notes]
+  access: open
+  stages: [s07-operating-systems, s08-concurrency, s09-networking]
+  topics: [processes-syscalls, file-descriptors, signals, filesystems, virtual-memory, race-conditions-synchronization, tcp-udp-sockets]
+  units:
+    - title: Lock
+      topics: [race-conditions-synchronization]
+    - title: Network driver
+      topics: [tcp-udp-sockets]
+  why: Os labs do xv6 (syscalls, page tables, traps, copy-on-write, file system) obrigam a implementar o mecanismo dentro do kernel.
+  caveat: "A página pede presença física para os alunos do MIT e não menciona vídeos. A edição de 2025 fica arquivada em /6.1810/2025/. O lab Network driver é só parcial para sockets."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido da lista de labs.
+
+- id: mit-6-5840
+  title: "6.5840 Distributed Systems (Spring 2026)"
+  institution: MIT
+  platform: course-site
+  url: https://pdos.csail.mit.edu/6.824/
+  altUrls:
+    - https://www.youtube.com/playlist?list=PLrw6a1wE39_tb2fErI4-WkMbsvGQk9_UB
+  term: Spring 2026
+  language: en
+  formats: [notes, labs, video]
+  access: open
+  prerequisitesNote: "6.1910 (6.004) and one of 6.1800 (6.033) or 6.1810, or equivalent"
+  stages: [s13-distributed-systems]
+  topics: [partial-failure-retries, idempotency, queues-delivery-semantics, consistency-models]
+  units:
+    - title: MapReduce
+    - title: KV server
+    - title: Raft
+      topics: [consistency-models, partial-failure-retries]
+    - title: KV Raft
+    - title: Shard
+  why: Implementar Raft e um KV replicado é a forma mais direta de sentir falha parcial e consenso.
+  caveat: 'Antigo 6.824. O schedule de 2026 não tem vídeo; a playlist é a de 2020 (canal "MIT 6.824: Distributed Systems", 20 vídeos). Idempotência e semântica de entrega aparecem dentro dos labs, não como foco.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido da lista de labs.
+
+- id: mit-6858-f14
+  title: "6.858 Computer Systems Security (Fall 2014)"
+  institution: MIT
+  platform: ocw
+  url: https://ocw.mit.edu/courses/6-858-computer-systems-security-fall-2014/
+  term: Fall 2014
+  language: en
+  formats: [video, notes, labs]
+  access: open
+  stages: [s14-security, s04-memory-runtime]
+  topics: [authentication-sessions, authorization, input-validation, secrets-threat-modeling, c-strings, memory-debugging]
+  why: Segurança no nível do mecanismo, de buffer overflow em diante, com vídeos completos.
+  caveat: "Professor: Zeldovich. Nível de pós-graduação (Graduate)."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: mit-6-5660
+  title: "6.5660/6.566 Computer Systems Security (Spring 2026)"
+  institution: MIT
+  platform: course-site
+  url: https://css.csail.mit.edu/6.5660/2026/
+  term: Spring 2026
+  language: en
+  formats: [labs, notes]
+  access: open
+  stages: [s14-security, s04-memory-runtime]
+  topics: [authentication-sessions, authorization, input-validation, memory-debugging]
+  units:
+    - title: Buffer overflows
+      topics: [memory-debugging]
+    - title: Privilege separation
+      topics: [authorization]
+    - title: HTTPS and WebAuthn
+      topics: [authentication-sessions]
+  why: Versão atual dos labs do 6.858, com overflow, separação de privilégios e WebAuthn feitos na mão.
+  caveat: "Handouts e labs abertos. Os vídeos ficam no Panopto e a página não diz se são públicos."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Confirmados URL e handouts; acesso aos vídeos não confirmado.
+
+- id: missing-semester-course
+  title: "The Missing Semester of Your CS Education (2026)"
+  institution: MIT
+  platform: course-site
+  url: https://missing.csail.mit.edu/
+  term: "2026"
+  language: en
+  formats: [video, notes, problem-sets]
+  access: open
+  effort: "9 aulas em 2026"
+  stages: [s01-tools, s15-observability-performance, s12-software-engineering]
+  topics: [terminal-shell, filesystem-permissions, processes-streams-exit-codes, git-fundamentals, profiling-benchmarks, architecture-ci]
+  units:
+    - title: Debugging and Profiling
+      topics: [profiling-benchmarks]
+    - title: Packaging and Shipping Code
+      topics: [architecture-ci]
+    - title: Code Quality
+      topics: [architecture-ci]
+  why: Shell, Git, debugger e profiler num curso curto; a biblioteca já usa aulas avulsas, aqui ele aparece inteiro.
+  caveat: 'Existe tradução da comunidade para português (https://missing-semester-pt.github.io/), que o curso diz não ter revisado ("We have not vetted them").'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: mitx-6001x
+  title: "MITx 6.00.1x Introduction to Computer Science and Programming Using Python"
+  institution: MIT
+  platform: mit-learn
+  url: https://learn.mit.edu/courses/course-v1:MITxT+6.00.1x
+  language: en
+  formats: [video, problem-sets]
+  access: audit
+  certificate: paid
+  effort: "Estimated: 9 weeks, 14-16 hours per week"
+  prerequisitesNote: "High school algebra and a reasonable aptitude for mathematics"
+  stages: [s05-algorithms-basics]
+  topics: [complexity-analysis, searching-sorting]
+  why: Introdução a programação em Python que já mede custo de busca e ordenação; é o "Intro CS" do OSSU.
+  caveat: 'A página da MIT Learn mostra "Learn for Free" e certificado verificado por $149; o que o acesso grátis inclui não foi detalhado. Confira antes de se inscrever. A ligação com a s05 é parcial.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Verificado na página da MIT Learn; a URL do edX deu 404.
+
+# ---------------------------------------------------------------- Berkeley
+
+- id: berkeley-cs61a
+  title: "CS 61A Structure and Interpretation of Computer Programs (Fall 2026)"
+  institution: UC Berkeley
+  platform: course-site
+  url: https://cs61a.org/fa26/
+  term: Fall 2026
+  language: en
+  formats: [video, labs, problem-sets, projects]
+  access: open
+  stages: [b-interpreters, s05-algorithms-basics]
+  topics: [scope-environments, tree-walk-evaluation]
+  why: Ensina o modelo de ambientes (frames) e recursão com projetos grandes; base para escrever um interpretador.
+  caveat: "Texto de apoio: composingprograms.com. Vídeos linkados no YouTube e também no bCourses. O acesso de quem não é aluno ao autograder não é declarado. Avaliação de árvore e algoritmos (s05) são parciais."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: berkeley-cs61b-sp24
+  title: "CS 61B Data Structures (Spring 2024)"
+  institution: UC Berkeley
+  platform: course-site
+  url: https://sp24.datastructur.es/
+  term: Spring 2024
+  language: en
+  formats: [video, labs, projects]
+  access: open
+  stages: [s05-algorithms-basics, s06-trees-hashing-graphs, b-backend-java, s01-tools]
+  topics: [dynamic-arrays, linked-lists, stacks-queues, binary-search-trees, hash-tables, heaps-priority-queues, graphs-traversal, java-fundamentals, git-fundamentals]
+  units:
+    - title: Git
+      topics: [git-fundamentals]
+    - title: BSTMap
+      topics: [binary-search-trees]
+    - title: Hashmaps
+      topics: [hash-tables]
+  why: Estruturas de dados implementadas em Java (Deque, BSTMap, HashMap) e testadas contra casos de borda.
+  caveat: "cs61b.org veio vazio no levantamento; esta é a edição Spring 2024. Homework via Gradescope, com acesso externo não declarado. Vídeos no YouTube."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido da lista de labs e projetos.
+
+- id: berkeley-cs61c
+  title: "CS 61C Great Ideas in Computer Architecture (Fall 2026)"
+  institution: UC Berkeley
+  platform: course-site
+  url: https://cs61c.org/
+  term: Fall 2026
+  language: en
+  formats: [labs, projects]
+  access: open
+  stages: [s02-data-machine, s03-c-compilation, s04-memory-runtime, s07-operating-systems, s08-concurrency]
+  topics: [binary-hexadecimal, integer-representation-overflow, text-encoding, floating-point, cpu-memory-caches, c-types-functions, c-arrays-structs, compilation-pipeline, linking-object-files, pointers, dynamic-allocation-ownership, c-strings, virtual-memory, threads-basics]
+  why: Junta C, RISC-V, linkagem e caches num curso só; mostra o caminho do código C até o hardware.
+  caveat: 'Labs e projetos (C, RISC-V/Venus, Logisim, OpenMP) abertos. "Lecture recordings will be published to bCourses Media Gallery", que é restrito a alunos. Threads (s08) é parcial.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: berkeley-cs162
+  title: "CS 162 Operating Systems and System Programming (Fall 2026)"
+  institution: UC Berkeley
+  platform: course-site
+  url: https://cs162.org/
+  term: Fall 2026
+  language: en
+  formats: [notes, projects]
+  access: open
+  stages: [s07-operating-systems, s08-concurrency, s09-networking]
+  topics: [processes-syscalls, file-descriptors, signals, filesystems, virtual-memory, threads-basics, race-conditions-synchronization, deadlocks, bounded-queues, tcp-udp-sockets]
+  units:
+    - title: Sockets and IPC
+      topics: [tcp-udp-sockets]
+  why: Projetos no Pintos, alternativa ao xv6, em que você implementa partes do sistema operacional.
+  caveat: "Slides e documentação do Pintos abertos; vídeos no bCourses, restrito a alunos. Toca sistemas distribuídos (s13) só de leve."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: berkeley-cs186
+  title: "CS 186 Introduction to Database Systems (Fall 2026)"
+  institution: UC Berkeley
+  platform: course-site
+  url: https://cs186berkeley.net/
+  altUrls:
+    - https://cs186berkeley.net/notes/
+  term: Fall 2026
+  language: en
+  formats: [notes, projects]
+  access: open
+  stages: [s10-data-modeling-sql, s11-database-internals, s13-distributed-systems]
+  topics: [relational-modeling-constraints, joins-aggregation, transactions-basics, indexes, query-plans, isolation-locks, consistency-models]
+  units:
+    - title: SQL
+      topics: [joins-aggregation]
+    - title: B+ Trees
+      topics: [indexes]
+    - title: "Joins+QO"
+      topics: [joins-aggregation, query-plans]
+    - title: Locking
+      topics: [isolation-locks]
+    - title: Recovery
+      topics: [transactions-basics]
+  why: Projetos de B+tree, otimizador, locking e recovery mostram o banco por dentro.
+  caveat: '20 notes públicas. "All lecture videos are posted on bcourses", que é restrito a alunos.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido da lista de projetos.
+
+# ---------------------------------------------------------------- Stanford
+
+- id: stanford-cs144
+  title: "CS 144 Introduction to Computer Networking (Fall 2026)"
+  institution: Stanford University
+  platform: course-site
+  url: https://cs144.github.io/
+  term: Fall 2026
+  language: en
+  formats: [labs, notes]
+  access: open
+  stages: [s09-networking]
+  topics: [tcp-udp-sockets, dns-ip, error-detection, timeouts-caching]
+  why: Implementar byte stream, TCP receiver/sender e um roteador IP, checkpoint a checkpoint.
+  caveat: "8 checkpoints e slides abertos; alguns vídeos. A gravação geral das aulas não é declarada. A biblioteca já usa os checkpoints 0-3 avulsos."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido da lista de checkpoints.
+
+- id: stanford-cs107
+  title: "CS107 Computer Organization & Systems (Autumn 2026)"
+  institution: Stanford University
+  platform: course-site
+  url: https://web.stanford.edu/class/cs107/
+  term: Autumn 2026
+  language: en
+  formats: [notes, problem-sets]
+  access: open
+  prerequisitesNote: "CS106B or equivalent"
+  stages: [s02-data-machine, s03-c-compilation, s04-memory-runtime, b-systems]
+  topics: [binary-hexadecimal, integer-representation-overflow, c-types-functions, c-arrays-structs, compilation-pipeline, linking-object-files, pointers, stack-heap-lifetime, dynamic-allocation-ownership, c-strings, memory-debugging, memory-allocators]
+  units:
+    - title: Heap Allocator
+      topics: [memory-allocators]
+  why: Cobre o miolo de C, void* e memória e termina com você escrevendo um heap allocator.
+  caveat: 'Slides em PDF e assignments (assign0-6) abertos, mas "copyright Stanford University ... All rights reserved". Sem vídeos públicos declarados.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: stanford-cs155
+  title: "CS155 Computer and Network Security (Spring 2026)"
+  institution: Stanford University
+  platform: course-site
+  url: https://cs155.stanford.edu/
+  term: Spring 2026
+  language: en
+  formats: [projects, problem-sets]
+  access: open
+  stages: [s14-security, s04-memory-runtime, s09-networking]
+  topics: [authentication-sessions, authorization, input-validation, secrets-threat-modeling, memory-debugging, tls-concepts]
+  units:
+    - title: Control hijacking
+      topics: [memory-debugging]
+    - title: Web Security
+    - title: Network Security
+      topics: [tls-concepts]
+  why: Três projetos ofensivos clássicos (memória, web e rede), feitos contra código que você roda.
+  caveat: "Handouts e starter code linkados; as gravações ficam só no Canvas, restrito a alunos. TLS (s09) é parcial."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido da lista de projetos.
+
+- id: stanford-cs253
+  title: "CS 253 Web Security (Fall 2021)"
+  institution: Stanford University
+  platform: course-site
+  url: https://web.stanford.edu/class/cs253/
+  term: Fall 2021
+  language: en
+  formats: [notes, problem-sets]
+  access: open
+  stages: [s14-security, s09-networking, b-frontend]
+  topics: [authentication-sessions, input-validation, authorization, http-protocol, tls-concepts, javascript-browser]
+  why: Same-origin, cookies, CSRF, XSS e HTTPS aula por aula, explicando o que o navegador faz em cada caso.
+  caveat: "Professor: Feross Aboukhadijeh. Slides e 5 assignments abertos; a página não diz onde estão os vídeos."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: stanford-db-edx
+  title: "Databases: Relational Databases and SQL"
+  institution: Stanford University
+  platform: edx
+  url: https://www.edx.org/learn/relational-databases/stanford-university-databases-relational-databases-and-sql
+  language: en
+  formats: [video, quizzes]
+  access: audit
+  effort: self-paced
+  stages: [s10-data-modeling-sql]
+  topics: [relational-modeling-constraints, joins-aggregation]
+  why: Modelo relacional e SQL com a professora que inaugurou os MOOCs da Stanford; é o curso de bancos do OSSU.
+  caveat: 'A página mostra "Audit course" ao lado do teste grátis do edX Plus; o que a auditoria inclui (prazo, notas) não foi confirmado. Confira antes de se inscrever.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: stanford-algs-edx
+  title: "Algorithms: Design and Analysis, Part 1 e Part 2"
+  institution: Stanford University
+  platform: edx
+  url: https://www.edx.org/learn/algorithms/stanford-university-algorithms-design-and-analysis-part-1
+  altUrls:
+    - https://www.edx.org/learn/algorithms/stanford-university-algorithms-design-and-analysis-part-2
+  language: en
+  formats: [video, quizzes]
+  access: audit
+  prerequisitesNote: "at least a little programming experience"
+  stages: [s05-algorithms-basics, s06-trees-hashing-graphs]
+  topics: [complexity-analysis, searching-sorting, graphs-traversal, heaps-priority-queues, hash-tables]
+  why: Análise rigorosa (master method, grafos, programação dinâmica) com Roughgarden; é a versão gratuita do curso indicado pelo OSSU.
+  caveat: 'A página mostra "Audit course" ao lado do teste grátis do edX Plus; o que a auditoria inclui não foi confirmado. Confira antes de se inscrever. A versão do Coursera (Algorithms Specialization) é paga.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: stanford-compilers-edx
+  title: Compilers
+  institution: Stanford University
+  platform: edx
+  url: https://www.edx.org/learn/computer-science/stanford-university-compilers
+  language: en
+  formats: [video, problem-sets]
+  access: audit
+  prerequisitesNote: "No prior experience required"
+  stages: [b-interpreters, s03-c-compilation]
+  topics: [tokenizing-parsing, tree-walk-evaluation, scope-environments, compilation-pipeline]
+  why: Compiladores com Alex Aiken, do texto-fonte ao código gerado; é o curso indicado pelo Teach Yourself CS.
+  caveat: 'A página mostra "Audit course" ao lado do teste grátis do edX Plus; o que a auditoria inclui não foi confirmado. Confira antes de se inscrever.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: stanford-crypto1
+  title: Cryptography I
+  institution: Stanford University
+  platform: coursera
+  url: https://www.coursera.org/learn/crypto
+  language: en
+  formats: [video, problem-sets]
+  access: audit
+  effort: "2 weeks to complete at 10 hours a week"
+  stages: [s09-networking, s14-security]
+  topics: [tls-concepts, authentication-sessions, secrets-threat-modeling]
+  why: Criptografia aplicada com Dan Boneh; base para entender o que o TLS garante.
+  caveat: 'A página atual sugere que o acesso completo pode exigir pagamento; confira antes de se inscrever. O FAQ do Coursera diz que é preciso comprar o "Certificate experience" e que "some courses may also offer a Full Course, No Certificate option".'
+  verification:
+    status: pending
+    note: Gratuidade não confirmada (botão "Enroll now" junto do FAQ genérico do Coursera).
+
+# ---------------------------------------------------------------- CMU
+
+- id: cmu-15213
+  title: "15-213/15-513 Introduction to Computer Systems (Fall 2026) + labs de autoestudo do CS:APP"
+  institution: Carnegie Mellon University
+  platform: course-site
+  url: https://www.cs.cmu.edu/~213/
+  altUrls:
+    - https://csapp.cs.cmu.edu/3e/labs.html
+  term: Fall 2026
+  language: en
+  formats: [labs]
+  access: free-enrollment
+  prerequisitesNote: "Prerequisites: 15-122"
+  stages: [s02-data-machine, s03-c-compilation, s04-memory-runtime, s07-operating-systems, s08-concurrency, s15-observability-performance, s14-security, b-systems]
+  topics: [binary-hexadecimal, integer-representation-overflow, text-encoding, floating-point, cpu-memory-caches, linking-object-files, compilation-pipeline, pointers, stack-heap-lifetime, dynamic-allocation-ownership, c-strings, memory-debugging, processes-syscalls, signals, threads-basics, profiling-benchmarks, input-validation, memory-allocators]
+  units:
+    - title: Attack Lab
+      topics: [input-validation]
+    - title: Cache Lab
+      topics: [profiling-benchmarks]
+    - title: Performance Lab
+      topics: [profiling-benchmarks]
+    - title: Shell Lab
+      topics: [processes-syscalls, signals]
+    - title: Malloc Lab
+      topics: [memory-allocators]
+    - title: Proxy Lab
+      topics: [threads-basics]
+  why: Os labs de sistemas mais citados; cada um força você a observar o mecanismo (bits, pilha, cache, sinais, heap) executando.
+  caveat: 'Os handouts são "available to students who are using the book for self-study", mas "You will need a CS:APP account" para baixar. Soluções só para instrutores. Attack Lab é parcial para a s14.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido da lista de labs.
+
+- id: cmu-15445-f25
+  title: "15-445/645 Intro to Database Systems (Fall 2025)"
+  institution: Carnegie Mellon University
+  platform: course-site
+  url: https://15445.courses.cs.cmu.edu/fall2025/
+  altUrls:
+    - https://www.youtube.com/playlist?list=PLSE8ODhjZXjYMAgsGH-GtY5rJYZ6zjsd5
+  term: Fall 2025
+  language: en
+  formats: [video, notes, projects, autograder]
+  access: open
+  stages: [s11-database-internals, s10-data-modeling-sql, s06-trees-hashing-graphs]
+  topics: [indexes, query-plans, isolation-locks, transactions-basics, hash-tables]
+  why: Projetos BusTub em C++ que montam o banco por dentro, com autograder público para quem não é aluno da CMU.
+  caveat: 'Edição arquivada. FAQ: "There is a Gradescope submission site available to non-CMU students"; o autograder libera depois do prazo da CMU e o FAQ pede para não publicar soluções. Playlist do canal CMU Database Group (25 vídeos).'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: cmu-oli-java
+  title: "Introduction to Programming in Java, Open & Free (OLI)"
+  institution: Carnegie Mellon University
+  platform: oli
+  url: https://oli.cmu.edu/courses/introduction-to-programming-in-java-o-f/
+  language: en
+  formats: [problem-sets]
+  access: open
+  stages: [b-backend-java]
+  topics: [java-fundamentals]
+  why: Java interativo e autoguiado, alternativa leve ao MOOC de Helsinki.
+  caveat: '"Open & Free" na Open Learning Initiative: sem instrutor, sem provas e sem certificado.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Verificado na listagem da categoria do OLI; a página do curso não foi aberta.
+
+- id: cmu-cylab-academy
+  title: "CyLab Security Academy (ex-picoCTF)"
+  institution: Carnegie Mellon University
+  platform: platform
+  url: https://picoctf.org/
+  language: en
+  formats: [ctf]
+  access: free-enrollment
+  stages: [s14-security, s01-tools]
+  topics: [authentication-sessions, authorization, input-validation, secrets-threat-modeling, terminal-shell]
+  why: Desafios CTF graduados para praticar ataque e defesa em ambiente controlado.
+  caveat: 'O portal se apresenta hoje como "Carnegie Mellon University''s free cybersecurity learning platform"; logins do picoCTF anteriores a 08/05/2026 continuam valendo. Terminal (s01) é parcial.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos é curadoria do StudySite.
+
+# ---------------------------------------------------------------- Princeton (Coursera, grátis sem certificado)
+
+- id: princeton-algs1
+  title: "Algorithms, Part I"
+  institution: Princeton University
+  platform: coursera
+  url: https://www.coursera.org/learn/algorithms-part1
+  language: en
+  formats: [video, problem-sets, autograder]
+  access: free-enrollment
+  certificate: none
+  effort: "5 weeks at 10 hours a week"
+  prerequisitesNote: "Some related experience required (Java)"
+  stages: [s05-algorithms-basics, s06-trees-hashing-graphs]
+  topics: [complexity-analysis, searching-sorting, dynamic-arrays, linked-lists, stacks-queues, binary-search-trees, hash-tables, heaps-priority-queues]
+  why: Sedgewick e Wayne com programming assignments em Java corrigidos por autograder, grátis.
+  caveat: 'A página diz "All features of this course are available for free" e que não há certificado. Legendas em 26 idiomas.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: princeton-algs2
+  title: "Algorithms, Part II"
+  institution: Princeton University
+  platform: coursera
+  url: https://www.coursera.org/learn/algorithms-part2
+  language: en
+  formats: [video, problem-sets, autograder]
+  access: free-enrollment
+  certificate: none
+  effort: "6 weeks at 10 hours a week"
+  prerequisitesNote: "Algorithms, Part I"
+  stages: [s06-trees-hashing-graphs]
+  topics: [graphs-traversal, dependency-graphs]
+  why: Grafos, ordenação topológica, MST, caminhos mínimos e strings, com assignments corrigidos.
+  caveat: "Inscrição grátis, sem certificado, como a Parte I."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: princeton-cs-java
+  title: "Computer Science: Programming with a Purpose"
+  institution: Princeton University
+  platform: coursera
+  url: https://www.coursera.org/learn/cs-programming-java
+  language: en
+  formats: [video, problem-sets]
+  access: free-enrollment
+  certificate: none
+  effort: "2 months at 10 hours a week"
+  prerequisitesNote: "No prior experience required"
+  stages: [b-backend-java]
+  topics: [java-fundamentals]
+  why: Java do zero com exercícios corrigidos, pensado para quem nunca programou na linguagem.
+  caveat: '"The lecture videos, exercises, and programming assignments are all available for free"; sem certificado.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+# ---------------------------------------------------------------- Outros (site próprio, Coursera, edX)
+
+- id: nand2tetris-course
+  title: "From Nand to Tetris (Partes I e II)"
+  institution: nand2tetris.org (Noam Nisan e Shimon Schocken)
+  platform: course-site
+  url: https://www.nand2tetris.org/
+  language: en
+  formats: [projects, video]
+  access: open
+  stages: [s02-data-machine, s03-c-compilation, b-interpreters, s07-operating-systems]
+  topics: [binary-hexadecimal, integer-representation-overflow, cpu-memory-caches, compilation-pipeline, tokenizing-parsing, tree-walk-evaluation]
+  why: Construa o computador do NAND até o compilador; cada camada só funciona se a anterior estiver certa.
+  caveat: 'Autores: Shimon Schocken e Noam Nisan. O site diz "Everything is free and open-source, as long as you operate in a non-profit setting" e que "The Coursera courses require payment". Os projetos já estão na biblioteca; aqui o curso aparece inteiro. O SO da Parte II é cobertura parcial da s07.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido da lista de projetos.
+
+- id: uw-programming-languages
+  title: "Programming Languages (CSE341, Spring 2019)"
+  institution: University of Washington
+  platform: course-site
+  url: https://courses.cs.washington.edu/courses/cse341/19sp/
+  term: Spring 2019
+  language: en
+  formats: [video, problem-sets]
+  access: open
+  stages: [b-interpreters]
+  topics: [scope-environments, tree-walk-evaluation]
+  why: Closures, escopo léxico e semântica em SML, Racket e Ruby com Dan Grossman; é o curso de linguagens do OSSU.
+  caveat: 'Site aberto, mas "no longer actively maintained" e o envio de tarefas é "restricted to UW accounts". A versão no Coursera (Programming Languages, Part A) não entra aqui porque a gratuidade não foi confirmada.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Verificado o site do curso; a versão do Coursera ficou pending.
+
+- id: uiuc-cloud-computing-1
+  title: "Cloud Computing Concepts, Part 1"
+  institution: UIUC
+  platform: coursera
+  url: https://www.coursera.org/learn/cloud-computing
+  language: en
+  formats: [video, problem-sets]
+  access: audit
+  effort: "2 weeks at 10 hours a week"
+  prerequisitesNote: "No prior experience required"
+  stages: [s13-distributed-systems]
+  topics: [partial-failure-retries, consistency-models]
+  why: Gossip, membership e consenso; teoria complementar ao 6.5840.
+  caveat: 'Instrutor: Indranil Gupta. 8 assignments em C++. A página atual sugere que o acesso completo pode exigir pagamento; confira antes de se inscrever. Ela mostra "Enroll for free", mas o FAQ genérico do Coursera diz que o acesso aos materiais pode exigir a compra do "Certificate experience".'
+  verification:
+    status: pending
+    note: Gratuidade não confirmada (botão "Enroll for free" junto do FAQ genérico do Coursera).
+
+- id: lfs101
+  title: "Introduction to Linux (LFS101)"
+  institution: The Linux Foundation
+  platform: edx
+  url: https://www.edx.org/learn/linux/the-linux-foundation-introduction-to-linux
+  language: en
+  formats: [video, quizzes]
+  access: audit
+  effort: "14 Weeks, 5-7 hours per week"
+  prerequisitesNote: '"None. However, the course does assume familiarity with computers..."'
+  stages: [s01-tools, s07-operating-systems]
+  topics: [terminal-shell, filesystem-permissions, processes-streams-exit-codes, filesystems]
+  why: Curso oficial da Linux Foundation cobrindo shell, permissões e processos de ponta a ponta.
+  caveat: 'A página mostra "Audit course" ao lado do teste grátis do edX Plus; o que a auditoria inclui não foi confirmado. Confira antes de se inscrever. Sistemas de arquivos (s07) é parcial.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: lfs158
+  title: "Introduction to Kubernetes (LFS158)"
+  institution: The Linux Foundation
+  platform: edx
+  url: https://www.edx.org/learn/kubernetes/the-linux-foundation-introduction-to-kubernetes
+  language: en
+  formats: [video, quizzes]
+  access: audit
+  effort: "14 Weeks, 2-3 hours per week"
+  prerequisitesNote: '"Basic knowledge of Linux CLI", "Basic knowledge of container technology like Docker"'
+  stages: [s16-infra-applied-ai]
+  topics: [containers-deployment, health-checks-rollback]
+  why: Orquestração de containers com Kubernetes, a parte de infraestrutura da s16.
+  caveat: 'A página mostra "Audit course" ao lado do teste grátis do edX Plus; o que a auditoria inclui não foi confirmado. Confira antes de se inscrever. Não cobre avaliação de IA (s16).'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: ubcx-se-intro
+  title: "Software Engineering: Introduction (UBCx)"
+  institution: University of British Columbia
+  platform: edx
+  url: https://www.edx.org/learn/software-engineering/university-of-british-columbia-software-engineering-introduction
+  language: en
+  formats: [video, projects]
+  access: audit
+  prerequisitesNote: '"How to Code: Simple Data", "How to Code: Complex Data", "Software Construction"... (nível "Advanced")'
+  stages: [s12-software-engineering]
+  topics: [requirements-modularity, interfaces-testing, architecture-ci]
+  why: Projeto em equipe com processo ágil, requisitos e testes; é o curso de engenharia de software do OSSU.
+  caveat: 'A página mostra "Audit course"; o que a auditoria inclui não foi confirmado. Confira antes de se inscrever.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: ritx-cyber-fundamentals
+  title: "Cybersecurity Fundamentals (RITx)"
+  institution: Rochester Institute of Technology
+  platform: edx
+  url: https://www.edx.org/learn/cybersecurity/rochester-institute-of-technology-cybersecurity-fundamentals
+  language: en
+  formats: [video, quizzes]
+  access: audit
+  effort: "8 Weeks, 10-12 hours per week"
+  prerequisitesNote: 'Prerequisites: None (mas nível "Advanced")'
+  stages: [s14-security, s09-networking]
+  topics: [secrets-threat-modeling, authentication-sessions]
+  why: Fundamentos de segurança, mais conceituais que práticos; é o core security do OSSU.
+  caveat: 'Curso instructor-led, com turmas datadas (a página mostrou "Starts Jan 4" e "Ends Mar 3, 2027"). A página mostra "Audit course"; o que a auditoria inclui não foi confirmado. Confira antes de se inscrever. Rede (s09) é parcial e sem tópico específico.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+# ---------------------------------------------------------------- University of Helsinki (MOOC.fi)
+
+- id: helsinki-java-mooc
+  title: "Java Programming I e II"
+  institution: University of Helsinki
+  platform: mooc-fi
+  url: https://java-programming.mooc.fi/
+  language: en
+  formats: [notes, problem-sets, autograder]
+  access: free-enrollment
+  effort: '14 partes, "about 5-20 hours" cada'
+  prerequisitesNote: "no previous programming knowledge is required"
+  stages: [b-backend-java, s05-algorithms-basics]
+  topics: [java-fundamentals, backend-testing-java, dynamic-arrays]
+  why: Java do zero com centenas de exercícios corrigidos automaticamente pelo Test My Code.
+  caveat: '"Anyone can join". É um "legacy course" (sem atualização) e não dá mais ECTS. Testes em Java e arrays dinâmicos são cobertura parcial.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido do programa do curso.
+
+- id: fullstackopen
+  title: "Full Stack Open: Deep Dive Into Modern Web Development"
+  institution: University of Helsinki
+  platform: course-site
+  url: https://fullstackopen.com/en/
+  language: en
+  otherLanguages: [pt-BR]
+  formats: [notes, problem-sets, projects]
+  access: open
+  certificate: free
+  prerequisitesNote: '"good programming skills, basic knowledge of web programming and databases", Git'
+  stages: [b-frontend, s12-software-engineering, s16-infra-applied-ai, s14-security]
+  topics: [javascript-browser, frontend-testing, semantic-html-accessibility, architecture-ci, containers-deployment, authentication-sessions]
+  units:
+    - title: "Part 4: user administration"
+      topics: [authentication-sessions]
+    - title: "Part 11: CI/CD"
+      topics: [architecture-ci]
+    - title: "Part 12: Containers"
+      topics: [containers-deployment]
+  why: Uma aplicação web completa (React, Node, testes, CI, containers) construída parte a parte, com exercícios submetidos.
+  caveat: 'A página diz "totally free of charge", com certificado e créditos ECTS da University of Helsinki grátis ("5-14 credits"). A interface tem opção Português (BR). HTML semântico é parcial.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido das partes do curso.
+
+- id: helsinki-cybersecuritybase
+  title: "Cyber Security Base 2026: Introduction to Cyber Security"
+  institution: University of Helsinki
+  platform: mooc-fi
+  url: https://cybersecuritybase.mooc.fi/
+  term: "2026"
+  language: en
+  formats: [problem-sets, quizzes]
+  access: free-enrollment
+  prerequisitesNote: "Some programming background and ICT experience is required"
+  stages: [s14-security]
+  topics: [authentication-sessions, authorization, input-validation, secrets-threat-modeling]
+  why: Curso universitário de segurança, gratuito, com programming assignments, quizzes e puzzles.
+  caveat: '"The MOOC courses are free for everyone", sem pré-inscrição, mas com janela de tempo por curso. O exame é separado. A página não declara o idioma.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos é curadoria do StudySite.
+
+# ---------------------------------------------------------------- Segurança: plataformas práticas
+
+- id: pwn-college
+  title: pwn.college
+  institution: Arizona State University
+  platform: platform
+  url: https://pwn.college/
+  altUrls:
+    - https://pwn.college/dojos
+  language: en
+  formats: [ctf, labs]
+  access: free-enrollment
+  stages: [s01-tools, s04-memory-runtime, s07-operating-systems, s14-security, b-red-team]
+  topics: [terminal-shell, filesystem-permissions, processes-streams-exit-codes, memory-debugging, c-strings, processes-syscalls, signals, authentication-sessions, authorization, input-validation, secrets-threat-modeling, stack-buffer-overflow, linux-privilege-escalation]
+  units:
+    - title: Linux Luminarium
+      topics: [terminal-shell, filesystem-permissions, processes-streams-exit-codes]
+    - title: Program Security
+      topics: [memory-debugging, c-strings, stack-buffer-overflow]
+    - title: System Security
+      topics: [processes-syscalls, signals, linux-privilege-escalation]
+  why: Desafios graduados num workspace real, do shell à exploração de memória; é o currículo de segurança da ASU aberto a todos.
+  caveat: 'A página diz "open, for free, to participation for interested people around the world"; exige registro. Há dojos em francês.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido da lista de dojos.
+
+- id: portswigger-academy
+  title: Web Security Academy
+  institution: PortSwigger
+  platform: platform
+  url: https://portswigger.net/web-security
+  language: en
+  formats: [notes, video, labs]
+  access: open
+  stages: [s14-security, s09-networking, s10-data-modeling-sql, b-red-team]
+  topics: [input-validation, authentication-sessions, authorization, secrets-threat-modeling, http-protocol, joins-aggregation, broken-access-control-idor, auth-attacks-lab, sql-injection, cross-site-scripting, csrf, ssrf, path-traversal-lfi, command-injection, jwt-session-attacks, api-and-business-logic]
+  units:
+    - title: "SQL injection"
+      url: https://portswigger.net/web-security/sql-injection
+      topics: [sql-injection]
+    - title: "Cross-site scripting"
+      url: https://portswigger.net/web-security/cross-site-scripting
+      topics: [cross-site-scripting]
+    - title: "CSRF"
+      url: https://portswigger.net/web-security/csrf
+      topics: [csrf]
+    - title: "SSRF"
+      url: https://portswigger.net/web-security/ssrf
+      topics: [ssrf]
+    - title: "Path traversal"
+      url: https://portswigger.net/web-security/file-path-traversal
+      topics: [path-traversal-lfi]
+    - title: "OS command injection"
+      url: https://portswigger.net/web-security/os-command-injection
+      topics: [command-injection]
+    - title: "JWT attacks"
+      url: https://portswigger.net/web-security/jwt
+      topics: [jwt-session-attacks]
+    - title: "API testing"
+      url: https://portswigger.net/web-security/api-testing
+      topics: [api-and-business-logic]
+  why: Labs interativos de SQLi, XSS, CSRF, SSRF, path traversal, injeção de comando, JWT, API e controle de acesso, em que você explora a falha num alvo autorizado da plataforma.
+  caveat: '"The Academy is 100% free"; a conta serve só para acompanhar o progresso. Ameaças/segredos e SQL (via SQLi) são parciais.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido da lista de labs.
+
+# ---------------------------------------------------------------- Kurose & Ross
+
+- id: kurose-ross-online
+  title: "Computer Networking: a Top-Down Approach, online lectures"
+  institution: Kurose & Ross (UMass)
+  platform: course-site
+  url: https://gaia.cs.umass.edu/kurose_ross/online_lectures.htm
+  language: en
+  formats: [video, quizzes]
+  access: open
+  stages: [s09-networking]
+  topics: [dns-ip, error-detection, tcp-udp-sockets, http-protocol, tls-concepts, timeouts-caching]
+  why: Curso de redes dos autores do livro-texto, camada por camada, com problemas interativos.
+  caveat: 'Vídeos por capítulo (1 a 7; o capítulo 8 não tem link), knowledge checks e problemas interativos. A página diz que o material é para "anyone who''d like to learn from this material".'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para etapas e tópicos inferido dos capítulos.
+
+# ---------------------------------------------------------------- Brasil e PT-BR
+
+- id: usp-cc-python-2
+  title: "Introdução à Ciência da Computação com Python, Parte 2"
+  institution: USP
+  platform: coursera
+  url: https://www.coursera.org/learn/ciencia-computacao-python-conceitos-2
+  language: pt-BR
+  formats: [video, problem-sets]
+  access: audit
+  effort: "3 weeks at 10 hours a week"
+  stages: [s05-algorithms-basics]
+  topics: [searching-sorting, complexity-analysis]
+  why: Busca, ordenação e análise de custo em Python, em português, com exercícios corrigidos.
+  caveat: 'A página atual sugere que o acesso completo pode exigir pagamento; confira antes de se inscrever. Ela mostra "Enroll for free" junto do FAQ genérico do Coursera. O mapeamento para a s05 foi inferido das skills listadas ("Algorithms", "Software Testing"), não do programa.'
+  verification:
+    status: pending
+    note: Gratuidade e programa não confirmados.
+
+- id: usp-each-ach2044-so
+  title: "ACH2044 Sistemas Operacionais (2021)"
+  institution: USP (EACH)
+  platform: youtube
+  url: https://www.youtube.com/playlist?list=PLSmh8AKk_aUn9HxFs5FnjQupdQnV56MXV
+  term: "2021"
+  language: pt-BR
+  formats: [video]
+  access: open
+  stages: [s07-operating-systems, s08-concurrency]
+  topics: [processes-syscalls, file-descriptors, signals, filesystems, virtual-memory, threads-basics, race-conditions-synchronization, deadlocks]
+  why: Disciplina inteira de sistemas operacionais da USP, em português, para ver os mecanismos da s07 e da s08 explicados em sala.
+  caveat: 'Professor: Norton Trevisan Roman. 23 vídeos; descrição: "ministrado na EACH-USP no segundo semestre de 2021". Só vídeo, sem listas corrigidas públicas.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Título, dono e número de vídeos conferidos na página da playlist.
+
+- id: unicamp-mc404
+  title: "MC404 Organização Básica de Computadores e Linguagem de Montagem (2021s1)"
+  institution: Unicamp
+  platform: youtube
+  url: https://www.youtube.com/playlist?list=PLEUHFTHcrJmswfeq7QEHskgkT6HER3gK6
+  term: 2021s1
+  language: pt-BR
+  formats: [video]
+  access: open
+  stages: [s02-data-machine, s03-c-compilation]
+  topics: [cpu-memory-caches, binary-hexadecimal, compilation-pipeline, linking-object-files]
+  why: Organização de computadores e linguagem de montagem em português; liga o código C ao que a máquina executa.
+  caveat: "Professor: Rodolfo Jardim de Azevedo. 47 vídeos. Só vídeo."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Título, dono, instituição (descrição) e número de vídeos conferidos na página da playlist.
+
+- id: ufrj-cos470
+  title: "COS470 Sistemas Distribuídos"
+  institution: UFRJ (Escola Politécnica)
+  platform: youtube
+  url: https://www.youtube.com/playlist?list=PLP0bYj2MTFcuXa4-EbBKhvehr-rkxpeR8
+  language: pt-BR
+  formats: [video]
+  access: open
+  stages: [s13-distributed-systems]
+  topics: [partial-failure-retries, idempotency, queues-delivery-semantics, consistency-models]
+  why: Disciplina inteira de sistemas distribuídos da UFRJ, em português.
+  caveat: 'Professor: Daniel Ratton Figueiredo. 22 vídeos; descrição: "Engenharia de Computação e Informação (ECI) da Escola Politécnica...". Só vídeo.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Título, dono e número de vídeos conferidos na página da playlist.
+
+# ---------------------------------------------------------------- UNIVESP (canal oficial no YouTube)
+
+- id: univesp-intro-conceitos-computacao
+  title: "Ciclo Básico, Introdução a Conceitos de Computação (2020)"
+  institution: UNIVESP
+  platform: youtube
+  url: https://www.youtube.com/playlist?list=PLxI8Can9yAHcMJsy6GQ5URM9kU32ONOy9
+  language: pt-BR
+  formats: [video]
+  access: open
+  stages: [s02-data-machine]
+  topics: [binary-hexadecimal, floating-point, integer-representation-overflow]
+  why: "Representação de dados em português: bases numéricas, inteiros e ponto flutuante."
+  caveat: "Playlist do canal oficial da UNIVESP, 14 vídeos. Só vídeo, sem listas corrigidas públicas."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Título, dono e número de vídeos conferidos na página da playlist; mapeamento inferido do título da disciplina.
+
+- id: univesp-organizacao-computadores
+  title: "Engenharia de Computação, Organização de Computadores (10º Bim.)"
+  institution: UNIVESP
+  platform: youtube
+  url: https://www.youtube.com/playlist?list=PLxI8Can9yAHdG-xUDj6i-HGB7IAsAU-t1
+  language: pt-BR
+  formats: [video]
+  access: open
+  stages: [s02-data-machine]
+  topics: [cpu-memory-caches]
+  why: "Organização de computadores em português: CPU, memória e hierarquia de caches."
+  caveat: "Playlist do canal oficial da UNIVESP, 14 vídeos. Só vídeo, sem listas corrigidas públicas."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Título, dono e número de vídeos conferidos na página da playlist; mapeamento inferido do título da disciplina.
+
+- id: univesp-sistemas-computacionais
+  title: "Eixo de Computação, Sistemas Computacionais (2020.1)"
+  institution: UNIVESP
+  platform: youtube
+  url: https://www.youtube.com/playlist?list=PLxI8Can9yAHca4uGsoNUrnK4RwV_eYBgM
+  language: pt-BR
+  formats: [video]
+  access: open
+  stages: [s03-c-compilation, s04-memory-runtime]
+  topics: [c-types-functions, c-arrays-structs, pointers]
+  why: Programação em C em português, de tipos e funções até ponteiros.
+  caveat: "Playlist do canal oficial da UNIVESP, 21 vídeos. Só vídeo, sem listas corrigidas públicas."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Título, dono e número de vídeos conferidos na página da playlist; mapeamento inferido do título da disciplina.
+
+- id: univesp-apc2
+  title: "Ciclo Básico, Algoritmos e Programação de Computadores II"
+  institution: UNIVESP
+  platform: youtube
+  url: https://www.youtube.com/playlist?list=PLxI8Can9yAHfzI1njXYuMrtKcN5aLlCzw
+  language: pt-BR
+  formats: [video]
+  access: open
+  stages: [s05-algorithms-basics]
+  topics: [searching-sorting]
+  why: Algoritmos de busca e ordenação em português.
+  caveat: "Playlist do canal oficial da UNIVESP, 21 vídeos. Só vídeo, sem listas corrigidas públicas."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Título, dono e número de vídeos conferidos na página da playlist; mapeamento inferido do título da disciplina.
+
+- id: univesp-estrutura-dados
+  title: "Engenharia de Computação, Estrutura de Dados (09º Bim.)"
+  institution: UNIVESP
+  platform: youtube
+  url: https://www.youtube.com/playlist?list=PLxI8Can9yAHf8k8LrUePyj0y3lLpigGcl
+  language: pt-BR
+  formats: [video]
+  access: open
+  stages: [s05-algorithms-basics, s06-trees-hashing-graphs]
+  topics: [linked-lists, stacks-queues, binary-search-trees, graphs-traversal]
+  why: Estruturas de dados em português, de listas encadeadas a árvores e grafos.
+  caveat: "Playlist do canal oficial da UNIVESP, 32 vídeos. Só vídeo, sem listas corrigidas públicas."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Título, dono e número de vídeos conferidos na página da playlist; mapeamento inferido do título da disciplina.
+
+- id: univesp-estruturas-dados-2020
+  title: "Eixo de Computação, Estruturas de Dados (2020.1)"
+  institution: UNIVESP
+  platform: youtube
+  url: https://www.youtube.com/playlist?list=PLxI8Can9yAHcfFBv5K_EEukS4zkQILy-_
+  language: pt-BR
+  formats: [video]
+  access: open
+  stages: [s05-algorithms-basics, s06-trees-hashing-graphs]
+  topics: [hash-tables]
+  why: Segunda disciplina de estruturas de dados da UNIVESP, em português, incluindo tabelas hash.
+  caveat: "Playlist do canal oficial da UNIVESP, 22 vídeos. Só vídeo, sem listas corrigidas públicas."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Título, dono e número de vídeos conferidos na página da playlist; mapeamento inferido do título da disciplina.
+
+- id: univesp-paa
+  title: "Engenharia de Computação, Projeto e Análise de Algoritmos (13º Bim.)"
+  institution: UNIVESP
+  platform: youtube
+  url: https://www.youtube.com/playlist?list=PLxI8Can9yAHdNN5fpKWRF8bbLG-2P-0LW
+  language: pt-BR
+  formats: [video]
+  access: open
+  stages: [s05-algorithms-basics, s06-trees-hashing-graphs]
+  topics: [complexity-analysis, graphs-traversal]
+  why: Análise de complexidade e algoritmos em grafos, em português.
+  caveat: "Playlist do canal oficial da UNIVESP, 15 vídeos. Só vídeo, sem listas corrigidas públicas."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Título, dono e número de vídeos conferidos na página da playlist; mapeamento inferido do título da disciplina.
+
+- id: univesp-sistemas-operacionais
+  title: "Engenharia de Computação, Sistemas Operacionais (12º Bim.)"
+  institution: UNIVESP
+  platform: youtube
+  url: https://www.youtube.com/playlist?list=PLxI8Can9yAHeK7GUEGxMsqoPRmJKwI9Jw
+  language: pt-BR
+  formats: [video]
+  access: open
+  stages: [s07-operating-systems, s08-concurrency]
+  topics: [processes-syscalls, file-descriptors, signals, filesystems, virtual-memory, race-conditions-synchronization, deadlocks]
+  why: Disciplina inteira de sistemas operacionais em português, incluindo sincronização e deadlocks.
+  caveat: "Playlist do canal oficial da UNIVESP, 29 vídeos. Só vídeo, sem listas corrigidas públicas."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Título, dono e número de vídeos conferidos na página da playlist; mapeamento inferido do título da disciplina.
+
+- id: univesp-redes
+  title: "Engenharia de Computação, Redes de Computadores (14º Bim.)"
+  institution: UNIVESP
+  platform: youtube
+  url: https://www.youtube.com/playlist?list=PLxI8Can9yAHc-_dZ6nsfoon08i2-4OvEk
+  language: pt-BR
+  formats: [video]
+  access: open
+  stages: [s09-networking]
+  topics: [dns-ip, tcp-udp-sockets, http-protocol]
+  why: Redes de computadores em português, das camadas IP e TCP até HTTP.
+  caveat: "Playlist do canal oficial da UNIVESP, 15 vídeos. Só vídeo, sem listas corrigidas públicas."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Título, dono e número de vídeos conferidos na página da playlist; mapeamento inferido do título da disciplina.
+
+- id: univesp-infra-redes-nuvem
+  title: "Eixo de Computação, Infraestrutura para Sistemas de Software: Redes, Nuvem (2020.1)"
+  institution: UNIVESP
+  platform: youtube
+  url: https://www.youtube.com/playlist?list=PLxI8Can9yAHcxuC6xd2TlNv_y1Nckluqv
+  language: pt-BR
+  formats: [video]
+  access: open
+  stages: [s09-networking, s16-infra-applied-ai]
+  topics: [dns-ip, containers-deployment]
+  why: Infraestrutura de redes e nuvem em português, como contexto para o deploy da s16.
+  caveat: "Playlist do canal oficial da UNIVESP, 21 vídeos. Só vídeo, sem listas corrigidas públicas. A ligação com containers (s16) é parcial: virtualização."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Título, dono e número de vídeos conferidos na página da playlist; mapeamento inferido do título da disciplina.
+
+- id: univesp-bancos-dados
+  title: "Engenharia de Computação, Bancos de Dados (11º Bim.)"
+  institution: UNIVESP
+  platform: youtube
+  url: https://www.youtube.com/playlist?list=PLxI8Can9yAHeHQr2McJ01e-ANyh3K0Lfq
+  language: pt-BR
+  formats: [video]
+  access: open
+  stages: [s10-data-modeling-sql, s11-database-internals]
+  topics: [relational-modeling-constraints, joins-aggregation, transactions-basics, indexes, isolation-locks]
+  why: Disciplina inteira de bancos de dados em português, da modelagem a índices e controle de concorrência.
+  caveat: "Playlist do canal oficial da UNIVESP, 28 vídeos. Só vídeo, sem listas corrigidas públicas."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Título, dono e número de vídeos conferidos na página da playlist; mapeamento inferido do título da disciplina.
+
+- id: univesp-engenharia-software
+  title: "Engenharia de Computação, Engenharia de Software (13º Bim.)"
+  institution: UNIVESP
+  platform: youtube
+  url: https://www.youtube.com/playlist?list=PLxI8Can9yAHfeoA_yMm9iKJVxQprljmL9
+  language: pt-BR
+  formats: [video]
+  access: open
+  stages: [s12-software-engineering]
+  topics: [requirements-modularity, interfaces-testing, refactoring, architecture-ci]
+  why: Disciplina inteira de engenharia de software em português.
+  caveat: "Playlist do canal oficial da UNIVESP, 24 vídeos. Só vídeo, sem listas corrigidas públicas."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Título, dono e número de vídeos conferidos na página da playlist; mapeamento inferido do título da disciplina.
+
+- id: univesp-gerencia-qualidade-software
+  title: "Engenharia de Computação, Gerência e Qualidade de Software (16º Bim.)"
+  institution: UNIVESP
+  platform: youtube
+  url: https://www.youtube.com/playlist?list=PLxI8Can9yAHcmjsfjFdo_xJ3xhLiczzLC
+  language: pt-BR
+  formats: [video]
+  access: open
+  stages: [s12-software-engineering, s01-tools]
+  topics: [interfaces-testing, refactoring, git-fundamentals]
+  why: "Qualidade de software em português: testes, refatoração e controle de versão."
+  caveat: "Playlist do canal oficial da UNIVESP, 15 vídeos. Só vídeo, sem listas corrigidas públicas."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Título, dono e número de vídeos conferidos na página da playlist; mapeamento inferido do título da disciplina.
+
+- id: univesp-poo
+  title: "Engenharia de Computação, Programação Orientada a Objetos (12º Bim.)"
+  institution: UNIVESP
+  platform: youtube
+  url: https://www.youtube.com/playlist?list=PLxI8Can9yAHewZWSrlhpId71bk5N_W7W1
+  language: pt-BR
+  formats: [video]
+  access: open
+  stages: [b-backend-java]
+  topics: [java-fundamentals]
+  why: Programação orientada a objetos em português, base para o ramo Java.
+  caveat: "Playlist do canal oficial da UNIVESP, 15 vídeos. Só vídeo, sem listas corrigidas públicas."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Título, dono e número de vídeos conferidos na página da playlist; mapeamento inferido do título da disciplina.
+
+- id: univesp-sistemas-distribuidos
+  title: "Engenharia de Computação, Sistemas Distribuídos (15º Bim.)"
+  institution: UNIVESP
+  platform: youtube
+  url: https://www.youtube.com/playlist?list=PLxI8Can9yAHdAU8zIvJTKcbhgRyzwjII2
+  language: pt-BR
+  formats: [video]
+  access: open
+  stages: [s13-distributed-systems]
+  topics: [partial-failure-retries, idempotency, queues-delivery-semantics, consistency-models]
+  why: Disciplina inteira de sistemas distribuídos em português.
+  caveat: "Playlist do canal oficial da UNIVESP, 15 vídeos. Só vídeo, sem listas corrigidas públicas."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Título, dono e número de vídeos conferidos na página da playlist; mapeamento inferido do título da disciplina.
+
+- id: univesp-seguranca-informacao
+  title: "Engenharia de Computação, Segurança da Informação (16º Bim.)"
+  institution: UNIVESP
+  platform: youtube
+  url: https://www.youtube.com/playlist?list=PLxI8Can9yAHenoHipBXp9XuJY4BBxBUPQ
+  language: pt-BR
+  formats: [video]
+  access: open
+  stages: [s14-security]
+  topics: [secrets-threat-modeling, authentication-sessions]
+  why: "Segurança da informação em português: ameaças e autenticação."
+  caveat: "Playlist do canal oficial da UNIVESP, 8 vídeos. Só vídeo, sem listas corrigidas públicas."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Título, dono e número de vídeos conferidos na página da playlist; mapeamento inferido do título da disciplina.
+
+- id: univesp-linguagens-compiladores
+  title: "Engenharia de Computação, Linguagens e Compiladores (18º Bim.)"
+  institution: UNIVESP
+  platform: youtube
+  url: https://www.youtube.com/playlist?list=PLxI8Can9yAHdmCAoLW5KWCG5ZrnfwrWXV
+  language: pt-BR
+  formats: [video]
+  access: open
+  stages: [b-interpreters, s03-c-compilation]
+  topics: [tokenizing-parsing, compilation-pipeline]
+  why: Linguagens formais e compiladores em português, base para tokenizar e fazer parsing.
+  caveat: "Playlist do canal oficial da UNIVESP, 8 vídeos. Só vídeo, sem listas corrigidas públicas."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Título, dono e número de vídeos conferidos na página da playlist; mapeamento inferido do título da disciplina.
+
+- id: univesp-desenvolvimento-web
+  title: "Eixo de Computação, Desenvolvimento Web (2020.1)"
+  institution: UNIVESP
+  platform: youtube
+  url: https://www.youtube.com/playlist?list=PLxI8Can9yAHdNDD3Fe05jYh2RZRb1STy7
+  language: pt-BR
+  formats: [video]
+  access: open
+  stages: [b-frontend, s09-networking]
+  topics: [semantic-html-accessibility, css-layout, javascript-browser, http-protocol]
+  why: "Desenvolvimento web em português: HTML, CSS, JavaScript e HTTP."
+  caveat: "Playlist do canal oficial da UNIVESP, 34 vídeos. Só vídeo, sem listas corrigidas públicas."
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Título, dono e número de vídeos conferidos na página da playlist; mapeamento inferido do título da disciplina.
+
+# ---------------------------------------------------------------- Observabilidade e SRE (s15)
+
+- id: lfs148-opentelemetry
+  title: "Getting Started with OpenTelemetry (LFS148)"
+  institution: The Linux Foundation
+  platform: platform
+  url: https://training.linuxfoundation.org/training/getting-started-with-opentelemetry-lfs148/
+  language: en
+  formats: [labs]
+  access: free-enrollment
+  effort: "8-10 hours of course material, 90 days of access (página do curso)"
+  prerequisitesNote: '"Basic programming knowledge, preferably in Python and Java", "Basic understanding of distributed systems and API concepts", Docker e Git; Prometheus, Grafana ou Jaeger "helpful"'
+  stages: [s15-observability-performance]
+  topics: [logs-metrics-traces]
+  units:
+    - title: "Hands-on Lab: Manual Instrumentation: Traces"
+      topics: [logs-metrics-traces]
+    - title: "Hands-on Lab: Manual Instrumentation: Metrics"
+      topics: [logs-metrics-traces]
+    - title: "Hands-on Lab: Manual Instrumentation: Logs"
+      topics: [logs-metrics-traces]
+    - title: "Hands-on Lab: Telemetry Pipelines with the OpenTelemetry Collector"
+      topics: [logs-metrics-traces]
+  why: Instrumenta um serviço com traces, métricas e logs, à mão e automaticamente, e monta o pipeline no OpenTelemetry Collector; é o tópico de logs, métricas e traces feito em lab.
+  caveat: 'A página mostra preço $0 e pede login no portal da Linux Foundation para se inscrever. O acesso dura 90 dias. Vem com digital badge; a página não fala em certificado de conclusão nem diz se há vídeo. Os labs rodam em Docker com Dev Containers (até 4 GB de RAM) ou no GitHub Codespaces.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Preço, carga, pré-requisitos e outline conferidos na página; mapeamento para o tópico é curadoria do StudySite.
+
+- id: lfs162-devops-sre
+  title: "Introduction to DevOps and Site Reliability Engineering (LFS162)"
+  institution: The Linux Foundation
+  platform: platform
+  url: https://training.linuxfoundation.org/training/introduction-to-devops-and-site-reliability-engineering-lfs162/
+  language: en
+  access: free-enrollment
+  effort: "10-12 hours of course material, 90 days of access (página do curso)"
+  prerequisitesNote: '"Intermediate understanding of Linux systems", redes, scripting básico, conceitos de segurança e virtualização'
+  stages: [s15-observability-performance, s16-infra-applied-ai, s12-software-engineering]
+  topics: [logs-metrics-traces, latency-percentiles-diagnosis, containers-deployment, architecture-ci]
+  units:
+    - title: Introduction to Observability
+      topics: [logs-metrics-traces]
+    - title: Site Reliability Engineering
+      topics: [latency-percentiles-diagnosis]
+    - title: Introduction to Containers
+      topics: [containers-deployment]
+    - title: Continuous Integration/Continuous Delivery
+      topics: [architecture-ci]
+  why: Visão de conjunto de observabilidade, SRE, containers e CI/CD em um curso curto e oficial; serve de mapa antes do LFS148.
+  caveat: 'A página mostra preço $0, acesso de 90 dias e digital badge (não fala em certificado de conclusão). É introdutório e o outline só lista títulos de capítulo: o encaixe em latência e percentis vem do capítulo "Site Reliability Engineering" e é parcial; a página não confirma que SLIs, SLOs ou percentis são tratados em detalhe.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Preço, carga, pré-requisitos e outline conferidos na página; mapeamento para os tópicos é curadoria do StudySite.
+
+# ---------------------------------------------------------------- IA aplicada: avaliação e structured outputs (s16)
+
+- id: dlai-structured-llm-output
+  title: "Getting Structured LLM Output"
+  institution: DeepLearning.AI (em parceria com DotTxt)
+  platform: platform
+  url: https://www.deeplearning.ai/courses/getting-structured-llm-output
+  language: en
+  formats: [video, quizzes]
+  access: free-enrollment
+  effort: "1h 21m; 7 video lessons, 4 code examples (página do curso)"
+  stages: [s16-infra-applied-ai]
+  topics: [ai-evaluation-structured-outputs]
+  units:
+    - title: How To Use Structured Outputs
+      topics: [ai-evaluation-structured-outputs]
+    - title: Retry-based Structured Output
+      topics: [ai-evaluation-structured-outputs]
+    - title: Structured Generation with Outlines
+      topics: [ai-evaluation-structured-outputs]
+  why: Compara as três formas de obter saída estruturada (API do fornecedor com schema, validar e repetir com instructor, constrained decoding com Outlines) e mostra o limite de cada uma.
+  caveat: 'É um short course de cerca de 1h20, não um curso universitário. A página diz "Course access is free for a limited time during the DeepLearning.AI learning platform beta"; a gratuidade pode acabar. O quiz graded é PRO (pago). A aula 3 usa a API de structured output da OpenAI. Não cobre avaliação com casos de teste.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Acesso, duração e lista de aulas conferidos na página (a URL /short-courses/getting-structured-llm-output/ redireciona para esta).
+
+- id: dlai-automated-testing-llmops
+  title: "Automated Testing for LLMOps"
+  institution: DeepLearning.AI (em parceria com CircleCI)
+  platform: platform
+  url: https://www.deeplearning.ai/courses/automated-testing-llmops
+  language: en
+  formats: [video, quizzes]
+  access: free-enrollment
+  certificate: paid
+  effort: "1h 12m; 6 video lessons, 4 code examples (página do curso)"
+  stages: [s16-infra-applied-ai, s12-software-engineering]
+  topics: [ai-evaluation-structured-outputs, architecture-ci]
+  units:
+    - title: Overview of Automated Evals
+      topics: [ai-evaluation-structured-outputs]
+    - title: Automating Model-Graded Evals
+      topics: [ai-evaluation-structured-outputs]
+    - title: Comprehensive Testing Framework
+      topics: [ai-evaluation-structured-outputs, architecture-ci]
+  why: Escreve evals baseados em regras e evals com um modelo avaliador e coloca os dois para rodar no CI a cada mudança, que é o "avaliação com casos de teste" do tópico.
+  caveat: 'É um short course de cerca de 1h10, não um curso universitário. A página diz "Course access is free for a limited time during the DeepLearning.AI learning platform beta"; o certificado e o quiz graded exigem PRO (pago). O CI usado é o CircleCI. Não cobre structured outputs.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Acesso, duração e lista de aulas conferidos na página (a URL /short-courses/automated-testing-llmops/ redireciona para esta).
+
+- id: hf-agents-course
+  title: "Hugging Face AI Agents Course"
+  institution: Hugging Face
+  platform: platform
+  url: https://huggingface.co/learn/agents-course/unit0/introduction
+  altUrls:
+    - https://huggingface.co/learn/agents-course/bonus-unit2/introduction
+  language: en
+  formats: [notes, projects, quizzes]
+  access: open
+  certificate: free
+  stages: [s16-infra-applied-ai]
+  topics: [ai-evaluation-structured-outputs]
+  units:
+    - title: "Bonus Unit 2: Agent Observability and Evaluation"
+      url: https://huggingface.co/learn/agents-course/bonus-unit2/introduction
+      topics: [ai-evaluation-structured-outputs]
+  why: Curso aberto de agentes com uma unidade inteira sobre avaliação offline (datasets com resposta conhecida) e online (traces e métricas em produção).
+  caveat: 'A página diz que o curso é "free" e que a certificação é "completely free", sem prazo; dá para seguir sem certificado. O encaixe no StudySite é só o Bonus Unit 2; o resto é construção de agentes com smolagents, LangGraph e LlamaIndex. Structured outputs não têm unidade própria.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Gratuidade, certificação e unidades conferidas na página de introdução e no Bonus Unit 2.
+
+- id: made-with-ml
+  title: "Made With ML: MLOps course"
+  institution: Anyscale (Goku Mohandas)
+  platform: course-site
+  url: https://madewithml.com/
+  altUrls:
+    - https://github.com/GokuMohandas/Made-With-ML
+  language: en
+  formats: [notes, projects]
+  access: open
+  stages: [s16-infra-applied-ai, s15-observability-performance]
+  topics: [ai-evaluation-structured-outputs, logs-metrics-traces]
+  units:
+    - title: Evaluation
+      url: https://madewithml.com/courses/mlops/evaluation/
+      topics: [ai-evaluation-structured-outputs]
+    - title: "Testing: Code, Data, Models"
+      url: https://madewithml.com/courses/mlops/testing/
+      topics: [ai-evaluation-structured-outputs]
+    - title: Logging
+      url: https://madewithml.com/courses/mlops/logging/
+      topics: [logs-metrics-traces]
+    - title: Monitoring
+      url: https://madewithml.com/courses/mlops/monitoring/
+      topics: [logs-metrics-traces]
+  why: Trata modelo como software, com avaliação por fatias, behavioral tests, testes de dados e modelos, logging e monitoramento de drift.
+  caveat: 'As lições abrem sem login e o repositório no GitHub tem licença MIT; a home não declara preço e oferece também uma "live cohort" (não confirmei se é paga). É MLOps de modelos clássicos, não de LLM: a avaliação é parcial para o tópico e não há structured outputs.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Home, as quatro lições e a licença do repositório conferidas; mapeamento para os tópicos é curadoria do StudySite.
+
+# ---------------------------------------------------------------- Frontend: renderização e desempenho
+
+- id: udacity-browser-rendering
+  title: "Browser Rendering Optimization"
+  institution: Udacity (Paul Lewis e Cameron Pittman)
+  platform: platform
+  url: https://www.udacity.com/course/browser-rendering-optimization--ud860
+  language: en
+  formats: [video]
+  access: free-enrollment
+  prerequisitesNote: '"No prior technical experience required" (página do curso)'
+  stages: [b-frontend]
+  topics: [rendering-performance]
+  units:
+    - title: The Critical Rendering Path
+      topics: [rendering-performance]
+    - title: App Lifecycles
+      topics: [rendering-performance]
+    - title: Styles and Layout
+      topics: [rendering-performance]
+    - title: Compositing and Painting
+      topics: [rendering-performance]
+  why: Percorre o pipeline style, layout, paint e composite com o DevTools aberto, incluindo forced synchronous layout e camadas; é o mecanismo do tópico em 6 lições.
+  caveat: 'A página marca "Free Course" e "Updated: Mar 7, 2022"; não confirmei se exige conta. O material é antigo: o painel "Timeline" do DevTools virou "Performance" e o RAIL foi substituído pelas Core Web Vitals (LCP, INP, CLS). Use para o mecanismo e o web.dev para as métricas atuais.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Gratuidade, data de atualização e as 6 lições conferidas na página.
+
+- id: webdev-learn-performance
+  title: "Learn Performance (web.dev)"
+  institution: Google (Chrome team, web.dev)
+  platform: course-site
+  url: https://web.dev/learn/performance
+  language: en
+  formats: [notes, quizzes]
+  access: open
+  stages: [b-frontend]
+  topics: [rendering-performance]
+  units:
+    - title: Understanding the critical path
+      topics: [rendering-performance]
+    - title: Optimize resource loading
+      topics: [rendering-performance]
+    - title: An overview of web workers
+      topics: [rendering-performance]
+  why: Curso em texto sobre carregamento (critical rendering path, render-blocking e parser-blocking, resource hints, imagens, fontes, code-splitting, lazy loading e web workers).
+  caveat: 'A página chama de "course" e o site diz que o conteúdo é escrito por "members of the Chrome team, and external experts"; a página do curso não traz autores nem preço e abre sem login. Foca em carregamento: layout, paint e composite e o painel Performance aparecem pouco. O quiz final dá um badge.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Lista de módulos e acesso aberto conferidos na página.
+
+# ---------------------------------------------------------------- Backend Java: Spring
+
+- id: spring-academy-rest-api
+  title: "Building a REST API with Spring Boot (Spring Academy)"
+  institution: Broadcom (Spring Academy)
+  platform: platform
+  url: https://spring.academy/courses
+  language: en
+  formats: [video, labs]
+  access: free-enrollment
+  stages: [b-backend-java]
+  topics: [spring-web-backend]
+  why: Curso oficial do time do Spring que constrói uma API REST com Spring Boot em labs no navegador.
+  caveat: 'O post do blog do Spring de 2024-04-10 diz que o Spring Academy Pro "will no longer require a paid subscription" e pede cadastro com "work, vocational, or educational email address". A InfoQ lista este curso no catálogo. O site é uma SPA que não renderizou sem JavaScript, então não confirmei a página do curso, a URL própria, a carga nem se a gratuidade continua; a url aponta para o catálogo.'
+  verification:
+    status: pending
+    note: Página do curso não renderizou nesta sessão; título e gratuidade vêm do blog do Spring (2024) e da InfoQ, não da página do curso.
+
+# ---------------------------------------------------------------- Blue Team (b-blue-team)
+
+- id: centri-blue-team-junior-analyst
+  title: "Blue Team Junior Analyst Pathway Bundle"
+  institution: Centri (Security Team Training Ltd)
+  platform: platform
+  url: https://www.centri.org/courses/blue-team-junior-analyst-pathway-bundle
+  altUrls:
+    - https://www.securityblue.team/courses/blue-team-junior-analyst-pathway-bundle
+  language: en
+  formats: [notes, quizzes]
+  access: free-enrollment
+  prerequisitesNote: '"there are no prerequisites for enrolling in these courses"'
+  stages: [b-blue-team]
+  topics: [host-triage-timeline, detection-engineering-hunting, vulnerability-management, packet-capture-analysis, network-security-monitoring]
+  units:
+    - title: Introduction to Digital Forensics
+      topics: [host-triage-timeline]
+    - title: Introduction to Threat Hunting
+      topics: [detection-engineering-hunting]
+    - title: Introduction to Vulnerability Management
+      topics: [vulnerability-management]
+    - title: Introduction to Network Analysis
+      topics: [packet-capture-analysis, network-security-monitoring]
+    - title: Introduction to OSINT
+    - title: Introduction to Dark Web Operations
+  why: Seis cursos introdutórios gratuitos de blue team (forense, threat hunting, vulnerabilidades, rede, OSINT, dark web) para ganhar vocabulário em paralelo aos experimentos do ramo.
+  caveat: 'O antigo endereço da Security Blue Team redireciona para a Centri, a mesma empresa do Blue Team Labs Online. A página marca o pacote como "FREE" e diz que, concluídos os seis cursos, dá para pedir o certificado BTJA, sem dizer se ele tem custo. A carga é inconsistente na própria página (cerca de 30 horas na listagem, 6 a 7 horas no FAQ), por isso effort fica ausente. Só a estrutura do curso de OSINT é detalhada; os formatos listados são inferidos dela (tópicos e quiz). OSINT e dark web não têm tópico correspondente no ramo.'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Mapeamento para tópicos inferido dos títulos dos seis cursos; o conteúdo de cada curso não foi aberto.
+
+- id: letsdefend-soc-fundamentals-course
+  title: "SOC Fundamentals (LetsDefend)"
+  institution: LetsDefend
+  platform: platform
+  url: https://app.letsdefend.io/training/lessons/soc-fundamentals
+  language: en
+  formats: [notes, quizzes]
+  access: free-enrollment
+  stages: [b-blue-team]
+  topics: [soc-detection-response-model, siem-search-correlation, web-app-logs-normalization, threat-intel-sharing]
+  units:
+    - title: "Introduction to SOC; SOC Types and Roles; SOC Analyst and Their Responsibilities"
+      topics: [soc-detection-response-model]
+    - title: "SIEM and Analyst Relationship"
+      topics: [siem-search-correlation]
+    - title: "Log Management"
+      topics: [web-app-logs-normalization]
+    - title: "Threat Intelligence Feed"
+      topics: [threat-intel-sharing]
+    - title: "EDR; SOAR; Common Mistakes made by SOC Analysts"
+  why: Curso curto e gratuito sobre o funcionamento de um SOC (papéis, SIEM, gestão de logs, EDR, SOAR, feeds de threat intel), bom para ler antes do primeiro tópico do ramo.
+  caveat: 'A página mostra a marca "Free" ao lado do título e nove lições com quiz; o acesso usa a conta da plataforma (o plano Basic é gratuito). A página não informa carga horária e não menciona certificado, só o badge "SOC Member". Os demais cursos e o simulador de SOC da LetsDefend são em parte pagos (planos VIP).'
+  verification:
+    status: verified
+    checkedOn: "2026-12-13"
+    note: Lista de lições e marca Free conferidas na página do curso; mapeamento para tópicos inferido dos títulos das lições.

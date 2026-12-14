@@ -1,0 +1,79 @@
+{
+  "skipLink": "Pular para o conteúdo",
+  "nav": {
+    "label": "Principal",
+    "home": "Início",
+    "roadmap": "Roadmap",
+    "courses": "Cursos",
+    "resources": "Recursos",
+    "languages": "Linguagens",
+    "projects": "Projetos",
+    "progress": "Progresso",
+    "log": "Histórico",
+    "team": "Time",
+    "policies": "Como estudamos",
+    "reviewsToGive_one": "{count} revisão a dar",
+    "reviewsToGive_other": "{count} revisões a dar"
+  },
+  "search": "Buscar",
+  "menu": "Menu",
+  "theme": {
+    "useLight": "Usar tema claro",
+    "useDark": "Usar tema escuro"
+  },
+  "account": {
+    "progressTitle": "Meu progresso",
+    "signOut": "Sair"
+  },
+  "language": {
+    "label": "Idioma: {name}",
+    "options": "Idiomas da interface"
+  },
+  "notFound": {
+    "title": "Página não encontrada",
+    "body": "O endereço {path} não existe ou mudou. Escolha um caminho para continuar:",
+    "home": "Voltar ao início",
+    "roadmap": "Abrir o roadmap"
+  },
+  "routes": {
+    "signIn": "Entrar",
+    "register": "Criar conta",
+    "home": "Início",
+    "roadmap": "Roadmap",
+    "courses": "Cursos",
+    "topic": "Tópico",
+    "review": "Revisão",
+    "team": "Time",
+    "resources": "Recursos",
+    "languages": "Linguagens",
+    "languageTrack": "Trilha de linguagem",
+    "concept": "Conceito",
+    "projects": "Projetos",
+    "project": "Projeto",
+    "groupProject": "Projeto do grupo",
+    "progress": "Meu progresso",
+    "log": "Histórico",
+    "policies": "Como estudamos",
+    "teamSession": "Sessão do time",
+    "notFound": "Página não encontrada"
+  },
+  "palette": {
+    "title": "Buscar no site",
+    "input": "Buscar tópicos, projetos e recursos",
+    "placeholder": "Buscar tópicos, projetos e recursos…",
+    "suggestions": "Sugestões",
+    "results": "Resultados",
+    "kind": {
+      "next": "Próxima ação",
+      "topic": "Tópico",
+      "project": "Projeto",
+      "course": "Curso",
+      "concept": "Conceito",
+      "resource": "Recurso"
+    },
+    "conceptDetail": "Comparado em C, Java, JavaScript, TypeScript e Python",
+    "currentStage": "Etapa atual: {stage}",
+    "nothingFound": "Nada encontrado para “{query}”.",
+    "help": "Digite parte de um título para buscar. {up} {down} para escolher, {enter} para abrir."
+  }
+}
